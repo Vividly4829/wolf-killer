@@ -1,3 +1,11 @@
+# Wolf Island 0.2.1 — 5 December 2026
+
+- Ground enemies route around the house and terrace footprint with 1.5 m clearance. Coastal links, bridge decks and pursuit goals respect the same exclusion; stranded actors recover to a connected outdoor position. Grounded devils now navigate around obstacles. Fixed wolves repeatedly discarding unfinished routes while waiting or separating from packmates.
+- Removed house fences, glass railings, door leaves and unnecessary furnishings. Widened entrances and opened a direct passage between the wing and tower. The recovery bed remains.
+- Moved the armory and coffee into the tower as a shallow wall display. Removed the outdoor kiosk and its navigation obstacle. Players may re-enter the house during a mission; shopping is available in the tower and outlying supply rooms.
+- Added optional flocks of red-eyed crows from the early game. Birds have 45 HP, circle overhead, caw and raise their wings for 1.1 seconds, then dive toward a fixed aim point at 7.2 m/s. A hit deals 8 damage; each bird recovers before attacking again. At most one bird attacks each hunter, with two across the flock. Walls and roofs block flight and attacks.
+- Crow combat, flight poses, warnings, injuries and ritual rewards are synchronized in co-op. Incapacitated birds descend for sacrifice. **Crow’s Focus** reduces weapon spread by 15% at the first stack, then adds half the previous stack’s contribution, and combines with Dead Eye.
+
 # Wolf Island 0.2.0 — 5 December 2026
 
 ## Encounters and rewards

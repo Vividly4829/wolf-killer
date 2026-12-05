@@ -1,5 +1,11 @@
 extends RefCounted
 static func organs(species: String) -> Array:
+	if species=="crow":
+		return [
+			{"id":"heart","center":Vector3(0,.32,.10),"radii":Vector3(.045,.05,.055)},
+			{"id":"brain","center":Vector3(0,.49,.32),"radii":Vector3.ONE*.055},
+			{"id":"left lung","center":Vector3(-.065,.34,0),"radii":Vector3(.065,.09,.13)},
+			{"id":"right lung","center":Vector3(.065,.34,0),"radii":Vector3(.065,.09,.13)}]
 	var heart := Vector3(0,.82,.12)
 	var brain := Vector3(0,1.38,.61)
 	var heart_size := Vector3(.10,.12,.12)
@@ -25,6 +31,7 @@ static func trace(species: String,entry: Vector3,direction: Vector3, penetration
 	var definitions:=organs(species)
 	var torso:=Vector3(.55,.59,1.1) if species=="moose" else Vector3(.30,.32,.72) if species=="deer" else Vector3(.52,.55,1.03) if species=="bear" else Vector3(.18,.18,.33) if species in ["duck","goose"] else Vector3(.12,.12,.35)
 	var center:=Vector3(0,1.55,0) if species=="moose" else Vector3(0,.82,0) if species=="deer" else Vector3(0,.9,0) if species=="bear" else Vector3(0,.24,0) if species in ["duck","goose"] else Vector3(0,.14,0)
+	if species=="crow": torso=Vector3(.18,.20,.36); center=Vector3(0,.30,0)
 	if species in ["rabbit","wererabbit"]:
 		var k:=2.2 if species=="wererabbit" else 1.0
 		torso=Vector3(.36,.34,.51)*k; center=Vector3(0,.40,0)*k

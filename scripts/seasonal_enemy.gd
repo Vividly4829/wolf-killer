@@ -32,7 +32,7 @@ func choose_target() -> Node3D:
 	var distance:=INF
 	for candidate in [game.player]+game.coop.avatars.values():
 		var hp: float=game.health if candidate==game.player else candidate.health
-		if hp<=0 or game.world.is_safe_position(candidate.position): continue
+		if hp<=0 or game.world.is_mob_excluded(candidate.position): continue
 		var d:=position.distance_to(candidate.position)
 		if d<distance and (alerted or d<45*game.world.weather.visibility_multiplier() and visible_to(candidate.position)):
 			nearest=candidate; distance=d
@@ -42,6 +42,9 @@ func _physics_process(delta: float) -> void:
 	if dead or reaction.hold_incapacitated():
 		if species=="santa": descend(delta)
 		return
+	if species!="santa":
+		var recovered: Vector3=game.world.wolf_nav.recover_position(position)
+		if not recovered.is_equal_approx(position): position=recovered; route.clear(); search=null; think=0
 	cooldown=maxf(0,cooldown-delta); warning=maxf(0,warning-delta); phase+=delta
 	if bleeding_rate>0: damage(bleeding_rate*delta,paid)
 	if dead: return
@@ -51,6 +54,7 @@ func _physics_process(delta: float) -> void:
 	if game.get("guardians") and game.guardians.defend_against(self,delta): return
 	target=choose_target()
 	if not is_instance_valid(target):
+		route.clear(); search=null; attack_windup=0
 		model.get_child(0).set_motion(0,false,false,false); return
 	alerted=true
 	if species=="santa": fly(delta); return
@@ -64,7 +68,7 @@ func walk(delta: float) -> void:
 		think=.65
 		goal=target.position
 		if not search:
-			var cell: int=game.world.wolf_nav.nearest(goal.x,goal.z,5)
+			var cell: int=game.world.wolf_nav.nearest_reachable(goal.x,goal.z,8)
 			if cell>=0:
 				search=preload("res://scripts/route_search.gd").new(); search.start(game.world.wolf_nav,position,game.world.wolf_nav.point(cell))
 	var distance:=position.distance_to(target.position)

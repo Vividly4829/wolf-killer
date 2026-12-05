@@ -250,7 +250,7 @@ func choose_land_goal(fleeing: bool) -> void:
 		var distance:= [2.5,6.0,12.0,18.0][i/8] as float
 		var candidate:=position+direction*distance
 		var cell: int=nav.at(candidate.x,candidate.z)
-		if not nav.valid(cell): cell=nav.nearest(candidate.x,candidate.z,.8)
+		if not nav.valid(cell) or nav.distances[cell]<0: cell=nav.nearest_reachable(candidate.x,candidate.z,.8)
 		if cell<0: continue
 		candidate=nav.point(cell)
 		var displacement:=candidate-position; displacement.y=0
@@ -275,7 +275,7 @@ func choose_land_goal(fleeing: bool) -> void:
 			for i in 16:
 				var candidate: Vector3=position+away.rotated(Vector3.UP,i*TAU/16)*distance
 				var cell: int=nav.at(candidate.x,candidate.z)
-				if not nav.valid(cell): continue
+				if not nav.valid(cell) or nav.distances[cell]<0: continue
 				candidate=nav.point(cell)
 				if not nav.line_clear(position.x,position.z,candidate.x,candidate.z): continue
 				var displacement: Vector3=candidate-position; displacement.y=0
@@ -324,6 +324,9 @@ func _physics_process(delta: float) -> void:
 		if delta<=0: return
 	if reaction and reaction.hold_incapacitated(): return
 	if dead or is_queued_for_deletion() or not game.is_playing(): return
+	if not aquatic and not network_replica and not game.coop.client():
+		var recovered: Vector3=game.world.wolf_nav.recover_position(position)
+		if not recovered.is_equal_approx(position): position=recovered; route.clear(); search=null; timer=0
 	var was_fleeing:=fear_left>0
 	timer -= delta
 	phase += delta
@@ -461,7 +464,7 @@ func defensive_deer(delta: float) -> bool:
 	defensive_cooldown=maxf(0,defensive_cooldown-delta); defensive_hit=maxf(0,defensive_hit-delta)
 	if defensive_left<=0 and defensive_cooldown<=0 and reaction.down<=0:
 		for hunter in [game.player]+game.coop.avatars.values():
-			if position.distance_to(hunter.position)>(6.0 if species=="moose" else 2.8) or game.world.is_safe_position(hunter.position): continue
+			if position.distance_to(hunter.position)>(6.0 if species=="moose" else 2.8) or game.world.is_mob_excluded(hunter.position): continue
 			defensive_cooldown=25
 			if randf()<(.6 if species=="moose" else .22):
 				defensive_left=12 if species=="moose" else 2.4; defensive_target=hunter; route.clear(); search=null
@@ -470,11 +473,24 @@ func defensive_deer(delta: float) -> bool:
 	if defensive_left<=0: alerted=false; return false
 	defensive_left=maxf(0,defensive_left-delta); alerted=true; fear_left=0
 	if species=="moose" and reaction.down>0: return true
-	if reaction.down>0 or not is_instance_valid(defensive_target) or game.world.is_safe_position(defensive_target.position): defensive_left=0
+	if reaction.down>0 or not is_instance_valid(defensive_target) or game.world.is_mob_excluded(defensive_target.position): defensive_left=0
 	if defensive_left<=0:
 		alerted=false; frighten(position,12); return false
 	var offset: Vector3=defensive_target.position-position; offset.y=0
-	var step:=offset.normalized()*minf(offset.length(),delta*3.8*limbs.speed_factor())
+	var direction:=offset.normalized()
+	var nav=game.world.wolf_nav
+	if not nav.line_clear(position.x,position.z,defensive_target.position.x,defensive_target.position.z):
+		if search:
+			search.advance()
+			if search.finished: route=search.result; search=null
+		if timer<=0 and not search:
+			timer=.8
+			var cell: int=nav.nearest_reachable(defensive_target.position.x,defensive_target.position.z,8)
+			if cell>=0:
+				search=preload("res://scripts/route_search.gd").new(); search.start(nav,position,nav.point(cell))
+		while not route.is_empty() and Vector2(position.x-route[0].x,position.z-route[0].z).length()<.15: route.remove_at(0)
+		direction=(route[0]-position).normalized() if not route.is_empty() else Vector3.ZERO
+	var step:=direction*minf(offset.length(),delta*3.8*limbs.speed_factor())
 	position=game.world.wolf_nav.move_position(position,step.x,step.z)
 	rotation.y=lerp_angle(rotation.y,atan2(offset.x,offset.z),delta*9); update_animation(3.8)
 	if offset.length()<1.6 and defensive_hit<=0:

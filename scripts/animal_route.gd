@@ -49,12 +49,11 @@ static func plan(nav: RefCounted,start: Vector3,goal: Vector3) -> PackedVector3A
 			if closed.has(next): continue
 			var point: Vector3 = nav.point(next)
 			var here: Vector3 = nav.point(id)
-			if absf(point.x-here.x)>.05 and absf(point.z-here.z)>.05:
-				if not nav.can_move(here.x,here.z,point.x,here.z) or not nav.can_move(point.x,here.z,point.x,point.z) or not nav.can_move(here.x,here.z,here.x,point.z) or not nav.can_move(here.x,point.z,point.x,point.z): continue
+			if not nav.edge_clear(id,next): continue
 			var cost: float = costs[id]+nav.point(id).distance_to(point)
 			if cost>=float(costs.get(next,INF)): continue
 			costs[next]=cost; parent[next]=id
-			queue.append([cost+point.distance_to(end),next])
+			queue.append([cost+point.distance_to(end)*1.25,next])
 			var k := queue.size()-1
 			while k>0:
 				var up := (k-1)/2

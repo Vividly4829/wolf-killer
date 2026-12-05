@@ -115,7 +115,7 @@ func choose_target() -> Node3D:
 	var best:=INF
 	for candidate in [game.player]+game.coop.avatars.values():
 		var hp: float=game.health if candidate==game.player else candidate.health
-		if hp<=0 or game.world.is_safe_position(candidate.position): continue
+		if hp<=0 or game.world.is_mob_excluded(candidate.position): continue
 		var d:=position.distance_to(candidate.position)
 		var noise: float=candidate.get_noise_level()
 		var sight: float=(23.0 if candidate.is_crouching else 40.0)*game.world.weather.visibility_multiplier()
@@ -124,12 +124,12 @@ func choose_target() -> Node3D:
 	# Predators and raiders can fight; loud combat creates real opportunities.
 	if species in HUMANOIDS:
 		for enemy in game.wolves+game.nodes_in_group("campaign_threats"):
-			if enemy==self or enemy.dead or enemy.get("species") in HUMANOIDS: continue
+			if enemy==self or enemy.dead or enemy.get("species") in HUMANOIDS or game.world.is_mob_excluded(enemy.position): continue
 			var d:=position.distance_to(enemy.position)
 			if d<minf(best,25) and visible_to(enemy.position): result=enemy; best=d
 	else:
 		for enemy in game.nodes_in_group("campaign_threats"):
-			if enemy.species in HUMANOIDS and not enemy.dead and position.distance_to(enemy.position)<minf(best,18): result=enemy; best=position.distance_to(enemy.position)
+			if enemy.species in HUMANOIDS and not enemy.dead and not game.world.is_mob_excluded(enemy.position) and position.distance_to(enemy.position)<minf(best,18): result=enemy; best=position.distance_to(enemy.position)
 	return result
 func _physics_process(delta: float) -> void:
 	if not dead:
@@ -137,6 +137,8 @@ func _physics_process(delta: float) -> void:
 		if delta<=0: return
 	if reaction and reaction.hold_incapacitated(): return
 	if dead or is_queued_for_deletion() or game.coop.client() or not game.is_playing(): return
+	var recovered: Vector3=game.world.wolf_nav.recover_position(position)
+	if not recovered.is_equal_approx(position): position=recovered; route.clear(); search=null; think=0
 	if species in HUMANOIDS: model.get_child(0).set_motion(2.8 if not route.is_empty() else 0,false,alerted,species=="legionary" and cooldown>.85)
 	voice_left=maxf(0,voice_left-delta)
 	if species=="bear" and alerted and voice_left<=0: bear_voice()
@@ -156,6 +158,7 @@ func _physics_process(delta: float) -> void:
 		target=choose_target()
 		if is_instance_valid(target): hear(target.position)
 		elif memory_left<=0: alerted=false
+		if memory.is_finite() and game.world.is_mob_excluded(memory): memory_left=0; alerted=false
 		goal=memory if alerted and memory.is_finite() else home+Vector3(sin(phase*.08)*8,0,cos(phase*.08)*8)
 		if species=="raider" and is_instance_valid(target):
 			var away: Vector3=(position-target.position).normalized()
@@ -170,11 +173,12 @@ func _physics_process(delta: float) -> void:
 					if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): goal=p; break
 		if species in ["legionary","musketeer","confederate","nazi"]: goal=formation_goal(goal)
 		if not search:
-			var cell: int=game.world.wolf_nav.nearest(goal.x,goal.z,5)
+			var cell: int=game.world.wolf_nav.nearest_reachable(goal.x,goal.z,5)
+			if cell<0: cell=game.world.wolf_nav.nearest_reachable(home.x,home.z,12)
 			if cell>=0:
 				search=preload("res://scripts/route_search.gd").new()
 				search.start(game.world.wolf_nav,position,game.world.wolf_nav.point(cell))
-	if is_instance_valid(target) and warning<=0 and cooldown<=0 and visible_to(target.position):
+	if is_instance_valid(target) and not game.world.is_mob_excluded(target.position) and warning<=0 and cooldown<=0 and visible_to(target.position):
 		var range_to:=position.distance_to(target.position)
 		if species in ["raider","musketeer","confederate","nazi"] and range_to<(65 if species=="musketeer" else 42): shoot()
 		elif species=="legionary" and range_to<1.9: strike(target,24.0); cooldown=1.25

@@ -16,12 +16,24 @@ static func apply_navigation(world_data: Dictionary) -> void:
 		world_data.grid.heights[int(entry[0])] = float(entry[1])
 		world_data.grid.blocked[int(entry[0])] = int(entry[2])
 	_open_thresholds(world_data.grid)
+	_reserve_recovery_bed(world_data.grid)
 	for building: Dictionary in world_data.buildings:
 		if str(building.name) == "Cabin": building.outline = info.outline.duplicate(true)
 	# The old separate WC/store has been incorporated into the rebuilt west wing.
 	world_data.buildings = world_data.buildings.filter(func(b): return str(b.name) != "WC and store")
 	world_data.rooms = world_data.rooms.filter(func(r): return str(r.name) not in ["Store", "Rear store", "Outside WC"])
 	world_data.rooms.append({"name":"Lighthouse room", "navigationPoint":[-7.25,3.88,11.75]})
+
+static func _reserve_recovery_bed(grid: Dictionary) -> void:
+	# The only remaining large furniture is the game recovery bed. Its geometry
+	# is procedural, so reserve this exact footprint after resampling the model.
+	var inverse := Transform3D(Basis(Vector3.UP,.20),Vector3(-5.15,3.85,3.43)).affine_inverse()
+	for index in grid.heights.size():
+		var x: float = grid.origin[0]+(index%int(grid.width))*float(grid.cellSize)
+		var z: float = grid.origin[1]+int(index/int(grid.width))*float(grid.cellSize)
+		if x < -6.7 or x > -3.6 or z < 2.3 or z > 4.6:continue
+		var local := inverse*Vector3(x,3.85,z)
+		if absf(local.x)<1.16 and absf(local.z)<.72:grid.blocked[index]=1
 
 static func clear_old_architecture(mesh: Mesh, world_transform: Transform3D) -> Mesh:
 	var key := str(mesh.get_instance_id())+":"+str(world_transform)
@@ -34,8 +46,54 @@ static func clear_old_architecture(mesh: Mesh, world_transform: Transform3D) -> 
 	var center := Vector3((float(limits[0])+float(limits[1]))*.5,3.0,-(float(limits[2])+float(limits[3]))*.5)
 	var extent := Vector3((float(limits[1])-float(limits[0]))*.5,8.0,(float(limits[3])-float(limits[2]))*.5)
 	var cleared: Mesh = preload("res://scripts/cabin_portal.gd").cut(mesh,world_transform,Transform3D(cabin.basis,cabin*center),extent)
+	cleared = _clear_legacy_terrace_fixtures(cleared,world_transform)
 	_architecture_mesh_cache[key]=cleared
 	return cleared
+
+static func _clear_legacy_terrace_fixtures(mesh: Mesh, world: Transform3D) -> Mesh:
+	# Some as-is rails lie beyond the old cabin rectangle. Remove only short
+	# legacy fixtures on the actual remodeled terrace; bridge meshes are separate.
+	var polygon := PackedVector2Array()
+	for point: Array in data().mob_exclusion_outline:polygon.append(Vector2(point[0],point[1]))
+	var bounds := Rect2(polygon[0],Vector2.ZERO)
+	for point: Vector2 in polygon:bounds=bounds.expand(point)
+	bounds=bounds.grow(.25)
+	var mesh_bounds: AABB=world*mesh.get_aabb()
+	var terrace_bounds := AABB(Vector3(bounds.position.x,3.45,bounds.position.y),Vector3(bounds.size.x,2.15,bounds.size.y))
+	if not mesh_bounds.intersects(terrace_bounds):return mesh
+	var result := ArrayMesh.new()
+	var removed := false
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX]!=null else PackedInt32Array()
+		if indices.is_empty():
+			for index in vertices.size():indices.append(index)
+		var kept := PackedInt32Array()
+		for tri in range(0,indices.size(),3):
+			var a: Vector3=world*vertices[indices[tri]]
+			var b: Vector3=world*vertices[indices[tri+1]]
+			var c: Vector3=world*vertices[indices[tri+2]]
+			var center := (a+b+c)/3.0
+			var point := Vector2(center.x,center.z)
+			var fixture := false
+			if minf(a.y,minf(b.y,c.y))>=3.45 and maxf(a.y,maxf(b.y,c.y))<=5.60 and center.y>3.60 and bounds.has_point(point):
+				fixture=Geometry2D.is_point_in_polygon(point,polygon)
+				if not fixture:
+					for edge in polygon.size():
+						if Geometry2D.get_closest_point_to_segment(point,polygon[edge],polygon[(edge+1)%polygon.size()]).distance_squared_to(point)<.0625:
+							fixture=true
+							break
+			if fixture:
+				removed=true
+				continue
+			kept.append_array(indices.slice(tri,tri+3))
+		if not kept.is_empty():
+			# Keep UVs, tangents, colors and every other authored vertex attribute.
+			arrays[Mesh.ARRAY_INDEX]=kept
+			result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+			result.surface_set_material(result.get_surface_count()-1,mesh.surface_get_material(surface))
+	return result if removed else mesh
 
 static func replaces_position(point: Vector3, radius: float = 0.0) -> bool:
 	var info := data()

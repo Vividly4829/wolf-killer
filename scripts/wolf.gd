@@ -513,6 +513,19 @@ func _move_scaled(dx: float, dz: float) -> Vector3:
 	if _clearance_at(z_only): return z_only
 	return position
 
+func _update_stuck_recovery(previous: Vector3,direction: Vector3,pace: float,delta: float,slot: int) -> void:
+	# A pending incremental search must survive even when pack separation adds
+	# a sideways movement attempt. Cancelling every .35s starves long detours.
+	if campaign_search==null and pace>0.0 and direction.length_squared()>.01 and position.distance_squared_to(previous)<.00001:
+		_stuck_time+=delta
+		if _stuck_time>.35:
+			campaign_route.clear(); campaign_route_at=0
+			var side:=Vector3(-direction.z,0,direction.x)*(1.0 if slot%2==0 else -1.0)
+			var sidestep: Vector3=nav.move_position(position,side.x*.4,side.z*.4)
+			_unstick_direction=side if sidestep.distance_squared_to(position)>.01 else -side
+			_unstick_left=.3; _stuck_time=0
+	else: _stuck_time=0
+
 func _find_skeleton(node: Node) -> void:
 	if node is Skeleton3D:
 		_skeleton = node as Skeleton3D
@@ -797,7 +810,8 @@ func _begin_retreat(origin: Vector3, duration: float) -> void:
 	_enter_state("retreat", duration)
 
 func _player_is_safe() -> bool:
-	if is_instance_valid(hunted_hunter): return (game.health<=0 if hunted_hunter==game.player else hunted_hunter.health<=0) or game.world.is_safe_position(hunted_hunter.position)
+	if is_instance_valid(hunted_hunter): return (game.health<=0 if hunted_hunter==game.player else hunted_hunter.health<=0) or game.world.is_mob_excluded(hunted_hunter.position)
+	if is_instance_valid(game.get("world")) and game.world.has_method("is_mob_excluded") and game.world.is_mob_excluded(game.player.position): return true
 	return game.has_method("is_player_safe") and bool(game.call("is_player_safe"))
 
 func _pack_members() -> Array[Node3D]:
@@ -1022,7 +1036,7 @@ func _toward_goal(goal: Vector3) -> Vector3:
 		if campaign_search.finished: campaign_route=campaign_search.result; campaign_search=null
 	if _time>=campaign_route_at and not campaign_search:
 		campaign_route_at=_time+1.2+rng.randf()*.4
-		var cell: int=nav.nearest(goal.x,goal.z,3)
+		var cell: int=nav.nearest_reachable(goal.x,goal.z,8)
 		if cell>=0:
 			campaign_search=preload("res://scripts/route_search.gd").new()
 			campaign_search.start(nav,position,nav.point(cell))
@@ -1046,7 +1060,7 @@ func _roaming_goal(delta: float) -> Vector3:
 			_patrol_left = rng.randf_range(12,20)
 			var hunter: Node3D = game.coop.nearest_hunter(position) if is_instance_valid(game.get("coop")) and game.coop.active else game.player
 			var center: Vector3 = hunter.position if is_instance_valid(hunter) else position
-			if game.world.is_safe_position(center): center=game.world.exterior_rally_point
+			if game.world.is_mob_excluded(center): center=game.world.exterior_rally_point
 			_patrol_goal = _find_patrol_point(center, 8, 20)
 			if _patrol_goal.distance_to(position)<2: _patrol_goal=_find_patrol_point(position,15,40)
 		return _patrol_goal
@@ -1061,14 +1075,14 @@ func _roaming_goal(delta: float) -> Vector3:
 	# Loose formation, not a pile of animals on the same navigation cell.
 	var angle: float = float(pack_slot)*2.399963
 	var offset: Vector3 = Vector3(cos(angle),0,sin(angle)) * (0 if leader==self else 2.5+pack_slot*.3)
-	var cell: int = nav.nearest(destination.x+offset.x,destination.z+offset.z,3)
+	var cell: int = nav.nearest_reachable(destination.x+offset.x,destination.z+offset.z,3)
 	return nav.point(cell) if cell>=0 else destination
 
 func _find_patrol_point(center: Vector3, near: float, far: float) -> Vector3:
 	for attempt in 24:
 		var angle := rng.randf()*TAU
 		var candidate := center+Vector3(cos(angle),0,sin(angle))*rng.randf_range(near,far)
-		var cell: int = nav.nearest(candidate.x,candidate.z,4)
+		var cell: int = nav.nearest_reachable(candidate.x,candidate.z,4)
 		if cell>=0 and nav.reachable.has(cell): return nav.point(cell)
 	return position
 
@@ -1083,7 +1097,7 @@ func _circle_goal(center: Vector3, _members: Array[Node3D]) -> Vector3:
 	var radius: float = _circle_radius+2.2+(1.2 if _player_is_safe() else 0)
 	for adjustment in [0.0,.3,-.3,.6,-.6]:
 		var goal := center+Vector3(cos(angle+adjustment),0,sin(angle+adjustment))*radius
-		var cell: int = nav.nearest(goal.x,goal.z,2)
+		var cell: int = nav.nearest_reachable(goal.x,goal.z,2)
 		if cell>=0 and nav.reachable.has(cell):
 			_orbit_goal=nav.point(cell); return _orbit_goal
 	_orbit_goal=position
@@ -1121,6 +1135,11 @@ func _physics_process(delta: float) -> void:
 		return
 	if not game.call("is_playing"):
 		return
+	if nav.has_method("recover_position"):
+		var recovered: Vector3=nav.recover_position(position)
+		if not recovered.is_equal_approx(position):
+			position=recovered; campaign_route.clear(); campaign_search=null; campaign_route_at=0
+			_patrol_goal=Vector3.INF; _orbit_goal=Vector3.INF
 	var player: Node3D = game.get("player") as Node3D
 	if is_instance_valid(game.get("coop")) and game.coop.active and not game.coop.client():
 		if behavior!="maul" or not is_instance_valid(hunted_hunter): hunted_hunter = game.coop.nearest_hunter(position)
@@ -1248,18 +1267,7 @@ func _physics_process(delta: float) -> void:
 	_velocity = _velocity.move_toward(direction * pace, delta * (12.0 if behavior == "charge" else 7.0))
 	var previous: Vector3 = position
 	position = _move_scaled(_velocity.x * delta, _velocity.z * delta)
-	if pace > 0.0 and position.distance_squared_to(previous) < 0.00001:
-		_stuck_time += delta
-		if _stuck_time > 0.35:
-			campaign_route.clear(); campaign_search=null; campaign_route_at=0
-			if direction.length_squared()<.01: direction=Vector3(sin(rotation.y),0,cos(rotation.y))
-			var side: Vector3 = Vector3(-direction.z, 0.0, direction.x) * (1.0 if slot % 2 == 0 else -1.0)
-			var sidestep: Vector3 = nav.call("move_position", position, side.x * 0.4, side.z * 0.4)
-			_unstick_direction = side if sidestep.distance_squared_to(position) > 0.01 else -side
-			_unstick_left = 0.3
-			_stuck_time = 0.0
-	else:
-		_stuck_time = 0.0
+	_update_stuck_recovery(previous,direction,pace,delta,slot)
 	var facing: Vector3 = toward if behavior in ["warn", "observe", "recover"] else _velocity
 	if facing.length_squared() > 0.02:
 		rotation.y = lerp_angle(rotation.y, atan2(facing.x, facing.z), minf(1.0, delta * float(profile.turn_rate)))

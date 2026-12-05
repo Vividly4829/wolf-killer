@@ -4,15 +4,7 @@ var doors: Array[Node3D] = []
 var fire: OmniLight3D
 var time := 0.0
 func _ready() -> void:
-	for position in [Vector3(-1.0,3.85,4.207),Vector3(-3.5,3.85,-.64)]:
-		var hinge := Node3D.new()
-		hinge.position = position+Vector3(-.52,0,.105)
-		hinge.rotation.y = .2
-		add_child(hinge)
-		var wood: StandardMaterial3D = world._solid_material(Color("55392c"))
-		var leaf: MeshInstance3D = world._bed_box(hinge,"Automatic timber door",Vector3(1.1,2.06,.07),Vector3(.55,1.03,0),wood)
-		leaf.create_trimesh_collision()
-		doors.append(hinge)
+	# Door leaves and loose furnishings are deliberately omitted for clear routes.
 	# Dress the existing surveyed stove, rather than hiding a new fireplace behind it.
 	var window := MeshInstance3D.new()
 	var glass := QuadMesh.new()
@@ -31,12 +23,7 @@ func _ready() -> void:
 	fire.light_color = Color("ffa651")
 	fire.omni_range = 5
 	add_child(fire)
-	var linen: StandardMaterial3D = world._solid_material(Color("b59d73"))
-	var runner: MeshInstance3D = world._bed_box(self,"Woven table runner",Vector3(.46,.009,1.10),Vector3(-.577,4.457,2.464),linen)
-	runner.rotation.y = .2
-	var rug: MeshInstance3D = world._bed_box(self,"Wool hearth rug",Vector3(1.15,.012,1.9),Vector3(-1.15,3.86,2.55),world._solid_material(Color("703f35")))
-	rug.rotation.y = .2
-	add_coffee(Vector3(-.58,4.514,2.464))
+	# CabinServices places coffee on the tower armory shelf.
 
 func add_coffee(tea: Vector3) -> void:
 	var cup := MeshInstance3D.new()
@@ -101,12 +88,3 @@ func add_coffee(tea: Vector3) -> void:
 func _process(delta: float) -> void:
 	time += delta
 	fire.light_energy = 1.5+sin(time*8)*.15+sin(time*13)*.08
-	var game := world.get_parent()
-	if not is_instance_valid(game.get("player")): return
-	for door in doors:
-		var distance: float = game.player.global_position.distance_to(door.global_position)
-		var near: bool = distance<.9 or (distance<2.2 and game.player._actual_speed>.1)
-		if is_instance_valid(game.get("coop")):
-			for hunter in game.coop.avatars.values():
-				if hunter.global_position.distance_to(door.global_position)<1.9: near = true
-		door.rotation.y = move_toward(door.rotation.y,-1.35 if near else .2,delta*3)

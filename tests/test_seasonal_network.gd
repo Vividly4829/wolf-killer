@@ -14,6 +14,7 @@ class NetworkProbe extends Node:
 	@rpc("any_peer","reliable")
 	func report(stage: String,ok: bool,details: Dictionary={}) -> void:
 		if multiplayer.is_server(): test.reports[stage]={"ok":ok,"details":details,"peer":multiplayer.get_remote_sender_id()}
+func scenario() -> String: return "SEASONAL"
 func _initialize() -> void: call_deferred("run")
 func check(ok: bool,message: String) -> bool:
 	print("PASS " if ok else "FAIL ",message)
@@ -28,7 +29,7 @@ func wait_report(stage: String) -> bool:
 		check(false,"timed out waiting for guest "+stage); return false
 	return check(reports[stage].ok,"guest confirmed "+stage)
 func finish(host: bool) -> void:
-	print("SEASONAL_NETWORK_", "HOST" if host else "CLIENT", " failures=",failures)
+	print(scenario(),"_NETWORK_", "HOST" if host else "CLIENT", " failures=",failures)
 	game.coop.leave(); quit(1 if failures else 0)
 func run() -> void:
 	var host:=OS.get_cmdline_user_args().has("--host")
@@ -44,7 +45,7 @@ func run() -> void:
 		if arg.begins_with("--port="): game.coop.port=int(arg.get_slice("=",1))
 	if host:
 		game.coop.host_session()
-		print("SEASONAL_NETWORK_HOST_LISTENING")
+		print(scenario(),"_NETWORK_HOST_LISTENING")
 		await run_host()
 	else:
 		game.coop.join_session("127.0.0.1")

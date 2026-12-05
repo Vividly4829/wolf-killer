@@ -14,6 +14,7 @@ import json
 import math
 import struct
 import collections
+import re
 
 import bpy
 import numpy as np
@@ -27,12 +28,35 @@ ROOT = Path(__file__).resolve().parents[1]
 # Cabin-local rectangle whose old architectural geometry is replaced.
 REPLACE = (-6.15, 9.40, -10.45, 7.15)
 PORTALS = [
-    {"center": [-1.0, 4.95, 4.207], "yaw": .2, "extent": [.65, 1.02, .60]},
+    {"center": [-.484, 4.95, 4.207], "yaw": .2, "extent": [1.05, 1.02, .60]},
     {"center": [-3.5, 4.95, -.64], "yaw": .2, "extent": [.65, 1.02, .55]},
-    {"center": [-10.11, 4.95, 4.68], "yaw": .2 + math.pi / 2, "extent": [.43, 1.02, .44]},
-    {"center": [-6.85, 4.95, 13.47], "yaw": .2, "extent": [.43, 1.02, .44]},
-    {"center": [-8.82, 4.95, 12.17], "yaw": .2 + math.pi / 2, "extent": [.40, 1.02, .44]},
+    {"center": [-10.11, 4.95, 4.68], "yaw": .2 + math.pi / 2, "extent": [.60, 1.02, .50]},
+    {"center": [-6.85, 4.95, 13.47], "yaw": .2, "extent": [.60, 1.02, .50]},
+    {"center": [-8.82, 4.95, 12.17], "yaw": .2 + math.pi / 2, "extent": [.60, 1.02, .50]},
+    {"center": [-7.54, 4.95, 10.08], "yaw": .2, "extent": [.60, 1.02, .55]},
+    {"center": [-3.5, 4.95, 3.73], "yaw": .2, "extent": [.60, 1.02, .50]},
 ]
+
+
+def gameplay_omission(obj):
+    """Remove gameplay obstructions without touching the architectural source."""
+    name=obj.name.lower()
+    cols=[c.name for c in obj.users_collection]
+    if any(c.startswith(('R19 | 10','R17 | 30')) for c in cols):return 'railings'
+    rails=('railing','balustrade','baluster','fence','handrail','low white rail',
+           'white tower terrace guard','terrace perimeter post','east ladder gate',
+           'top rail below roof','privacy screen')
+    if any(term in name for term in rails):return 'railings'
+    if any(c.startswith(('26 Interior','PROPOSAL 11 | 40')) for c in cols):return 'furniture'
+    if any(c.startswith('25 Interior') for c in cols):
+        if not name.startswith(('living | brick','living | corner chimney','living | flue','living | stove','kitchen | floor access hatch','kitchen | hatch jamb')):
+            return 'furniture'
+    leaf_parts=('door leaf','entrance leaf','entrance door','entrance brass',
+                'ocean stair door lower panel','west door lower panel','ocean door brass','door handle')
+    if any(term in name for term in leaf_parts):return 'doors'
+    if re.search(r'east slider \d+ (clear pane|rail|stile|horizontal|vertical|recessed)',name):return 'doors'
+    if 'sliding door flush track' in name or 'sliding door recessed pull' in name:return 'doors'
+    return None
 
 
 def inside_portal(point):
@@ -133,7 +157,7 @@ def main():
     cabin=next(o for o in bpy.data.objects if o.name.startswith('CABIN | local plan axes'))
     inverse=cabin.matrix_world.inverted();deps=bpy.context.evaluated_depsgraph_get()
     groups=collections.defaultdict(list);collision_vertices=[];collision_faces=[];floor_vertices=[];floor_faces=[]
-    selected=0
+    selected=0;omitted=collections.Counter();terrace_polygons=[]
     for obj in bpy.data.objects:
         if obj.type!='MESH' or obj.hide_render:continue
         ancestor=obj.parent
@@ -142,6 +166,10 @@ def main():
         birch=obj.name.startswith(('Existing birch |','Tree opening |'))
         ground=any(c.name.startswith('02 Site | mapped shoreline') for c in obj.users_collection)
         if not (architecture or birch or ground):continue
+        omission=gameplay_omission(obj)
+        if omission:
+            omitted[omission]+=1
+            continue
         evaluated=obj.evaluated_get(deps);mesh=evaluated.to_mesh();mesh.calc_loop_triangles()
         points=np.empty((len(mesh.vertices),3),dtype=np.float32);mesh.vertices.foreach_get('co',points.ravel())
         mat=np.asarray(obj.matrix_world,dtype=np.float32)
@@ -170,6 +198,12 @@ def main():
         walkable=walkable and not any(w in label for w in ('cornice','ladder','door lower','door light','rail','rafter','support','post'))
         if ground or walkable:
             start=len(floor_vertices);floor_vertices.extend(points.tolist());floor_faces.extend((tris+start).tolist())
+            if not ground:
+                normals=np.cross(coords[:,1]-coords[:,0],coords[:,2]-coords[:,0])
+                for face,normal in zip(coords,normals):
+                    if normal[2]>.00001 and 3.40<float(face[:,2].mean())<4.12:
+                        polygon=Polygon([(float(p[0]),float(-p[1])) for p in face])
+                        if polygon.area>.00001:terrace_polygons.append(polygon)
         evaluated.to_mesh_clear()
     print('Selected house objects',selected,flush=True)
     for name,parts in groups.items():
@@ -186,8 +220,8 @@ def main():
         x=grid['origin'][0]+index%grid['width']*grid['cellSize'];z=grid['origin'][1]+index//grid['width']*grid['cellSize']
         local=inverse@Vector((x,-z,3.85))
         if not (REPLACE[0]<local.x<REPLACE[1] and REPLACE[2]<local.y<REPLACE[3]):continue
-        # The retained rooms keep their carefully tuned narrow aisles and doors.
-        if old_polygon.buffer(.12).contains(Point(x,z)):continue
+        # Rebuild the retained rooms too: removed bunks, tables and cabinets must
+        # release their old navigation cells as well as their visible geometry.
         p,n,_,_=floors.ray_cast(Vector((x,-z,4.45)),Vector((0,0,-1)),10)
         if p is None:continue
         height=float(p.z);blocked=0
@@ -211,10 +245,14 @@ def main():
     tower=world_polygon([(-1.81+radius*math.cos(math.pi/8+i*math.pi/4),-7.03+radius*math.sin(math.pi/8+i*math.pi/4)) for i in range(8)])
     plan=unary_union([old_polygon,wing,tower])
     assert plan.geom_type=='Polygon'
-    metadata={"version":1,"source_sha256":source_hash,"design":"Approved timber lighthouse: 3m wing, retained octagonal tower, open terrace without pergola", "objects_exported":selected,"triangles":sum(len(p[0])//3 for g in groups.values() for p in g),"cabin_transform":[list(row) for row in cabin.matrix_world],"replace_local_bounds":REPLACE,"portals":PORTALS,"floor_height":3.85,"outline":[[round(x,5),3.85,round(z,5)] for x,z in list(plan.exterior.coords)[:-1]],"navigation_patch":patch}
+    avoidance=unary_union([plan]+terrace_polygons).buffer(.08).buffer(-.08).simplify(.06,preserve_topology=True)
+    pieces=list(avoidance.geoms) if avoidance.geom_type=='MultiPolygon' else [avoidance]
+    avoidance=max(pieces,key=lambda p:p.intersection(plan).area)
+    metadata={"version":2,"source_sha256":source_hash,"design":"Approved timber lighthouse adapted for gameplay: open rail-free terrace, clear rooms and doorways, tower armory", "objects_exported":selected,"objects_omitted_for_gameplay":dict(omitted),"triangles":sum(len(p[0])//3 for g in groups.values() for p in g),"cabin_transform":[list(row) for row in cabin.matrix_world],"replace_local_bounds":REPLACE,"portals":PORTALS,"floor_height":3.85,"outline":[[round(x,5),3.85,round(z,5)] for x,z in list(plan.exterior.coords)[:-1]],"mob_exclusion_outline":[[round(x,5),round(z,5)] for x,z in list(avoidance.exterior.coords)[:-1]],"navigation_patch":patch}
     (ROOT/'assets/tower-house.json').write_text(json.dumps(metadata,separators=(',',':')))
     assert hashlib.sha256(args.model.read_bytes()).hexdigest()==source_hash
     print('Exported',asset.stat().st_size,'bytes;',metadata['triangles'],'triangles;',len(patch),'navigation cells',flush=True)
+    print('Omitted for gameplay',dict(omitted),'mob exclusion bounds',avoidance.bounds,flush=True)
 
 
 if __name__=='__main__':main()

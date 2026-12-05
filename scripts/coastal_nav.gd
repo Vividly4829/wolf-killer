@@ -13,13 +13,28 @@ var crossings: Array = []
 var deck_index:Dictionary={}
 var deck_planes:Array=[]
 
+func block_zone(predicate: Callable) -> void:
+	super.block_zone(predicate)
+	for id in neighbors:
+		var kept := PackedInt32Array()
+		if valid(id):
+			for other in neighbors[id]:
+				if valid(other) and region_clear(point(id),point(other)): kept.append(other)
+		neighbors[id]=kept
+	working=PackedInt32Array(); work_head=0; work_tail=0; requested=Vector2.INF
+
+func edge_clear(from: int,to: int) -> bool:
+	if base_size==0 or (from<base_size and to<base_size): return true
+	var a:=point(from); var b:=point(to)
+	return can_move(a.x,a.z,b.x,b.z)
+
 func request_field(x: float,z: float) -> void:
 	requested = Vector2(x,z)
 
 func pump_field() -> void:
 	if work_head >= work_tail:
 		if not requested.is_finite(): return
-		var start := nearest(requested.x,requested.y,2)
+		var start := nearest_reachable(requested.x,requested.y,12) if not reachable.is_empty() else nearest(requested.x,requested.y,2)
 		requested = Vector2.INF
 		if start < 0: return
 		working.resize(size)
@@ -124,6 +139,7 @@ func nearest(x: float,z: float,radius: float = 8.0) -> int:
 	return best
 
 func can_move(ax: float,az: float,bx: float,bz: float) -> bool:
+	if not region_clear(Vector3(ax,0,az),Vector3(bx,0,bz)): return false
 	var from_deck:=deck_at(ax,az); var to_deck:=deck_at(bx,bz)
 	if from_deck>=0 and to_deck>=0:
 		return absf(deck_height(from_deck,ax,az)-deck_height(to_deck,bx,bz))<=STEP_HEIGHT
@@ -219,6 +235,7 @@ func _build_deck_index() -> void:
 				if not deck_index.has(key): deck_index[key]=[]
 				deck_index[key].append(id)
 func deck_at(x:float,z:float) -> int:
+	if excluded_region.is_valid() and excluded_region.call(Vector3(x,0,z)): return -1
 	var candidates:Array=deck_index.get(Vector2i(floori(x/8),floori(z/8)),[])
 	var chosen:=-1; var score:=INF
 	for id:int in candidates:

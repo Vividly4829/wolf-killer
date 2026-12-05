@@ -17,22 +17,23 @@ func _ready() -> void:
 func review(reports: Array[Dictionary]) -> void:
 	if reports.is_empty(): return
 	var shot: Dictionary = reports.back()
-	if shot.get("species","") not in ["deer","moose","duck","goose","mink","bear","rabbit","wererabbit"]: return
+	if shot.get("species","") not in ["deer","moose","duck","goose","mink","bear","rabbit","wererabbit","crow"]: return
 	species = shot.species
 	for child in scene.get_children():
 		if child!=camera: child.free()
 	rods.clear()
 	var deer := species in ["deer","moose","bear"]
-	var bird := species in ["duck","goose"]
+	var bird := species in ["duck","goose","crow"]
 	var height := 1.7 if species=="moose" else .95 if deer else (.28 if bird else .15)
 	var length := 1.1 if species=="moose" else 1.0 if species=="bear" else .65 if deer else (.27 if bird else .24)
 	var width := .45 if species=="moose" else .36 if species=="bear" else .19 if deer else (.14 if bird else .06)
+	if species=="crow": height=.40; length=.36; width=.18
 	if species in ["rabbit","wererabbit"]:
 		var k:=2.2 if species=="wererabbit" else 1.0
 		height=.55*k; length=.51*k; width=.26*k
 	var organs: Array = preload("res://scripts/wildlife_anatomy.gd").organs(species)
 	var head: Vector3 = organs[1].center
-	ellipsoid(Vector3(0,height-.10,0),Vector3(width*1.2,height*.27,length),material(Color(.08,.3,.9,.18)))
+	ellipsoid(Vector3(0,.30,0) if species=="crow" else Vector3(0,height-.10,0),Vector3(.18,.20,.36) if species=="crow" else Vector3(width*1.2,height*.27,length),material(Color(.08,.3,.9,.18)))
 	for i in 18:
 		var z := lerpf(-length,length*.6,i/17.0)
 		ellipsoid(Vector3(0,height,z),Vector3(width*.18,width*.12,length*.05),bone)
@@ -49,7 +50,12 @@ func review(reports: Array[Dictionary]) -> void:
 	ellipsoid(head+Vector3(0,-.035,.10 if deer else .06),Vector3(.055,.04,.11) if deer else Vector3(.035,.018,.065),bone)
 	for side in [-1,1]:
 		for z in [-length*.65,length*.55]:
-			if bird and z>0:
+			if species=="crow" and z>0:
+				var elbow:=Vector3(side*.48,.36,-.10)
+				var tip:=Vector3(side*.92,.30,-.30)
+				rod(Vector3(side*.14,.36,.08),elbow,.012); rod(elbow,tip,.008)
+				for feather in 6: rod(elbow.lerp(tip,feather/6.0),Vector3(side*(.45+feather*.085),.28,-.48),.004)
+			elif bird and z>0:
 				rod(Vector3(side*width,height,z),Vector3(side*width*2,height-.06,-length*.3),.009)
 				for feather in 5: rod(Vector3(side*width*2,height-.06,-length*.3),Vector3(side*(width*2+feather*.025),height-.1,-length*.9),.003)
 			else:
@@ -83,7 +89,7 @@ func review(reports: Array[Dictionary]) -> void:
 	else: beam.visible=false
 	beam.material_override=material(Color("ffc977")); scene.add_child(beam)
 	if not shot.get("unhit",false): ellipsoid(shot.entry,Vector3.ONE*.04,material(Color("ff172e")))
-	var middle := 1.4 if species=="moose" else .94 if deer else (.40 if species=="goose" else (.26 if species=="duck" else .15))
-	camera.size=3.8 if species=="moose" else 3.0 if species=="bear" else 2.15 if deer else (1.0 if species=="goose" else .72)
+	var middle := .34 if species=="crow" else 1.4 if species=="moose" else .94 if deer else (.40 if species=="goose" else (.26 if species=="duck" else .15))
+	camera.size=(2.1 if front_view else 1.1) if species=="crow" else 3.8 if species=="moose" else 3.0 if species=="bear" else 2.15 if deer else (1.0 if species=="goose" else .72)
 	camera.position=Vector3(0,middle,3) if front_view else Vector3(3,middle+.10,.2); camera.look_at(Vector3(0,middle,0))
 	get_child(0).render_target_update_mode=SubViewport.UPDATE_ONCE

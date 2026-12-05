@@ -75,8 +75,9 @@ func configure(owner_game: Node, navigation: RefCounted) -> void:
 	_update_rotation()
 
 var cabin_exited:=false
-func cabin_step_allowed(p: Vector3) -> bool:
-	return not cabin_exited or not Geometry2D.is_point_in_polygon(Vector2(p.x,p.z),game.world.cabin_outline)
+func cabin_step_allowed(_p: Vector3) -> bool:
+	# Players may return through the open house to reach the tower armory.
+	return true
 
 func reset_at(pos: Vector3) -> void:
 	position = pos

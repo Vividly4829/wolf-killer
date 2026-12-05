@@ -17,6 +17,71 @@ var distances := PackedInt32Array()
 var reachable := PackedInt32Array()
 var _queue := PackedInt32Array()
 var _offsets := PackedInt32Array()
+var excluded_region := Callable()
+var recovery_retry: Dictionary = {}
+
+func region_clear(a: Vector3, b: Vector3) -> bool:
+	if not excluded_region.is_valid(): return true
+	var steps := maxi(1, ceili(Vector2(b.x-a.x,b.z-a.z).length() / maxf(.2,cell_size)))
+	for step in range(steps+1):
+		if excluded_region.call(a.lerp(b,float(step)/steps)): return false
+	return true
+
+func block_zone(predicate: Callable) -> void:
+	excluded_region=predicate
+	recovery_retry.clear()
+	for i in size:
+		if predicate.call(point(i)): blocked[i]=1
+	for i in mini(size,width*depth):
+		if not valid(i): links[i]=0; continue
+		var x: int=i%width; var z: int=i/width
+		var boundary:=false
+		for direction in DIRS:
+			var other:=index(x+direction.x,z+direction.y)
+			if other>=0 and not valid(other): boundary=true; break
+		for k in 8:
+			if (links[i] & (1 << k))==0: continue
+			var direction := DIRS[k]
+			var other:=index(x+direction.x,z+direction.y)
+			if not valid(other) or (direction.x!=0 and direction.y!=0 and (not valid(index(x+direction.x,z)) or not valid(index(x,z+direction.y)))) or (boundary and not region_clear(point(i),point(other))):
+				links[i] &= ~(1 << k)
+	distances.fill(-1); reachable.clear()
+
+func edge_clear(_from: int,_to: int) -> bool:
+	# Fine-grid links already validate heights, diagonal corners and exclusion.
+	return true
+
+## Project onto the connected outdoor field, never an isolated floor or pocket.
+func nearest_reachable(x: float,z: float,radius: float=8.0) -> int:
+	var candidate := nearest(x,z,radius)
+	if candidate>=0 and distances[candidate]>=0: return candidate
+	var best := -1
+	var score := INF
+	var count := ceili(radius/cell_size)
+	for ring in range(count+1):
+		# Visit each shell edge directly; large recovery searches stay quadratic.
+		for offset in range(-ring,ring+1):
+			for delta in [Vector2i(offset,-ring),Vector2i(offset,ring),Vector2i(-ring,offset),Vector2i(ring,offset)]:
+				var i := at(x+delta.x*cell_size,z+delta.y*cell_size)
+				if not valid(i) or distances[i]<0: continue
+				var p := point(i)
+				var distance := Vector2(p.x-x,p.z-z).length_squared()
+				if distance<=radius*radius and distance<score: best=i; score=distance
+		if score<=pow(maxf(0,(ring-.5)*cell_size),2): break
+	return best
+
+func recover_position(p: Vector3) -> Vector3:
+	var cell := at(p.x,p.z)
+	var excluded: bool=excluded_region.is_valid() and excluded_region.call(p)
+	if reachable.is_empty() or (not excluded and valid(cell) and distances[cell]>=0): return p
+	var key:=Vector2i(roundi(p.x/cell_size),roundi(p.z/cell_size))
+	var now:=Time.get_ticks_msec()
+	if now<int(recovery_retry.get(key,0)): return p
+	cell=nearest_reachable(p.x,p.z,24.0)
+	if cell<0:
+		if recovery_retry.size()>128: recovery_retry.clear()
+		recovery_retry[key]=now+1000
+	return point(cell) if cell>=0 else p
 
 func setup(grid: Dictionary) -> void:
 	width = int(grid.width)

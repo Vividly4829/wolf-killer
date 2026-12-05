@@ -17,8 +17,10 @@ var bed_wake_yaw: float = -1.107
 var exterior_rally_point := Vector3(-0.25, 3.75, 6.0)
 var cabin_outline := PackedVector2Array()
 var cabin_floor: float = 3.85
-const WOLF_CABIN_BUFFER := 0.8
-var shop_position := Vector3(-1.75, 3.75, 6.50)
+const WOLF_CABIN_BUFFER := 1.5
+var mob_exclusion_outline := PackedVector2Array()
+var mob_exclusion_bounds := Rect2()
+var shop_position := Vector3(-6.05, 3.88, 11.6)
 var world_data: Dictionary = {}
 var sun: DirectionalLight3D
 var shop: Node3D
@@ -38,16 +40,15 @@ func _ready() -> void:
 	TowerHouse.apply_navigation(world_data)
 	_read_cabin_footprint()
 	preload("res://scripts/cabin_portal.gd").open_navigation(world_data.grid)
-	_reserve_shop_footprint(world_data.grid)
 	nav = NavScript.new()
 	nav.setup(world_data.grid)
 	spawn_position = nav.point(nav.nearest(spawn_position.x, spawn_position.z))
-	# Aim through the clear left side of the doorway, beside the living-room table.
+	# Aim through the open living-room entrance.
 	var doorway := Vector3(-1.0, 3.87, 4.2069)
 	spawn_yaw = atan2(spawn_position.x - doorway.x, spawn_position.z - doorway.z)
 	bed_position = nav.point(nav.nearest(bed_position.x, bed_position.z, 1.0))
 	bed_yaw = atan2(bed_position.x + 5.15, bed_position.z - 3.4)
-	# Stand beside the foot of the source bunk, looking through its open aisle.
+	# Stand beside the recovery bed, looking through its open aisle.
 	bed_wake_position = nav.point(nav.nearest(bed_wake_position.x, bed_wake_position.z, .5))
 	bed_wake_yaw = atan2(bed_wake_position.x + 4.75, bed_wake_position.z - 2.0)
 	nav.field(spawn_position.x, spawn_position.z)
@@ -55,6 +56,10 @@ func _ready() -> void:
 	nav.extend_coast(exploration_data)
 	wolf_nav.extend_coast(exploration_data)
 	_rebuild_bridge_approaches()
+	# Apply after coast and bridge creation so no added deck can bypass the zone.
+	wolf_nav.block_zone(is_mob_excluded)
+	var rally_cell := wolf_nav.nearest(4.0, 7.5, 15.0)
+	if rally_cell >= 0: exterior_rally_point = wolf_nav.point(rally_cell)
 	nav.field(spawn_position.x,spawn_position.z)
 	wolf_nav.field(exterior_rally_point.x,exterior_rally_point.z)
 	_create_environment()
@@ -163,46 +168,37 @@ func _read_cabin_footprint() -> void:
 			for vertex: Array in building.outline:
 				cabin_outline.append(Vector2(float(vertex[0]), float(vertex[2])))
 			break
+	for vertex: Array in TowerHouse.data().get("mob_exclusion_outline", TowerHouse.data().outline):
+		mob_exclusion_outline.append(Vector2(float(vertex[0]), float(vertex[1] if vertex.size() == 2 else vertex[2])))
+	if not mob_exclusion_outline.is_empty():
+		mob_exclusion_bounds = Rect2(mob_exclusion_outline[0], Vector2.ZERO)
+		for vertex: Vector2 in mob_exclusion_outline: mob_exclusion_bounds = mob_exclusion_bounds.expand(vertex)
+		mob_exclusion_bounds = mob_exclusion_bounds.grow(WOLF_CABIN_BUFFER)
 
 func is_safe_position(pos: Vector3) -> bool:
-	# Only the actual house interior is safe. The terrace, store and roof are not.
+	# Only the actual house interior is safe; the tower contains the armory.
 	return pos.y >= cabin_floor - .35 and pos.y <= cabin_floor + 2.55 and Geometry2D.is_point_in_polygon(Vector2(pos.x, pos.z), cabin_outline)
 
-func _inside_wolf_exclusion(pos: Vector3) -> bool:
+func is_mob_excluded(pos: Vector3) -> bool:
+	# Ground enemies stay outside the house and terraces at every height.
 	var p := Vector2(pos.x, pos.z)
-	if Geometry2D.is_point_in_polygon(p, cabin_outline):
+	if not mob_exclusion_bounds.has_point(p): return false
+	if Geometry2D.is_point_in_polygon(p, mob_exclusion_outline):
 		return true
-	for i in cabin_outline.size():
-		var closest := Geometry2D.get_closest_point_to_segment(p, cabin_outline[i], cabin_outline[(i + 1) % cabin_outline.size()])
+	for i in mob_exclusion_outline.size():
+		var closest := Geometry2D.get_closest_point_to_segment(p, mob_exclusion_outline[i], mob_exclusion_outline[(i + 1) % mob_exclusion_outline.size()])
 		if p.distance_squared_to(closest) <= WOLF_CABIN_BUFFER * WOLF_CABIN_BUFFER:
 			return true
 	return false
 
 func _create_wolf_navigation() -> void:
 	var wolf_grid: Dictionary = world_data.grid.duplicate(true)
-	for i in nav.size:
-		if nav.valid(i) and _inside_wolf_exclusion(nav.point(i)):
-			wolf_grid.blocked[i] = 1
 	wolf_nav = NavScript.new()
 	wolf_nav.setup(wolf_grid)
-	exterior_rally_point = wolf_nav.point(wolf_nav.nearest(exterior_rally_point.x, exterior_rally_point.z, 3.0))
-	wolf_nav.field(exterior_rally_point.x, exterior_rally_point.z)
 
-func _reserve_shop_footprint(grid: Dictionary) -> void:
-	# The kiosk is a new obstacle, so reserve its solid counter before links build.
-	var grid_width := int(grid.width)
-	var grid_cell := float(grid.cellSize)
-	var ox := float(grid.origin[0])
-	var oz := float(grid.origin[1])
-	var x0 := floori((shop_position.x - 1.5 - ox) / grid_cell)
-	var x1 := ceili((shop_position.x + 1.5 - ox) / grid_cell)
-	var z0 := floori((shop_position.z - .8 - oz) / grid_cell)
-	var z1 := ceili((shop_position.z + .8 - oz) / grid_cell)
-	for z in range(z0, z1 + 1):
-		for x in range(x0, x1 + 1):
-			var i := z * grid_width + x
-			if i >= 0 and i < grid.blocked.size():
-				grid.blocked[i] = 1
+func is_tower_armory_position(pos: Vector3) -> bool:
+	# Tower room only; the house's old outdoor kiosk no longer grants shop access.
+	return is_safe_position(pos) and Vector2(pos.x + 7.25, pos.z - 11.75).length() < 1.65
 
 func _create_environment() -> void:
 	var world_environment := WorldEnvironment.new()
@@ -406,50 +402,59 @@ func _shop_box(label_text: String, dimensions: Vector3, pos: Vector3, material: 
 
 func _create_shop() -> void:
 	shop = Node3D.new()
-	shop.name = "WeaponStore"
+	shop.name = "TowerArmory"
 	shop.position = shop_position
+	shop.rotation.y = -PI / 2.0
 	add_child(shop)
 	var wood := _solid_material(Color("5d4931"))
 	var dark := _solid_material(Color("142629"), .35)
-	var teal := _solid_material(Color("37616b"), .0)
 	var gold := _solid_material(Color("f4c467"))
-	_shop_box("SupplyCounter", Vector3(2.8, .90, 1.15), Vector3(0, .45, 0), wood)
-	_shop_box("CounterTop", Vector3(3.0, .10, 1.35), Vector3(0, .94, 0), dark)
-	_shop_box("RearRack", Vector3(2.75, 1.25, .10), Vector3(0, 1.60, -.51), dark)
-	for x in [-1.38, 1.38]:
-		_shop_box("CanopyPost", Vector3(.12, 2.75, .12), Vector3(x, 1.375, -.53), wood)
-	_shop_box("StoreCanopy", Vector3(3.15, .18, 1.60), Vector3(0, 2.78, -.15), teal)
-	_shop_box("SignBoard", Vector3(2.85, .52, .12), Vector3(0, 2.40, .56), dark)
-	_shop_box("GoldTrim", Vector3(2.85, .035, .13), Vector3(0, 2.135, .565), gold, false)
+	# Shallow wall furniture leaves the tower floor and both doorways open.
+	_shop_box("ArmoryWallRack", Vector3(1.35, 1.05, .07), Vector3(0, 1.55, -.15), dark, false)
+	_shop_box("SupplyShelf", Vector3(1.35, .08, .45), Vector3(0, .90, .04), wood, false)
+	_shop_box("SignBoard", Vector3(1.35, .30, .08), Vector3(0, 2.22, -.13), dark, false)
 	var title := Label3D.new()
 	title.name = "StoreSign"
-	title.text = "ISLAND ARMORY"
-	title.font_size = 64
-	title.pixel_size = .0054
+	title.text = "TOWER ARMORY"
+	title.font_size = 48
+	title.pixel_size = .0028
 	title.modulate = Color("f5dc9c")
-	title.outline_size = 5
-	title.position = Vector3(0, 2.40, .63)
-	title.no_depth_test = false
+	title.position = Vector3(0, 2.22, -.08)
 	shop.add_child(title)
 	var instruction := Label3D.new()
 	instruction.name = "StoreInstruction"
 	instruction.text = "[ E ]  WEAPONS & SUPPLIES"
-	instruction.font_size = 46
-	instruction.pixel_size = .0037
+	instruction.font_size = 32
+	instruction.pixel_size = .0023
 	instruction.modulate = Color("bfeee6")
-	instruction.position = Vector3(0, .48, .584)
+	instruction.position = Vector3(0, .68, .10)
 	shop.add_child(instruction)
-	# Readable silhouettes on the store's back wall match the equipment for sale.
-	for i in 3:
-		var x := -.85 + i * .84
-		var gun := _shop_box("DisplayWeapon", Vector3(.55, .12, .12), Vector3(x, 1.66, -.40), gold, false)
-		gun.rotation.z = .18
-		_shop_box("DisplayGrip", Vector3(.13, .26, .10), Vector3(x + .12, 1.51, -.38), wood, false)
+	for i in 2:
+		var y := 1.32 + i * .42
+		var mount := Node3D.new()
+		mount.name = "DisplayWeapon%d" % i
+		mount.position = Vector3(0, y, -.015)
+		shop.add_child(mount)
+		var model: Dictionary = preload("res://scripts/weapon_model_builder.gd").new().build([0, 2][i])
+		var gun: Node3D = model.root
+		mount.add_child(gun)
+		gun.rotation.y = PI / 2.0
+		var bounds := AABB()
+		var found_bounds := false
+		for mesh: MeshInstance3D in gun.find_children("*", "MeshInstance3D", true, false):
+			var local_box: AABB = (mount.global_transform.affine_inverse() * mesh.global_transform) * mesh.get_aabb()
+			bounds = bounds.merge(local_box) if found_bounds else local_box
+			found_bounds = true
+		var fit := minf(1.12 / maxf(bounds.size.x, .001), .30 / maxf(bounds.size.y, .001))
+		gun.scale = Vector3.ONE * fit
+		gun.position = -bounds.get_center() * fit
+		for side in [-1, 1]:
+			_shop_box("RackHook", Vector3(.025, .08, .10), Vector3(side * .34, y - .06, -.07), gold, false)
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0, 2.1, .6)
 	lamp.light_color = Color("ffd68c")
-	lamp.light_energy = 1.35
-	lamp.omni_range = 4
+	lamp.light_energy = 1.1
+	lamp.omni_range = 3.5
 	shop.add_child(lamp)
 
 func _create_shelter_lighting() -> void:

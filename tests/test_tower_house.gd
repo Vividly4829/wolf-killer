@@ -5,13 +5,51 @@ func _initialize() -> void: call_deferred("run")
 func check(ok: bool, label: String) -> void:
 	print("PASS " if ok else "FAIL ",label)
 	if not ok: failures += 1
+func original_fixture_triangles(world: Node3D, bounds: AABB) -> int:
+	var found := 0
+	for instance: MeshInstance3D in world.get_node("OriginalIsland").find_children("*","MeshInstance3D",true,false):
+		var faces := instance.mesh.get_faces()
+		for i in range(0,faces.size(),3):
+			var center: Vector3=instance.global_transform*((faces[i]+faces[i+1]+faces[i+2])/3)
+			if bounds.has_point(center):found+=1
+	return found
+func check_legacy_mesh_attributes() -> void:
+	# A partly removed scenery mesh must retain attributes on its surviving faces.
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=PackedVector3Array([Vector3(-7,4.4,11.5),Vector3(-7.1,4.4,11.5),Vector3(-7,4.5,11.5),Vector3(30,4.4,30),Vector3(31,4.4,30),Vector3(30,4.4,31)])
+	arrays[Mesh.ARRAY_INDEX]=PackedInt32Array([0,1,2,3,4,5])
+	var normals := PackedVector3Array()
+	var tangents := PackedFloat32Array()
+	var colors := PackedColorArray()
+	var uv := PackedVector2Array()
+	for index in 6:
+		normals.append(Vector3.UP)
+		tangents.append_array(PackedFloat32Array([1,0,0,1]))
+		colors.append(Color(float(index)/6,.5,1))
+		uv.append(Vector2(float(index)/6,.25))
+	arrays[Mesh.ARRAY_NORMAL]=normals
+	arrays[Mesh.ARRAY_TANGENT]=tangents
+	arrays[Mesh.ARRAY_COLOR]=colors
+	arrays[Mesh.ARRAY_TEX_UV]=uv
+	var original := ArrayMesh.new()
+	original.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	var material := StandardMaterial3D.new()
+	original.surface_set_material(0,material)
+	var filtered: Mesh=preload("res://scripts/tower_house.gd")._clear_legacy_terrace_fixtures(original,Transform3D.IDENTITY)
+	check(filtered.get_surface_count()==1 and filtered.get_faces().size()==3,"partial terrace cleanup keeps a valid remaining triangle")
+	var kept := filtered.surface_get_arrays(0)
+	var before := original.surface_get_arrays(0)
+	var attributes_preserved := filtered.surface_get_material(0)==material
+	for attribute in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_TANGENT,Mesh.ARRAY_COLOR,Mesh.ARRAY_TEX_UV]:
+		attributes_preserved=attributes_preserved and kept[attribute]==before[attribute]
+	check(attributes_preserved,"partial terrace cleanup preserves vertex attributes and material")
 func run() -> void:
+	check_legacy_mesh_attributes()
 	var world := IslandWorld.new()
 	root.add_child(world)
 	await process_frame
-	# Exercise the existing automatic doors in their open traversal state.
-	world.get_node("CabinComfort").set_process(false)
-	for door: Node3D in world.get_node("CabinComfort").doors:door.rotation.y=-1.35
+	check(world.get_node("CabinComfort").doors.is_empty(),"automatic door leaves removed from house routes")
 	await physics_frame
 	world.set_process(false)
 	world.weather.set_process(false)
@@ -25,14 +63,15 @@ func run() -> void:
 		{"name":"new west entrance","point":Vector3(-10,3.87,4.75)},
 		{"name":"connecting wing","point":Vector3(-8.5,3.87,7.5)},
 		{"name":"lighthouse ground floor","point":Vector3(-7.25,3.88,11.75)},
-		{"name":"new armory approach","point":world.shop_position+Vector3(0,0,1.6)},
+		{"name":"tower armory approach","point":world.shop_position+Vector3(-1,0,0)},
+		{"name":"cleared living-room table footprint","point":Vector3(-.5,3.85,2.5)},
 	]:
 		var p: Vector3 = target.point
 		var cell := nav.nearest(p.x,p.z,.40)
 		check(cell>=0 and nav.distances[cell]>=0,"reachable "+str(target.name))
 	check(world.is_safe_position(world.bed_wake_position),"wake point remains indoors")
 	check(world.is_safe_position(Vector3(-7.25,3.88,11.75)),"lighthouse room belongs to cabin interior")
-	check(not world.is_safe_position(world.shop_position),"armory stays outside the new house")
+	check(world.is_safe_position(world.shop_position),"armory is inside the lighthouse")
 	check(not world.wolf_nav.valid(world.wolf_nav.at(-7.25,11.75)),"wolves cannot enter lighthouse sanctuary")
 	for portal: Dictionary in preload("res://scripts/tower_house.gd").data().portals:
 		var center := Vector3(portal.center[0],portal.center[1],portal.center[2])
@@ -46,6 +85,26 @@ func run() -> void:
 	var wall_center := Vector3(west.center[0],4.9,west.center[2])+Vector3.RIGHT.rotated(Vector3.UP,float(west.yaw))*1.0
 	var wall_normal := Vector3.FORWARD.rotated(Vector3.UP,float(west.yaw))
 	check(not world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(wall_center-wall_normal*.8,wall_center+wall_normal*.8,1)).is_empty(),"wall beside west doorway retains collision")
+	for clearance: Dictionary in [
+		{"label":"former glass terrace fence","a":Vector3(1.2,4.5,4.2),"b":Vector3(2.2,4.5,4.2)},
+		{"label":"former white terrace rail and post","a":Vector3(-4.6,4.5,12.3),"b":Vector3(-3.3,4.5,12.3)},
+		{"label":"former upper tower railing","a":Vector3(-9.6,8.1,11.5),"b":Vector3(-8.7,8.1,11.5)},
+		{"label":"removed living-room table","a":Vector3(-1.3,4.3,2.46),"b":Vector3(.1,4.3,2.46)},
+	]:
+		check(world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(clearance.a,clearance.b,1)).is_empty(),"clear collision at "+str(clearance.label))
+	check(original_fixture_triangles(world,AABB(Vector3(4.3,4.2,8.1),Vector3(.65,.8,.9)))==0,"legacy green stair rail is removed from visible original-island geometry")
+	var armory_approach := world.shop_position+Vector3(-1,0,0)
+	nav.field(armory_approach.x,armory_approach.z)
+	var inside_walk := nav.point(nav.nearest(-8.5,7.5,.5))
+	for step in 600:
+		if Vector2(inside_walk.x-armory_approach.x,inside_walk.z-armory_approach.z).length()<.3:break
+		var next := nav.next_point(inside_walk.x,inside_walk.z)
+		if not next.is_finite():break
+		var movement := next-inside_walk
+		movement.y=0
+		movement=movement.limit_length(.09)
+		inside_walk=nav.move_position(inside_walk,movement.x,movement.z)
+	check(Vector2(inside_walk.x-armory_approach.x,inside_walk.z-armory_approach.z).length()<.3,"player can walk from wing into tower armory")
 	var exit_point := nav.point(nav.nearest(-.75,5.6,1.0))
 	nav.field(exit_point.x,exit_point.z)
 	var walking := world.bed_wake_position

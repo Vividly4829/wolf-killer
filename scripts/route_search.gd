@@ -1,6 +1,8 @@
 extends RefCounted
 ## Incremental A*: all callers share 3 ms per physics frame. Searches retain state
 ## across frames instead of repeatedly blocking a render with thousands of cells.
+## A modest heuristic weight favors prompt valid detours over exact shortest paths.
+const HEURISTIC_WEIGHT := 1.25
 static var frame := -1
 static var spent := 0
 var nav: RefCounted
@@ -61,10 +63,9 @@ func advance() -> void:
 		for next in nav.adjacent(id):
 			if closed.has(next): continue
 			var point: Vector3=nav.point(next)
-			if absf(point.x-here.x)>.05 and absf(point.z-here.z)>.05:
-				if not nav.can_move(here.x,here.z,point.x,here.z) or not nav.can_move(point.x,here.z,point.x,point.z) or not nav.can_move(here.x,here.z,here.x,point.z) or not nav.can_move(here.x,point.z,point.x,point.z): continue
+			if not nav.edge_clear(id,next): continue
 			var cost: float=costs[id]+here.distance_to(point)
 			if cost>=float(costs.get(next,INF)): continue
 			costs[next]=cost; parents[next]=id
-			push([cost+point.distance_to(end),next])
+			push([cost+point.distance_to(end)*HEURISTIC_WEIGHT,next])
 	spent+=Time.get_ticks_usec()-start_time

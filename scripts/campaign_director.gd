@@ -120,7 +120,7 @@ func begin() -> void:
 	game.show_notice("%02d / %s — %s" % [game.level,job.title,objective_text()],9)
 
 static func encounter_choices(level: int) -> Array:
-	var choices: Array=["wolves","wolves","patrol","bear","sinterklaas","santa","zombies"]
+	var choices: Array=["wolves","wolves","patrol","bear","sinterklaas","santa","zombies","crows"]
 	if level>=6: choices.append_array(["werewolf","wererabbit"])
 	if level>=20: choices.append_array(["confederates","nazis"])
 	if level>10: choices.append_array(["legionaries","musketeers"])
@@ -187,10 +187,12 @@ func spawn_pack(count: int,center: Vector3,mission: bool) -> void:
 		spawn_wolf(center+Vector3(rng.randf_range(-6,6),0,rng.randf_range(-6,6)),false,mission,pack_serial)
 		round_wolves_spawned+=1
 func spawn_threat(species: String,p: Vector3,mission: bool) -> Node3D:
-	var actor=preload("res://scripts/seasonal_enemy.gd").new() if species in preload("res://scripts/seasonal_enemy.gd").SPECIES else Threat.new()
+	var actor=preload("res://scripts/crow_enemy.gd").new() if species=="crow" else preload("res://scripts/seasonal_enemy.gd").new() if species in preload("res://scripts/seasonal_enemy.gd").SPECIES else Threat.new()
 	actor.game=game; actor.species=species; actor.set_meta("mission",mission)
 	game.add_child(actor); actor.position=reachable(p); actor.home=actor.position
 	if species=="santa": actor.position.y+=13.0
+	if species=="crow" and not actor.place_in_clear_air(actor.position):
+		actor.set_physics_process(false); actor.hide(); actor.queue_free()
 	return actor
 func add_item(p: Vector3,kind: String,key: String,caption: String,id: int = -1) -> Node3D:
 	var item=Item.new(); item.game=game; item.item_id=next_id if id<0 else id; next_id+=1
@@ -297,7 +299,7 @@ func _process(delta: float) -> void:
 	if repair_timer<=0: repair_timer=12; ensure_huntable()
 func warn_event() -> void:
 	warned=true; event_at=elapsed; event_origin=encounter_point()
-	var cues={"sinterklaas":"Bells and boots! Sinterklaas and his Piet helpers are approaching.","santa":"Ho ho ho! A flying sleigh approaches. Watch for slow falling presents.","zombies":"Groans drift through the trees. A wave of zombies is approaching.","confederates":"Four grey-coated soldiers are moving through the woods.","nazis":"An enemy patrol is approaching. Four soldiers; find cover.","wererabbit":"Something heavy bounds through the undergrowth. Those are not ordinary rabbits.","musketeers":"Boots march in time. A line of shakos and musket barrels emerges from the trees.","legionaries":"Metal rattles beyond the trees. A line of red shields approaches.","werewolf":"A harsh, unnatural roar echoes through the trees.","wolves":"A distant howl. Something is moving beyond the trees.","carcass_pack":"Wolves are calling near the hunting grounds.","scent_pack":"Howls drift along your trail. Wolves are following the hunt.","migration":"Answering howls: the packs are moving.","crossfire":"Gunfire has drawn distant howls.","patrol":"Bootsteps and voices carry from another shore.","scout":"A returning scout whistles in the distance.","pursuit":"Shouts behind you. The camp has noticed the theft.","bear":"Heavy tracks and disturbed brush near the cabins.","bear_claim":"A low bellow carries from the carcass trail.","fog":"Mist is rolling in from the water.","rain":"Dark clouds gather. Rain is coming.","wind":"The wind is rising across the water.","fever":"A chill and a cough. You may be developing a fever."}
+	var cues={"crows":"A chorus of caws! Red-eyed crows circle overhead. Watch their wings before each dive.","sinterklaas":"Bells and boots! Sinterklaas and his Piet helpers are approaching.","santa":"Ho ho ho! A flying sleigh approaches. Watch for slow falling presents.","zombies":"Groans drift through the trees. A wave of zombies is approaching.","confederates":"Four grey-coated soldiers are moving through the woods.","nazis":"An enemy patrol is approaching. Four soldiers; find cover.","wererabbit":"Something heavy bounds through the undergrowth. Those are not ordinary rabbits.","musketeers":"Boots march in time. A line of shakos and musket barrels emerges from the trees.","legionaries":"Metal rattles beyond the trees. A line of red shields approaches.","werewolf":"A harsh, unnatural roar echoes through the trees.","wolves":"A distant howl. Something is moving beyond the trees.","carcass_pack":"Wolves are calling near the hunting grounds.","scent_pack":"Howls drift along your trail. Wolves are following the hunt.","migration":"Answering howls: the packs are moving.","crossfire":"Gunfire has drawn distant howls.","patrol":"Bootsteps and voices carry from another shore.","scout":"A returning scout whistles in the distance.","pursuit":"Shouts behind you. The camp has noticed the theft.","bear":"Heavy tracks and disturbed brush near the cabins.","bear_claim":"A low bellow carries from the carcass trail.","fog":"Mist is rolling in from the water.","rain":"Dark clouds gather. Rain is coming.","wind":"The wind is rising across the water.","fever":"A chill and a cough. You may be developing a fever."}
 	announce(cues.get(event,"Something moves in the distance."))
 	if event in ["wolves","carcass_pack","scent_pack","migration","crossfire"]:
 		game.sounds.play_at("howl",event_origin,-8)
@@ -314,6 +316,12 @@ func launch_event() -> void:
 	# Recheck distance after the warning in case a player approached the clue.
 	if not distant_from_hunters(event_origin,30): event_origin=encounter_point()
 	match event:
+		"crows":
+			pack_serial+=1
+			for i in mini(10,5+game.level/8+game.coop.avatars.size()):
+				var bird=spawn_threat("crow",event_origin+Vector3((i%3-1)*3,0,(i/3)*3),false)
+				bird.flock_id=pack_serial; bird.flock_slot=i; bird.flight_phase=i*1.15; bird.cooldown=3+i*.65
+				bird.hear(game.player.position)
 		"sinterklaas":
 			spawn_threat("sinterklaas",event_origin,false).hear(game.player.position)
 			for i in mini(5,2+game.level/10+game.coop.avatars.size()):

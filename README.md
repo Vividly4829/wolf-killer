@@ -2,6 +2,13 @@
 
 **[Download the Windows game](https://github.com/Vividly4829/wolf-killer/raw/refs/heads/main/releases/windows/WolfIsland-Windows-x64.zip)** — extract the ZIP and run **WolfIsland.exe**. No Godot installation is needed for this build. [Build details and checksums](releases/windows/README.md).
 
+## December 2026 follow-up — version 0.2.1
+
+- Ground mobs avoid the entire house and terrace footprint, with clearance around the edges. Pursuit uses reachable outdoor routes, including bridges.
+- House fences, glass railings, door leaves and unnecessary furniture are removed. Wider open passages connect the house, wing and tower; players can return to the house during a hunt.
+- The **tower is now the armory**, with a compact wall display and coffee shelf. The old outdoor armory is removed. Outlying supply rooms remain available.
+- **Red-eyed crow flocks** can arrive as optional early encounters. Caws and raised wings warn of a committed, dodgeable dive. Only one crow can dive at each hunter at a time, with two attackers maximum across the flock. Their ritual boon, **Crow’s Focus**, reduces weapon spread by 15% on the first stack, with diminishing returns.
+
 ## December 2026 update — version 0.2.0
 
 - Optional early encounters: **Sinterklaas and his Piet helpers**, **Santa in a flying reindeer sleigh**, and **zombie waves**. Warnings precede arrivals; Santa shouts “ho ho ho” and launches slow, dodgeable presents.
@@ -18,7 +25,7 @@ Roman legionary patrols can now roll as optional surprise encounters from **leve
 
 
 
-A native Godot 4 first-person survival game on the existing Bremnesvegen 96 / Hestavikholmen island model. Every wake rolls a season and hour: spring/summer greens, autumn foliage or winter ground, with changing daylight and night lighting. The 30-wave campaign mixes hunting, exploration and dangerous expeditions. Every fifth wave forces a reddish full-moon night with one to three werewolves. See [the campaign guide](CAMPAIGN.md). The wolves retain their individual builds and coats, with sharper fur shading. Animated smoke rises from the real chimney; the cabin has an animated wood-stove fire, warm flickering light, textiles and steaming coffee. No artwork, sounds or game assets from The Long Dark are included.
+A native Godot 4 first-person survival game on the existing Bremnesvegen 96 / Hestavikholmen island model. Every wake rolls a season and hour: spring/summer greens, autumn foliage or winter ground, with changing daylight and night lighting. The 30-wave campaign mixes hunting, exploration and dangerous expeditions. Every fifth wave forces a reddish full-moon night with one to three werewolves. See [the campaign guide](CAMPAIGN.md). The wolves retain their individual builds and coats, with sharper fur shading. Animated smoke rises from the real chimney; the cabin has an animated wood-stove fire, warm flickering light and steaming coffee in the tower armory. No artwork, sounds or game assets from The Long Dark are included.
 
 
 
@@ -75,7 +82,7 @@ The southern rock stub now crosses onto the mainland, creating a loop. The longe
 
 - All pack-finding, cache and cabin-search objectives have been removed. Hunts and combat objectives count on the kill. Finishing all objectives automatically starts bed recovery, with no carrying or return trip. Bed recovery restores health, ordinary injuries, ammo, stamina and two bandages. Each subsequent job begins after leaving shelter. Simply standing in shelter does not heal you or erase threats; first aid purchases are unavailable during active missions.
 
-- Every enterable building has a **Supply Store**, marked gold on the minimap. Press **E / controller Y** indoors or at the original outdoor counter. Browse **27 period and experimental weapons** in a scrollable catalog, filter by family, and drag the selected weapon's lit 3D preview to inspect it. The store shows prices, period, capacity, damage, reload duration and ammunition. Buy or equip the selected weapon, refill carried reserves, or purchase full first aid for **40 credits** between missions. Solo play pauses while shopping; multiplayer continues.
+- The **tower armory** and outlying supply rooms are marked gold on the minimap. Press **E / controller Y** inside the tower room or an outlying supply room. Browse **38 period and experimental weapons** in a scrollable catalog, filter by family, and drag the selected weapon's lit 3D preview to inspect it. The store shows prices, period, capacity, damage, reload duration and ammunition. Buy or equip the selected weapon, refill carried reserves, or purchase full first aid for **40 credits** between missions. Solo play pauses while shopping; multiplayer continues.
 
 - If you die, you **lose all purchased weapons** and the next attempt starts at **level 1 with the free musket** inside the cabin. **All unspent money is kept**, along with your best level and total kills. Weapon loss is saved immediately, so restarting the game does not restore them. You can buy replacements at the store.
 
@@ -101,7 +108,7 @@ Wolves first snarl and circle for at least four seconds on a close encounter bef
 
 
 
-Gunfire and nearby injured or killed packmates cause brief, local caution. Survivors reposition and renew their attacks, and a lone wolf is more cautious but still dangerous. These behaviors are stylized for the game's hungry-pack premise rather than a biological simulation. The cabin interior remains a sanctuary. Wolves cannot enter it, but **the terrace and the strip immediately outside the doorway are dangerous**: the navigation clearance around the house does not grant the player immunity.
+Gunfire and nearby injured or killed packmates cause brief, local caution. Survivors reposition and renew their attacks, and a lone wolf is more cautious but still dangerous. These behaviors are stylized for the game's hungry-pack premise rather than a biological simulation. The cabin interior remains a sanctuary. Ground mobs keep clear of the house and terraces. The interior remains the sanctuary, and enemies stop pursuing hunters who enter the house avoidance area.
 
 
 
@@ -257,7 +264,7 @@ The host runs the animals and resolves shots. Friendly fire is enabled outdoors.
 
 
 
-The cabin’s front and new back door open on approach and close automatically. Shooting is disabled inside. There is no crosshair or centre hit marker: use the weapon’s physical sights and right-mouse aiming.
+The house entrances and the passage to the tower armory remain open, with no automatic door leaves to obstruct movement. Shooting is disabled inside. There is no crosshair or centre hit marker: use the weapon’s physical sights and right-mouse aiming.
 
 
 

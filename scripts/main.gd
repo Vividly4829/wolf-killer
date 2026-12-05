@@ -236,7 +236,7 @@ func _update_pursuit() -> void:
 		if last_pursuit_cell >= 0:
 			return
 		target = world.exterior_rally_point
-	if world.is_safe_position(target):
+	if world.is_mob_excluded(target):
 		target = world.exterior_rally_point
 	var target_cell: int = world.wolf_nav.at(target.x, target.z)
 	if target_cell != last_pursuit_cell:
@@ -1146,7 +1146,7 @@ func interaction_prompt() -> String:
 	var loot: int=world.houses.nearby(player.position)
 	var prompt := ""
 	if loot>=0: prompt = "[ %s ] TAKE %s" % [key,WEAPONS[world.houses.drops[loot]].name]
-	elif near_shop(): prompt = "[ %s ] OPEN SUPPLY STORE" % key
+	elif near_shop(): prompt = ("[ %s ] OPEN TOWER ARMORY" if world.is_tower_armory_position(player.position) else "[ %s ] OPEN SUPPLY STORE") % key
 	if world.services.nearby_coffee(player.position)>=0:
 		prompt += "  |  [ %s ] COFFEE +30 HP" % ("D-PAD RIGHT" if controller_device>=0 else "C")
 	return prompt
@@ -1209,7 +1209,7 @@ func interact_shop() -> void:
 		if near_shop():
 			set_mode("shop")
 		else:
-			show_notice("Nearest supply store: %.0f m. Every building has supplies." % nearest_store_distance(), 2.5)
+			show_notice("Nearest supply store: %.0f m. Visit the tower armory or an outlying supply room." % nearest_store_distance(), 2.5)
 
 func close_shop() -> void:
 	set_mode("playing")
@@ -1499,4 +1499,4 @@ func start_split(count: int = 2, resume: bool = false) -> void:
 	session.launch.call_deferred(self,count,resume)
 
 func radar_dangerous(animal: Node3D) -> bool:
-	return animal is IslandWolf or str(animal.get("species")) in ["moose","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll"] or animal.get("alerted")==true
+	return animal is IslandWolf or str(animal.get("species")) in ["moose","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","crow"] or animal.get("alerted")==true

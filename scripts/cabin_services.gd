@@ -1,5 +1,5 @@
 extends Node3D
-## Supply access in every enterable building, with a separate coffee interaction.
+## Tower armory and outlying supply rooms, with a separate coffee interaction.
 var world: Node3D
 var cabins: Array[Dictionary] = []
 var store_positions: Array[Vector3] = []
@@ -13,8 +13,8 @@ func _ready() -> void:
 			var p:=Vector3(room.navigationPoint[0],room.navigationPoint[1],room.navigationPoint[2])
 			if Geometry2D.is_point_in_polygon(Vector2(p.x,p.z),outline): point=p; break
 		if point==Vector3.ZERO: continue
-		var cup:=Vector3(-.58,4.514,2.464) if building.name=="Cabin" else point+Vector3(0,.70,0)
-		add_cabin(str(building.name),outline,float(building.floorHeight),cup,building.name=="Cabin",building.name!="Cabin")
+		var cup: Vector3=world.shop_position+Vector3(-.10,1.0,.40) if building.name=="Cabin" else point+Vector3(0,.70,0)
+		add_cabin(str(building.name),outline,float(building.floorHeight),cup,false,building.name!="Cabin")
 	for house in world.exploration_data.houses:
 		var outline:=PackedVector2Array()
 		for p in house.polygon: outline.append(Vector2(p[0],p[1]))
@@ -23,12 +23,12 @@ func _ready() -> void:
 
 func add_cabin(id: String,outline: PackedVector2Array,floor_y: float,cup: Vector3,existing: bool,table: bool) -> void:
 	cabins.append({"id":id,"outline":outline,"floor":floor_y,"cup":cup})
-	store_positions.append(Vector3(cup.x,floor_y,cup.z))
+	if id != "Cabin": store_positions.append(Vector3(cup.x,floor_y,cup.z))
 	if not existing: world.get_node("CabinComfort").add_coffee(cup)
 	if table:
 		world._bed_box(self,"Coffee shelf",Vector3(.7,.08,.55),cup-Vector3.UP*.10,world._solid_material(Color("765039")))
 	var sign:=Label3D.new()
-	sign.text="SUPPLIES / COFFEE"
+	sign.text="COFFEE" if id=="Cabin" else "SUPPLIES / COFFEE"
 	sign.font_size=28; sign.pixel_size=.004
 	sign.position=cup+Vector3.UP*.55
 	sign.billboard=BaseMaterial3D.BILLBOARD_ENABLED
@@ -38,9 +38,9 @@ func add_cabin(id: String,outline: PackedVector2Array,floor_y: float,cup: Vector
 func inside(p: Vector3,cabin: Dictionary) -> bool:
 	return absf(p.y-float(cabin.floor))<1.7 and Geometry2D.is_point_in_polygon(Vector2(p.x,p.z),cabin.outline)
 func near_store(p: Vector3) -> bool:
-	if p.distance_to(world.shop_position)<=3.2: return true
+	if world.is_tower_armory_position(p): return true
 	for cabin in cabins:
-		if inside(p,cabin): return true
+		if cabin.id != "Cabin" and inside(p,cabin): return true
 	return false
 func nearest_store(p: Vector3) -> Vector3:
 	var best: Vector3=world.shop_position

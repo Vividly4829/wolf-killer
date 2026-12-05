@@ -5,7 +5,12 @@ static func icon(canvas: Control,animal: Node3D,p: Vector2,c: Color) -> void:
 	species_icon(canvas,species,p,c)
 static func species_icon(canvas: Control,species: String,p: Vector2,c: Color) -> void:
 	canvas.draw_circle(p,8,Color(.025,.045,.06,.85))
-	if species in ["duck","goose"]:
+	if species=="crow":
+		ellipse(canvas,p+Vector2(0,1),Vector2(2.2,4),c)
+		for side in [-1,1]:
+			canvas.draw_colored_polygon(PackedVector2Array([p+Vector2(side*1,0),p+Vector2(side*7,-5),p+Vector2(side*6,0),p+Vector2(side*3,3)]),c)
+		canvas.draw_line(p+Vector2(0,-3),p+Vector2(2,-5),c,1.5)
+	elif species in ["duck","goose"]:
 		ellipse(canvas,p+Vector2(-1,2),Vector2(5,3),c)
 		var head := p+Vector2(4,-5 if species == "goose" else -2)
 		canvas.draw_line(p+Vector2(3,2),head,c,2); canvas.draw_circle(head,2,c); canvas.draw_line(head,head+Vector2(4,0),c,2)

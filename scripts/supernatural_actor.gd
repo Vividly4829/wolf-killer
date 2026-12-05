@@ -56,18 +56,23 @@ func hear(origin: Vector3) -> void:
 func _physics_process(delta: float) -> void:
 	if dead or game.coop.client() or not game.is_playing(): return
 	if reaction.hold_incapacitated(): return
+	if species=="devil":
+		var recovered: Vector3=game.world.wolf_nav.recover_position(position)
+		if not recovered.is_equal_approx(position): position=recovered; route.clear(); search=null; think=0
 	cooldown=maxf(0,cooldown-delta)
 	if not alerted: return
 	if game.get("guardians") and game.guardians.defend_against(self,delta): return
 	target=game.player if marked_peer==1 else game.coop.avatars.get(marked_peer)
-	if not is_instance_valid(target) or (game.health if target==game.player else target.health)<=0: target=choose_target()
+	if not is_instance_valid(target) or (game.health if target==game.player else target.health)<=0 or game.world.is_mob_excluded(target.position): target=choose_target()
 	if not is_instance_valid(target): return
 	var destination: Vector3=target.position+Vector3.UP*(.3 if position.distance_to(target.position)<4 else 3.5)
-	if game.world.is_safe_position(target.position): destination=home
+	if game.world.is_mob_excluded(target.position): destination=home
 	var offset: Vector3=destination-position
 	var step: Vector3=offset.normalized()*minf(offset.length(),delta*(5.2 if species=="angel" else 3.2))
 	var ray:=PhysicsRayQueryParameters3D.create(position+Vector3.UP*.9,position+Vector3.UP*.9+step*2,1)
-	if species=="devil": position=game.world.wolf_nav.move_position(position,step.x,step.z)
+	if species=="devil":
+		var direction:=ground_direction(destination,delta)
+		position=game.world.wolf_nav.move_position(position,direction.x*delta*3.2,direction.z*delta*3.2)
 	elif get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): position+=step
 	else: position.y+=delta*1.8
 	if offset.length()>.1: rotation.y=lerp_angle(rotation.y,atan2(offset.x,offset.z),delta*5)
@@ -75,11 +80,29 @@ func _physics_process(delta: float) -> void:
 	if species=="devil" and position.distance_to(target.position)<=35 and cooldown<=0:
 		shoot_pepperbox()
 		return
-	if position.distance_to(target.position)<2.2 and cooldown<=0 and visible_to(target.position) and not game.world.is_safe_position(target.position):
+	if position.distance_to(target.position)<2.2 and cooldown<=0 and visible_to(target.position) and not game.world.is_mob_excluded(target.position):
 		strike(target,30 if species=="angel" else 45); cooldown=1.6
+func ground_direction(destination: Vector3,delta: float) -> Vector3:
+	var nav=game.world.wolf_nav
+	if Route.corridor_clear(nav,position,destination):
+		var direct:=destination-position; direct.y=0
+		return direct.normalized() if direct.length()>.15 else Vector3.ZERO
+	if search:
+		search.advance()
+		if search.finished: route=search.result; search=null
+	think-=delta
+	if think<=0 and not search:
+		think=.8
+		var cell: int=nav.nearest_reachable(destination.x,destination.z,8)
+		if cell>=0:
+			search=preload("res://scripts/route_search.gd").new(); search.start(nav,position,nav.point(cell))
+	while not route.is_empty() and Vector2(position.x-route[0].x,position.z-route[0].z).length()<.15: route.remove_at(0)
+	if route.is_empty(): return Vector3.ZERO
+	var direction:=route[0]-position; direction.y=0
+	return direction.normalized()
 func shoot_pepperbox() -> void:
 	if species!="devil" or not alerted or dead or game.coop.client() or not game.is_playing() or cooldown>0 or reaction.incapacitated() or reaction.down>0: return
-	if not is_instance_valid(target) or game.world.is_safe_position(target.position) or position.distance_to(target.position)>35 or not visible_to(target.position): return
+	if not is_instance_valid(target) or game.world.is_mob_excluded(target.position) or position.distance_to(target.position)>35 or not visible_to(target.position): return
 	if pepper_rounds==0: pepper_rounds=6
 	pepperbox.visible=true
 	var origin:=pepperbox.to_global(pepper_muzzle)

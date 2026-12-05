@@ -64,10 +64,10 @@ func run() -> void:
 	guest.coop.send_to(1,"trigger_dynamite",[host.coop.generation])
 	check(is_equal_approx(charge.trigger_left,.3),"Guest can trigger own host-authoritative charge")
 	charge.queue_free()
-	avatar.set_meta("cabin_exited",true); avatar.position=host.world.exterior_rally_point
-	var previous:Vector3=avatar.position
+	avatar.set_meta("cabin_exited",true); avatar.position=host.world.spawn_position+Vector3(.15,0,0)
+	avatar.health=100
 	host.coop.receive_local("pose",[host.world.spawn_position,0.0,false,0.0,100.0,0,false,host.coop.generation,int(avatar.get_meta("revive_revision",0))],2)
-	check(avatar.position==previous,"Host rejects re-entry into sanctuary")
+	check(avatar.position.distance_to(host.world.spawn_position)<.1,"Host accepts ordinary movement back into the cabin")
 	for game in session.games: game.coop.leave()
 	for suffix in ["",".bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(guest.progress.save_path+suffix))
 	print("NEW_ENEMY_COOP_FAILURES ",failures); quit(1 if failures else 0)

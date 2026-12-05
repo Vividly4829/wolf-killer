@@ -6,6 +6,8 @@ var prey:Node3D
 func _physics_process(delta:float) -> void:
 	if dead or network_replica or game.coop.client() or not game.is_playing(): return
 	if reaction.hold_incapacitated(): return
+	var recovered: Vector3=game.world.wolf_nav.recover_position(position)
+	if not recovered.is_equal_approx(position): position=recovered; route.clear(); search=null; hunt_think=0
 	if game.free_play: super(delta); return
 	delta=preload("res://scripts/animal_simulation.gd").step(self,delta)
 	if delta<=0: return
@@ -24,14 +26,16 @@ func _physics_process(delta:float) -> void:
 		for hunter in [game.player]+game.coop.avatars.values():
 			var hp:float=game.health if hunter==game.player else hunter.health
 			var distance:=position.distance_to(hunter.position)
-			if hp>0 and distance<best and not game.world.is_safe_position(hunter.position):
+			if hp>0 and distance<best and not game.world.is_mob_excluded(hunter.position):
 				prey=hunter; best=distance
 		alerted=is_instance_valid(prey)
 		if alerted and not search:
-			search=preload("res://scripts/route_search.gd").new()
-			search.start(game.world.wolf_nav,position,prey.position)
+			var cell: int=game.world.wolf_nav.nearest_reachable(prey.position.x,prey.position.z,8)
+			if cell>=0:
+				search=preload("res://scripts/route_search.gd").new()
+				search.start(game.world.wolf_nav,position,game.world.wolf_nav.point(cell))
 	if not is_instance_valid(prey): velocity=Vector3.ZERO; update_animation(0); return
-	if game.world.is_safe_position(prey.position): prey=null; route.clear(); return
+	if game.world.is_mob_excluded(prey.position): prey=null; route.clear(); search=null; return
 	if voice_left<=0:
 		voice_left=randf_range(3,5); game.sounds.play_at("snarl_0",position,-8,1.35)
 		if game.coop.active: game.coop.broadcast_voice("snarl_0",position,-8,1.35)

@@ -33,7 +33,7 @@ func show_health() -> void:
 		health_label=Label3D.new(); animal.add_child(health_label)
 		health_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED; health_label.font_size=36
 		health_label.outline_size=8; health_label.pixel_size=.005; health_label.modulate=Color("ffddbc")
-		health_label.position.y=.95 if species_name() in ["duck","goose","mink"] else 2.1
+		health_label.position.y=.95 if species_name() in ["duck","goose","mink","crow"] else 2.1
 	health_label.text="%d / %d HP"%[ceili(animal.health),ceili(animal.max_health)]
 	label_left=4.0; health_label.visible=true
 func hit(fraction: float) -> void:
@@ -76,6 +76,7 @@ func _process(delta: float) -> void:
 	var width:=.30
 	match species_name():
 		"goose","duck","mink": height=.25; width=.17
+		"crow": height=.30; width=.18
 		"moose": height=1.5; width=.55
 		"rabbit": height=.40; width=.36
 		"wererabbit": height=.88; width=.79

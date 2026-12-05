@@ -1,5 +1,6 @@
 extends Node
 const BOONS := {
+	"crow":{"name":"CROW'S FOCUS","effect":"accuracy","factor":.85,"description":"15% less weapon spread; later stacks halve"},
 	"sinterklaas":{"name":"GENEROUS PATRON","effect":"earnings","factor":1.2,"description":"20% more earned credits; later stacks halve"},
 	"piet":{"name":"CHIMNEY AGILITY","effect":"sneak","factor":1.25,"description":"25% faster crouched movement; later stacks halve"},
 	"santa":{"name":"SLEIGHRUNNER","effect":"stamina","factor":.8,"description":"20% less sprint stamina use; later stacks halve"},

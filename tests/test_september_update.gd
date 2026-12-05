@@ -26,7 +26,7 @@ func run() -> void:
 	charge._physics_process(.011)
 	check(charge.is_queued_for_deletion(),"Remote detonation fires after 0.3 seconds")
 	game.player.cabin_exited=true
-	check(not game.player.cabin_step_allowed(game.world.spawn_position) and game.player.cabin_step_allowed(game.world.exterior_rally_point),"Cabin boundary blocks re-entry after departure")
+	check(game.player.cabin_step_allowed(game.world.spawn_position) and game.player.cabin_step_allowed(game.world.exterior_rally_point),"House remains accessible after departure for tower armory visits")
 	game.player.cabin_exited=false
 	check(game.player.cabin_step_allowed(game.world.spawn_position),"Fresh round permits starting inside cabin")
 	var beast=game.campaign.spawn_wolf(Vector3(140,80,150),true,false,123); beast.set_physics_process(false)
