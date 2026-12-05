@@ -11,4 +11,6 @@ Engine: Godot 4.6.2 Standard. Tests use isolated/transient saves.
 
 Northern-lights, pumpkin and creeper model OpenGL renders were visually inspected. Generated images and logs are excluded from the downloadable archive.
 
+Windows release 0.2.3 was exported with Godot 4.6.2 from source commit `0b3f79984fd64d815aa477f3bda8f758a91f967a`. Import/export completed without errors. ZIP CRC, version, executable PE header, sizes, included notices and archive/executable SHA-256 checksums passed. The executable's embedded game pack started from `/tmp` using the matching Linux engine and exited cleanly after five frames, with no script/runtime errors. Build metadata and checksums are recorded in `releases/windows/build.json`.
+
 Native Windows execution and the public internet relay are not tested in this Linux environment.
