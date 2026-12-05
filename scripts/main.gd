@@ -127,7 +127,7 @@ func weapon_display_name() -> String:
 func _sync_weapon_visual() -> void:
 	if not is_instance_valid(player) or not is_instance_valid(player.weapon):
 		return
-	player.weapon.visible=not progress.owned.is_empty() and not is_struggling()
+	player.weapon.visible=not progress.owned.is_empty() and not is_struggling() and not player.is_tower_climbing()
 	if player.weapon.has_method("set_secondary"):
 		player.weapon.set_secondary(current_weapon == 9 and lemat_secondary)
 	if player.weapon.has_method("set_loaded"):
@@ -715,6 +715,7 @@ func get_focused_wolf_text() -> String:
 	return str(wolf.get_identification()) if wolf.has_method("get_identification") else ""
 
 func quick_throw() -> bool:
+	if player.is_tower_climbing(): return false
 	if rituals and rituals.channeling(): return false
 	if player.is_sprinting: return false
 	if not is_playing() or is_struggling() or is_player_safe() or bandage_left>0 or quick_throw_left>0: return false
@@ -744,6 +745,7 @@ func quick_throw() -> bool:
 	return true
 
 func fire_weapon() -> void:
+	if player.is_tower_climbing(): return
 	if fast_travel.opened: return
 	if rituals and rituals.channeling(): return
 	if player.is_sprinting: return
@@ -905,6 +907,7 @@ func _spawn_impact(point: Vector3, on_wolf: bool) -> void:
 	tween.tween_callback(marker.queue_free)
 
 func reload_weapon() -> void:
+	if player.is_tower_climbing(): return
 	if progress.owned.is_empty(): return
 	if not is_playing() or is_struggling() or bandage_left > 0 or reload_left > 0 or current_ammo() == int(weapon_spec().magazine):
 		return
@@ -1125,6 +1128,7 @@ func use_bandage() -> void:
 		show_notice("Applying a bandage…", 2.4)
 
 func interaction_prompt() -> String:
+	if health>0 and player.is_tower_climbing(): return world.tower_access.interaction_prompt(player)
 	if coop.revive_target()>0: return "[ %s ] REVIVE TEAMMATE / 10 HP"%("Y" if controller_device>=0 else "E")
 	if guardians and health>0:
 		var riding: String=guardians.prompt()
@@ -1134,6 +1138,9 @@ func interaction_prompt() -> String:
 		if not boating.is_empty(): return boating
 	if health<=0 or is_struggling(): return ""
 	var key := "Y" if controller_device>=0 else "E"
+	if not rituals.channeling():
+		var climbing: String=world.tower_access.interaction_prompt(player)
+		if not climbing.is_empty(): return climbing
 	if fast_travel.nearby(player.position)>=0: return "[ %s ] FAST TRAVEL"%key
 	if supernatural.nearby(): return "[ %s ] SELL YOUR SOUL FOR POWER / HALF MAX HP FOR 3 RITUAL STACKS"%key
 	if rituals.channeling(): return "DARK SACRIFICE / Hold still"
@@ -1167,11 +1174,15 @@ func drink_coffee() -> void:
 	else: coop.serve_coffee(1,cabin)
 
 func interact_shop() -> void:
+	if is_playing() and health>0 and player.is_tower_climbing():
+		world.tower_access.interact(player)
+		return
 	var fallen: int=coop.revive_target()
 	if fallen>0:
 		if coop.client(): coop.send_to(1,"request_revive",[fallen,coop.generation])
 		else: coop.revive_teammate(1,fallen)
 		return
+	if is_playing() and health>0 and not is_struggling() and not rituals.channeling() and world.tower_access.interact(player): return
 	if guardians and is_playing() and health>0 and not is_struggling() and not rituals.channeling() and guardians.interact(): return
 	if boats and is_playing() and health>0 and not is_struggling() and not rituals.channeling() and boats.interact(): return
 	if is_playing() and health>0 and not is_struggling() and supernatural.nearby():

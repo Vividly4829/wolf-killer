@@ -14,4 +14,13 @@ floors, the stove, and the recognizable tower remain. The recovery bed and
 tower armory shelf are game fixtures. The metadata also includes the actual
 house-and-terrace footprint used to keep enemies outside this area.
 
+The retained house uses the same white weatherboard paint as the remodel. An
+open connecting doorway joins it to the west wing, and `room_targets` records
+the retained rooms, the full west wing, and the ground-floor tower armory.
+The exterior ladder reaches the upper lantern at 7.30 m. Its east glass facet
+has an open entrance; a 35 cm extension to the existing shoulder creates a
+complete balcony walking circuit. `upper_floor` and `ladder` describe this
+separate playable level, preserving the ground navigation and enemy exclusion.
+These are game-only adaptations; the approved source model remains unchanged.
+
 Re-export with `tools/export_tower_house.py` and the source Blender model.

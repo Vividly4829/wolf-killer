@@ -3,6 +3,7 @@ var status_label: Label3D
 var peer_id := 1
 var health := 100.0
 var is_crouching := false
+var is_climbing := false
 var noise := .03
 var visibility_factor := 1.0
 var mauling := 0
@@ -62,23 +63,16 @@ func _process(delta: float) -> void:
 	var remaining: float=get_parent().coop.revive_seconds_left(peer_id) if health<=0 else 0.0
 	status_label.text=("DOWN / REVIVE %ds"%ceili(remaining) if remaining>0 else "DOWN / PAID REVIVE") if health<=0 else "HUNTER"
 	status_label.modulate=Color("ffbb77") if health<=0 else Color.WHITE
-	if is_instance_valid(weapon): weapon.visible=health>0
+	if is_instance_valid(weapon): weapon.visible=health>0 and not is_climbing
 	if not previous_position.is_finite(): previous_position=position
 	var moved:=Vector2(position.x-previous_position.x,position.z-previous_position.z).length()/maxf(delta,.001)
 	rendered_speed=lerpf(rendered_speed,minf(10,moved),1-exp(-delta*8))
 	previous_position=position
 	character.seated=bool(get_meta("cat_riding",false))
-	character.airborne=jump_height>.06
+	character.airborne=jump_height>.06 and not is_climbing
+	character.climbing=is_climbing and health>0
 	character.set_motion(maxf(rendered_speed,_actual_speed) if health>0 else 0,is_crouching,true,mauling!=0)
-	if health<=0:
-		jump_height=0; _actual_speed=0
-		var game=get_parent()
-		if game.get("world"):
-			var ground: float=game.world.nav.height_at(position.x,position.z)
-			if is_finite(ground): position.y=ground
-			else:
-				var cell: int=game.world.nav.nearest(position.x,position.z,12)
-				position=game.world.nav.point(cell) if cell>=0 else game.world.exterior_rally_point
+	if health<=0: settle_downed()
 	character.position.x=lerpf(character.position.x,0,1-exp(-delta*16))
 	character.position.z=lerpf(character.position.z,0,1-exp(-delta*16))
 	character.position.y=lerpf(character.position.y,.32 if health<=0 else 0.0,1-exp(-delta*12))
@@ -89,6 +83,20 @@ func _process(delta: float) -> void:
 		weapon.position.y=lerpf(weapon.position.y,(.78 if is_crouching else 1.15)+character.position.y,1-exp(-delta*12))
 	character.set_process(health>0)
 	character.rotation.z=lerp_angle(character.rotation.z,1.4 if health<=0 else 0,1-exp(-delta*6))
+
+func settle_downed() -> void:
+	var game=get_parent()
+	var base:=position-Vector3.UP*jump_height
+	if game.get("world") and is_climbing:
+		base=game.world.tower_access.bottom_exit
+	is_climbing=false; jump_height=0; _actual_speed=0
+	if not game.get("world"): return
+	var ground: float=game.world.tower_access.support_height(base)
+	if not is_finite(ground): ground=game.world.nav.height_at(base.x,base.z)
+	if is_finite(ground): position=Vector3(base.x,ground,base.z)
+	else:
+		var cell: int=game.world.nav.nearest(base.x,base.z,12)
+		position=game.world.nav.point(cell) if cell>=0 else game.world.exterior_rally_point
 
 func set_beast(value: bool) -> void:
 	if not is_instance_valid(character) or character.beast == value: return

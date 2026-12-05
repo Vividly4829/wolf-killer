@@ -2,7 +2,7 @@ extends Node3D
 var game: Node3D
 static var foliage_cells: Dictionary={}
 var points: Array[Vector3]=[]
-const TITLES: Array[String]=["MAIN RED CABIN","NORTH WATCHTOWER","EAST WATCHTOWER","SOUTH WATCHTOWER","WEST WATCHTOWER"]
+const TITLES: Array[String]=["MAIN HOUSE","NORTH WATCHTOWER","EAST WATCHTOWER","SOUTH WATCHTOWER","WEST WATCHTOWER"]
 var opened:=false
 var selected:=0
 var panel: Label

@@ -136,13 +136,15 @@ static func _add_access_floors(house: Node3D) -> void:
 	var timber := StandardMaterial3D.new()
 	timber.albedo_color=Color("766b58")
 	timber.roughness=.9
-	for portal: Dictionary in data().portals:
+	var openings: Array=data().portals.duplicate()
+	openings.append(data().upper_floor.entrance)
+	for portal: Dictionary in openings:
 		var floor := MeshInstance3D.new()
 		floor.name="GameDoorThreshold"
 		var box := BoxMesh.new()
 		box.size=Vector3(float(portal.extent[0])*2,.08,1.6)
 		floor.mesh=box
-		floor.position=Vector3(portal.center[0],3.81,portal.center[2])
+		floor.position=Vector3(portal.center[0],float(portal.get("floor_height",3.85))-.04,portal.center[2])
 		floor.rotation.y=float(portal.yaw)
 		floor.material_override=timber
 		house.add_child(floor)

@@ -44,6 +44,49 @@ func check_legacy_mesh_attributes() -> void:
 	for attribute in [Mesh.ARRAY_VERTEX,Mesh.ARRAY_NORMAL,Mesh.ARRAY_TANGENT,Mesh.ARRAY_COLOR,Mesh.ARRAY_TEX_UV]:
 		attributes_preserved=attributes_preserved and kept[attribute]==before[attribute]
 	check(attributes_preserved,"partial terrace cleanup preserves vertex attributes and material")
+func check_connected_rooms(world: Node3D) -> void:
+	var indoor=preload("res://scripts/coastal_nav.gd").new()
+	indoor.setup(world.world_data.grid.duplicate(true))
+	indoor.block_zone(func(point: Vector3):return not world.is_safe_position(point))
+	var player=preload("res://scripts/player.gd").new()
+	player.nav=indoor
+	player.set_physics_process(false)
+	world.add_child(player)
+	player.position=world.spawn_position
+	for room: Dictionary in preload("res://scripts/tower_house.gd").data().room_targets:
+		var destination := Vector3(room.point[0],room.point[1],room.point[2])
+		var cell: int=indoor.nearest(destination.x,destination.z,.45)
+		var clear := cell>=0
+		if cell>=0:
+			destination=indoor.point(cell)
+			indoor.field(destination.x,destination.z)
+			for step in 2200:
+				var current: Vector3=player.position
+				if Vector2(current.x-destination.x,current.z-destination.z).length()<.18:break
+				var next: Vector3=indoor.next_point(current.x,current.z)
+				if not next.is_finite():clear=false;break
+				var delta: Vector3=(next-current).limit_length(.07)
+				var moved: Vector3=player.move_ground(current,delta.x,delta.z)
+				if moved.distance_to(current)<.0001:clear=false;break
+				for height in [.65,1.4,1.78]:
+					if not world.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(current+Vector3.UP*height,moved+Vector3.UP*height,1)).is_empty():clear=false;break
+				if not clear:break
+				player.position=moved
+			clear=clear and Vector2(player.position.x-destination.x,player.position.z-destination.z).length()<.18
+		if not clear:print("INDOOR_ROUTE_BLOCKED ",room.name," at ",player.position," target ",destination)
+		check(clear,"continuous indoor player route to "+str(room.name))
+	player.free()
+func check_white_exterior(world: Node3D) -> void:
+	var red_vertices := 0
+	var white_vertices := 0
+	for instance: MeshInstance3D in world.get_node("ApprovedTowerHouse").find_children("*","MeshInstance3D",true,false):
+		if not str(instance.name).begins_with("TowerHouse_"):continue
+		for surface in instance.mesh.get_surface_count():
+			var colors: PackedColorArray=instance.mesh.surface_get_arrays(surface)[Mesh.ARRAY_COLOR]
+			for color: Color in colors:
+				if absf(color.r-.39)<.005 and absf(color.g-.025)<.005 and absf(color.b-.019)<.005:red_vertices+=1
+				if absf(color.r-.78)<.005 and absf(color.g-.77)<.005 and absf(color.b-.71)<.005:white_vertices+=1
+	check(red_vertices==0 and white_vertices>10000,"retained red facade now matches the white house weatherboards")
 func run() -> void:
 	check_legacy_mesh_attributes()
 	var world := IslandWorld.new()
@@ -53,6 +96,8 @@ func run() -> void:
 	await physics_frame
 	world.set_process(false)
 	world.weather.set_process(false)
+	check_connected_rooms(world)
+	check_white_exterior(world)
 	var nav := world.nav
 	check(world.has_node("ApprovedTowerHouse"),"approved house model is instantiated")
 	check(nav.reachable.size()>40000,"house keeps the island navigation connected")

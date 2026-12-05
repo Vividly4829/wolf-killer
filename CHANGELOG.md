@@ -1,3 +1,11 @@
+# Wolf Island 0.2.2 — 5 December 2026
+
+- Made the home's exterior tower ladder climbable with keyboard and controller controls, including safe entry and exit at both ends.
+- Added separate upper-floor movement for the tower interior and full outside balcony, preserving access to the armory beneath it. The upper glass room has an open doorway and the balcony has enough width to walk around it.
+- Opened an internal connection between the retained main house and the new west wing, with routes through all main-house rooms.
+- Repainted the retained red exterior white to match the rest of the house.
+- Synchronized ladder movement and upper-floor positions in co-op; ground-floor shop and coffee access remain on their own floor.
+
 # Wolf Island 0.2.1 — 5 December 2026
 
 - Ground enemies route around the house and terrace footprint with 1.5 m clearance. Coastal links, bridge decks and pursuit goals respect the same exclusion; stranded actors recover to a connected outdoor position. Grounded devils now navigate around obstacles. Fixed wolves repeatedly discarding unfinished routes while waiting or separating from packmates.

@@ -41,6 +41,9 @@ var _struggle_anchor_pitch: float = 0.0
 var _velocity: Vector2 = Vector2.ZERO
 var _jump_height: float = 0.0
 var _jump_velocity: float = 0.0
+var _tower_climbing := false
+var _tower_progress := 0.0
+var _tower_weapon_visible := true
 var _walk_phase: float = 0.0
 var _recoil: float = 0.0
 var _reload_time: float = 0.0
@@ -81,6 +84,9 @@ func cabin_step_allowed(_p: Vector3) -> bool:
 
 func reset_at(pos: Vector3) -> void:
 	position = pos
+	if _tower_climbing: _restore_tower_weapon()
+	_tower_climbing = false
+	_tower_progress = 0.0
 	_jump_height = 0.0
 	ground_view_offset=0.0
 	_jump_velocity = 0.0
@@ -324,7 +330,7 @@ func _physics_process(delta: float) -> void:
 	var struggling := _is_struggling()
 	var weapon_data: Dictionary = _weapon_spec()
 	var movement_locked: bool = (reloading and not bool(weapon_data.get("move_reload", true))) or struggling
-	is_crouching = key_held(KEY_CTRL) and not struggling
+	is_crouching = key_held(KEY_CTRL) and not struggling and not _tower_climbing
 	_noise_pulse_left = maxf(0.0, _noise_pulse_left - delta)
 	_injury_phase += delta
 	var axis := Vector2.ZERO
@@ -338,12 +344,12 @@ func _physics_process(delta: float) -> void:
 	var aboard: bool = game.boats and game.boats.occupied(game.boats.local_id())>=0
 	if aboard:
 		game.boats.local_control(axis,Input.is_physical_key_pressed(KEY_SPACE) if controller_device<0 else Input.is_joy_button_pressed(controller_device,JOY_BUTTON_A),delta)
-	var aiming: bool = aim_held() and not reloading and not struggling
+	var aiming: bool = aim_held() and not reloading and not struggling and not _tower_climbing
 	if stamina <= 0.5:
 		_sprint_exhausted = true
 	elif stamina >= 20.0:
 		_sprint_exhausted = false
-	var sprinting: bool = not aboard and not riding and key_held(KEY_SHIFT) and not is_crouching and leg_injury < 0.85 and not _sprint_exhausted and axis.length_squared() > 0.0
+	var sprinting: bool = not _tower_climbing and not aboard and not riding and key_held(KEY_SHIFT) and not is_crouching and leg_injury < 0.85 and not _sprint_exhausted and axis.length_squared() > 0.0
 	is_sprinting = sprinting
 	aiming = aiming and not sprinting
 	if sprinting: _aim = 0.0
@@ -361,7 +367,9 @@ func _physics_process(delta: float) -> void:
 	var desired: Vector3 = (right * axis.x - forward * axis.y) * speed
 	# Musket loading plants the feet; gravity still resolves a jump already
 	# in progress. The game timer also releases this lock when a weapon is changed.
-	if aboard or riding:
+	if _tower_climbing:
+		tick_tower_climb(axis.y, delta)
+	elif aboard or riding:
 		_velocity=Vector2.ZERO; _actual_speed=0; _jump_height=0; _jump_velocity=0; ground_view_offset=0
 		if riding: game.guardians.place_riders()
 		else: game.boats.place_riders(game.coop.client())
@@ -371,10 +379,21 @@ func _physics_process(delta: float) -> void:
 		_actual_speed = Vector2(moved.x - position.x, moved.z - position.z).length() / maxf(delta, 0.0001)
 		var previous_ground := position.y-_jump_height
 		var was_airborne := _jump_height > 0.02
+		# A displaced upper-floor player falls to the lower surface without a snap.
+		if _tower_access() != null and absf(previous_ground - _tower_access().upper_height) < .20 and previous_ground - moved.y > .45:
+			_jump_height += previous_ground - moved.y
 		if movement_locked and _jump_height <= 0.0:
 			_jump_velocity = minf(_jump_velocity, 0.0)
 		_jump_velocity -= 18.0 * delta
-		_jump_height = maxf(0.0, _jump_height + _jump_velocity * delta)
+		var next_jump := maxf(0.0, _jump_height + _jump_velocity * delta)
+		if next_jump > _jump_height and _tower_access() != null and _tower_access().contains_upper(moved):
+			var head := Vector3(moved.x, moved.y + _jump_height + STANDING_EYE_HEIGHT + .12, moved.z)
+			var ray := PhysicsRayQueryParameters3D.create(head, head + Vector3.UP * (next_jump - _jump_height), 1)
+			var ceiling := get_world_3d().direct_space_state.intersect_ray(ray)
+			if not ceiling.is_empty():
+				next_jump = _jump_height
+				_jump_velocity = 0
+		_jump_height = next_jump
 		if _jump_height == 0.0:
 			_jump_velocity = 0.0
 			if was_airborne:
@@ -455,7 +474,7 @@ func aim_held() -> bool:
 func fight_held() -> bool:
 	return Input.is_physical_key_pressed(KEY_F) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) if controller_device<0 else Input.get_joy_axis(controller_device,JOY_AXIS_TRIGGER_RIGHT)>.3
 func jump() -> void:
-	if game.mode!="playing" or _is_struggling(): return
+	if game.mode!="playing" or _is_struggling() or _tower_climbing: return
 	if game.guardians.occupied(game.guardians.local_id())>=0:
 		game.guardians.jump_local(); return
 	if _jump_height<.02 and not is_crouching and (bool(_weapon_spec().get("move_reload",true)) or float(game.reload_left)<=0):
@@ -536,6 +555,8 @@ func stab_animation() -> void:
 
 # Shared with host validation: climb only sampled terrain, never walls or water.
 func move_ground(origin: Vector3, dx: float, dz: float) -> Vector3:
+	var access = _tower_access()
+	if access != null and access.supports_upper(origin): return access.move_position(origin, dx, dz)
 	var moved: Vector3=nav.move_position(origin,dx,dz)
 	var requested:=Vector2(dx,dz)
 	if requested.length()<.001: return moved
@@ -557,9 +578,83 @@ func move_ground(origin: Vector3, dx: float, dz: float) -> Vector3:
 	return Vector3(next.x,ground,next.z)
 
 func settle_downed() -> void:
+	var support_origin := position - Vector3.UP * _jump_height
 	_jump_height=0; _jump_velocity=0; _velocity=Vector2.ZERO
-	var ground: float=nav.height_at(position.x,position.z)
+	var access = _tower_access()
+	if _tower_climbing and access != null:
+		position = access.bottom_exit
+		support_origin = position
+	if _tower_climbing: _restore_tower_weapon()
+	_tower_climbing = false
+	var ground: float=access.support_height(support_origin) if access != null else nav.height_at(position.x,position.z)
 	if is_finite(ground): position.y=ground
 	else:
 		var cell: int=nav.nearest(position.x,position.z,12)
 		position=nav.point(cell) if cell>=0 else game.world.exterior_rally_point
+
+func _tower_access():
+	if not is_instance_valid(game) or game.get("world") == null: return null
+	return game.world.get("tower_access")
+
+func is_tower_climbing() -> bool:
+	return _tower_climbing
+
+func is_climbing() -> bool:
+	return _tower_climbing
+
+func begin_tower_climb(end: int) -> void:
+	var access = _tower_access()
+	if access == null or not access.enabled: return
+	_tower_climbing = true
+	_tower_progress = clampf(float(end), 0, 1)
+	position = access.ladder_position(_tower_progress)
+	yaw = access.facing_yaw
+	_jump_height = 0; _jump_velocity = 0; _velocity = Vector2.ZERO
+	ground_view_offset = 0; is_crouching = false; is_sprinting = false; _aim = 0
+	if weapon:
+		_tower_weapon_visible = weapon.visible
+		weapon.hide()
+	_update_rotation()
+
+func tick_tower_climb(axis_y: float, delta: float) -> void:
+	var access = _tower_access()
+	if access == null or not access.enabled:
+		_restore_tower_weapon()
+		_tower_climbing = false
+		return
+	# A reset or external relocation must never pull the player back onto a ladder.
+	if not access.is_on_ladder(position, .35):
+		_restore_tower_weapon()
+		_tower_climbing = false
+		return
+	_velocity = Vector2.ZERO; _jump_height = 0; _jump_velocity = 0; ground_view_offset = 0
+	var previous := position
+	var vertical: float = -clampf(axis_y, -1, 1) * access.CLIMB_SPEED * maxf(0, delta)
+	_tower_progress = clampf(_tower_progress + vertical / (access.ladder_top.y - access.ladder_bottom.y), 0, 1)
+	position = access.ladder_position(_tower_progress)
+	_actual_speed = position.distance_to(previous) / maxf(delta, .0001)
+	if (_tower_progress >= 1 and vertical > 0) or (_tower_progress <= 0 and vertical < 0):
+		position = access.top_exit if _tower_progress >= 1 else access.bottom_exit
+		_restore_tower_weapon()
+		_tower_climbing = false
+		_actual_speed = 0
+
+func apply_tower_correction(point: Vector3, climbing: bool, jump_height: float = 0.0) -> void:
+	var access = _tower_access()
+	position = point
+	var was_climbing := _tower_climbing
+	_tower_climbing = climbing and access != null and access.is_on_ladder(point)
+	_tower_progress = access.ladder_progress(point) if _tower_climbing else 0.0
+	_jump_height = maxf(0, jump_height) if not _tower_climbing else 0.0
+	_jump_velocity = minf(_jump_velocity, 0.0); _velocity = Vector2.ZERO; ground_view_offset = 0
+	if weapon:
+		if _tower_climbing:
+			if not was_climbing: _tower_weapon_visible = weapon.visible
+			weapon.hide()
+		elif was_climbing: _restore_tower_weapon()
+
+func _restore_tower_weapon() -> void:
+	if not weapon: return
+	var progress = game.get("progress") if is_instance_valid(game) else null
+	var inventory = progress.get("owned") if progress != null else null
+	weapon.visible = _tower_weapon_visible and (not inventory is Array or not inventory.is_empty())

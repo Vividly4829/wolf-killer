@@ -206,7 +206,7 @@ func ready_player() -> void:
 	if game.mode=="victory":
 		send_to(id,"expedition_closed",[]); return
 	if not avatars.has(id): return
-	avatars[id].position = spawn_point(id)
+	avatars[id].position = spawn_point(id); avatars[id].is_climbing=false; avatars[id].jump_height=0.0
 	if not avatars[id].has_meta("start_money_applied"):
 		avatars[id].set_meta("start_money_applied",true)
 		if game.session_start_money>=0: send_to(id,"starting_wallet",[game.session_start_money])
@@ -336,7 +336,7 @@ func host_started() -> void:
 		avatars[id].remove_meta("psychedelic")
 		avatars[id].health = avatar_maximum(avatars[id])
 		avatars[id].mauling = 0
-		avatars[id].position = spawn_point(id)
+		avatars[id].position = spawn_point(id); avatars[id].is_climbing=false; avatars[id].jump_height=0.0
 		wake_remote(id,false)
 @rpc("any_peer","reliable")
 func restart_run() -> void:
@@ -392,16 +392,18 @@ func _process(delta: float) -> void:
 	last_snapshot = clock
 	if client():
 		if not awaiting_spawn and (local_peer_id>0 or multiplayer.multiplayer_peer.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED):
-			send_to(1,"pose",[game.player.position,game.player.yaw,game.player.is_crouching,game.player.get_noise_level(),game.health,game.current_weapon if not game.progress.owned.is_empty() else -1,game.player.is_sprinting,generation,revive_revision,game.player._jump_height])
+			send_to(1,"pose",[game.player.position,game.player.yaw,game.player.is_crouching,game.player.get_noise_level(),game.health,game.current_weapon if not game.progress.owned.is_empty() else -1,game.player.is_sprinting,generation,revive_revision,game.player._jump_height,game.player.is_tower_climbing()])
 		return
 	check_team_wipe()
-	var hunters: Array = [{"id":1,"p":game.player.position,"yaw":game.player.yaw,"health":game.health,"weapon":game.current_weapon if not game.progress.owned.is_empty() else -1,"revive_left":revive_seconds_left(1),"earned":round_earnings.get(1,0),"slot":1,"crouch":game.player.is_crouching,"jump":game.player._jump_height,"speed":game.player._actual_speed,"beast":game.affliction.transformed()}]
+	if game.health<=0: game.player.settle_downed()
+	var hunters: Array = [{"id":1,"p":game.player.position,"yaw":game.player.yaw,"health":game.health,"weapon":game.current_weapon if not game.progress.owned.is_empty() else -1,"revive_left":revive_seconds_left(1),"earned":round_earnings.get(1,0),"slot":1,"crouch":game.player.is_crouching,"jump":game.player._jump_height,"climbing":game.player.is_tower_climbing(),"speed":game.player._actual_speed,"beast":game.affliction.transformed()}]
 	for id in avatars:
 		var avatar = avatars[id]
 		if avatar.mauling!=0:
 			var attacker=instance_from_id(avatar.mauling) if is_instance_id_valid(avatar.mauling) else null
 			if not is_instance_valid(attacker) or attacker.dead or avatar.health<=0 or game.world.is_safe_position(avatar.position): release_remote_maul(id)
-		hunters.append({"id":id,"p":avatar.position,"yaw":avatar.rotation.y,"health":avatar.health,"weapon":avatar.weapon_index,"revive_left":revive_seconds_left(id),"earned":round_earnings.get(id,0),"slot":int(slots.get(id,1))+1,"crouch":avatar.is_crouching,"jump":avatar.jump_height,"speed":avatar._actual_speed,"beast":avatar.has_meta("infected_wave")})
+		if avatar.health<=0: avatar.settle_downed()
+		hunters.append({"id":id,"p":avatar.position,"yaw":avatar.rotation.y,"health":avatar.health,"weapon":avatar.weapon_index,"revive_left":revive_seconds_left(id),"earned":round_earnings.get(id,0),"slot":int(slots.get(id,1))+1,"crouch":avatar.is_crouching,"jump":avatar.jump_height,"climbing":avatar.is_climbing,"speed":avatar._actual_speed,"beast":avatar.has_meta("infected_wave")})
 	var animals: Array = []
 	for wolf in game.wolves+game.nodes_in_group("wolf_corpses"):
 		animals.append({"id":wolf.get_instance_id(),"limbs":wolf.limbs.snapshot() if wolf.limbs else {},"p":wolf.position,"yaw":wolf.rotation.y,"health":wolf.health,"seed":int(wolf.profile.profile_seed),"boss":wolf.werewolf,"mission":wolf.get_meta("mission",false),"type":"wolf","move":wolf._velocity.length(),"max_health":wolf.max_health,"behavior":wolf.behavior,"injuries":wolf.leg_injuries,"severed":wolf.severed_legs,"side":wolf.reaction.side if wolf.reaction else 1.0,"alerted":wolf.alerted,"dead":wolf.dead,"down":wolf.reaction.down if wolf.reaction else 0.0,"flinch":wolf.reaction.flinch if wolf.reaction else 0.0})
@@ -426,12 +428,12 @@ func _process(delta: float) -> void:
 			if avatars[id].health<=0 and revive_seconds_left(id)<=0: continue
 			down_since.erase(id)
 			avatars[id].health = avatar_maximum(avatars[id])
-			avatars[id].position = spawn_point(id)
+			avatars[id].position = spawn_point(id); avatars[id].is_climbing=false; avatars[id].jump_height=0.0
 			avatars[id].mauling = 0
 		for id in avatars: wake_remote(id,true)
 		previous_wave = game.level
 @rpc("any_peer","unreliable_ordered")
-func pose(p: Vector3,yaw: float,crouch: bool,noise: float,hp: float,weapon: int,sprinting: bool = false,epoch: int = 0,life: int = 0,jump_height: float = 0.0) -> void:
+func pose(p: Vector3,yaw: float,crouch: bool,noise: float,hp: float,weapon: int,sprinting: bool = false,epoch: int = 0,life: int = 0,jump_height: float = 0.0,climbing: bool = false) -> void:
 	if epoch!=generation: return
 	if not server() or not p.is_finite() or not is_finite(yaw) or not is_finite(hp): return
 	var id := sender_id()
@@ -442,26 +444,53 @@ func pose(p: Vector3,yaw: float,crouch: bool,noise: float,hp: float,weapon: int,
 	var offset: Vector3 = p-avatar.position
 	var aboard: bool = game.boats.occupied(id)>=0 or game.guardians.occupied(id)>=0
 	if aboard: p=avatar.position; offset=Vector3.ZERO
-	if offset.length()>3.0: send_to(id,"correct_position",[avatar.position]); return
+	if offset.length()>3.0: send_to(id,"correct_position",[avatar.position,avatar.is_climbing,avatar.jump_height]); return
+	var elapsed:=clampf(clock-float(avatar.get_meta("last_pose_clock",clock-.08)),.04,.30)
 	if not aboard and avatar.health>0:
-		var base: Vector3=avatar.position-Vector3.UP*avatar.jump_height
-		avatar.position = game.player.move_ground(base,offset.x,offset.z)
-		avatar.jump_height=clampf(jump_height,0,3.5) if is_finite(jump_height) else 0.0
-		avatar.position.y+=avatar.jump_height
+		if climbing or avatar.is_climbing:
+			var result: Dictionary=game.world.tower_access.validate_ladder_motion(avatar.position,p,avatar.is_climbing,climbing,elapsed)
+			if not result.accepted or not allow_ladder_travel(avatar,result.position):
+				send_to(id,"correct_position",[avatar.position,avatar.is_climbing,avatar.jump_height]); return
+			avatar.position=result.position; avatar.is_climbing=result.climbing; avatar.jump_height=0.0
+		else:
+			var base: Vector3=avatar.position-Vector3.UP*avatar.jump_height
+			var ground: Vector3=game.player.move_ground(base,offset.x,offset.z)
+			var next_jump:=clampf(jump_height,0,3.5) if is_finite(jump_height) else 0.0
+			var resolved:=ground+Vector3.UP*next_jump
+			if absf(resolved.y-p.y)>.65:
+				send_to(id,"correct_position",[avatar.position,false,avatar.jump_height]); return
+			avatar.position=resolved; avatar.jump_height=next_jump
+	else: avatar.is_climbing=false
+	avatar.set_meta("last_pose_clock",clock)
 	avatar.rotation.y = yaw
 	avatar.equip(weapon)
-	avatar.set_meta("sprinting",sprinting)
-	avatar.is_crouching = crouch
+	avatar.set_meta("sprinting",sprinting and not avatar.is_climbing)
+	avatar.is_crouching = crouch and not avatar.is_climbing
 	avatar.noise = clampf(noise,0,1)
 	avatar.visibility_factor = (.48 if crouch else 1.0)*game.world.weather.visibility_multiplier()
-	avatar._actual_speed = Vector2(offset.x,offset.z).length()/.08
+	avatar._actual_speed = absf(offset.y)/elapsed if avatar.is_climbing else Vector2(offset.x,offset.z).length()/.08
 	avatar.health = minf(avatar.health,clampf(hp,0,avatar_maximum(avatar)))
-	if avatar.health<=0: avatar.mauling = 0
+	if avatar.health<=0:
+		avatar.mauling = 0
+		avatar.settle_downed()
 	avatar.visible = true
 	avatar.area.collision_layer = 2 if avatar.health>0 else 0
 	check_team_wipe()
+func allow_ladder_travel(avatar: Node3D,point: Vector3) -> bool:
+	# Packet tolerance must not add free vertical distance on every pose update.
+	var credit:=.25
+	if avatar.is_climbing:
+		var elapsed:=maxf(0,clock-float(avatar.get_meta("ladder_credit_clock",clock)))
+		credit=minf(.60,float(avatar.get_meta("ladder_credit",.25))+elapsed*game.world.tower_access.CLIMB_SPEED)
+	avatar.set_meta("ladder_credit_clock",clock)
+	var cost:=absf(point.y-avatar.position.y)
+	if cost>credit+.001:
+		avatar.set_meta("ladder_credit",credit)
+		return false
+	avatar.set_meta("ladder_credit",credit-cost)
+	return true
 @rpc("authority","reliable")
-func correct_position(p: Vector3) -> void: game.player.position = p
+func correct_position(p: Vector3,climbing: bool=false,jump_height: float=0.0) -> void: game.player.apply_tower_correction(p,climbing,jump_height)
 @rpc("authority","call_remote","reliable",1)
 func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pending: int,total: int,projectiles: Array,loot: Array,hunted: int,epoch: int,mission: Dictionary = {},boats: Array = [],cats: Array = []) -> void:
 	if not client() or epoch!=generation: return
@@ -495,6 +524,7 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 		avatars[id].set_network_pose(hunter.p,hunter.yaw)
 		avatars[id].is_crouching=bool(hunter.get("crouch",false))
 		avatars[id].jump_height=float(hunter.get("jump",0))
+		avatars[id].is_climbing=bool(hunter.get("climbing",false)) and hunter.health>0
 		avatars[id]._actual_speed=float(hunter.get("speed",0))
 		avatars[id].rotation.y = hunter.yaw
 		avatars[id].health = hunter.health
@@ -601,7 +631,7 @@ func shoot(origin: Vector3,direction: Vector3,weapon: int,serial: int,secondary:
 	var id := sender_id()
 	if not avatars.has(id) or weapon<0 or weapon>=game.WEAPONS.size() or not origin.is_finite() or not direction.is_finite(): return
 	var avatar = avatars[id]
-	if avatar.weapon_index<0 or avatar.get_meta("sprinting",false) or avatar.health<=0 or not game.world.firing_allowed(avatar.position) or origin.distance_to(avatar.position)>2.3 or direction.length()<.9: return
+	if avatar.is_climbing or avatar.weapon_index<0 or avatar.get_meta("sprinting",false) or avatar.health<=0 or not game.world.firing_allowed(avatar.position) or origin.distance_to(avatar.position)>2.3 or direction.length()<.9: return
 	var spec: Dictionary = preload("res://scripts/weapon_catalog.gd").secondary_weapon() if weapon==9 and secondary else preload("res://scripts/weapon_catalog.gd").weapon(weapon)
 	if clock-float(last_shot.get(id,-100)) < float(spec.interval)*.9: return
 	if game.rituals.tasks.has(id): return
@@ -803,6 +833,7 @@ func report_down(epoch: int,life: int=0) -> void:
 		if life!=int(avatars[id].get_meta("revive_revision",0)): return
 		mark_down(id)
 		avatars[id].health = 0
+		avatars[id].settle_downed()
 		avatars[id].mauling = 0
 	check_team_wipe()
 func check_team_wipe() -> void:
@@ -893,7 +924,7 @@ func quick_throw_shot(origin: Vector3,direction: Vector3,weapon: int,serial: int
 	if not server() or weapon not in [18,19,20] or not origin.is_finite() or not direction.is_finite() or direction.length()<.9: return
 	var id:=sender_id()
 	if not avatars.has(id) or avatars[id].health<=0 or game.world.is_safe_position(avatars[id].position): return
-	if avatars[id].get_meta("sprinting",false): return
+	if avatars[id].is_climbing or avatars[id].get_meta("sprinting",false): return
 	if origin.distance_to(avatars[id].position)>3 or clock-float(last_quick_throw.get(id,-100))<.22: return
 	if game.rituals.tasks.has(id): return
 	last_quick_throw[id]=clock
@@ -1051,7 +1082,7 @@ func revive_teammate(rescuer_id: int,victim_id: int) -> bool:
 		release_remote_maul(victim_id)
 		var revision:=int(victim.get_meta("revive_revision",0))+1
 		victim.set_meta("revive_revision",revision)
-		victim.health=10; victim.visible=true; victim.area.collision_layer=2
+		victim.health=10; victim.is_climbing=false; victim.jump_height=0.0; victim.visible=true; victim.area.collision_layer=2
 		send_to(victim_id,"revived",[victim.position,generation,revision])
 	return true
 @rpc("authority","reliable")
@@ -1115,7 +1146,7 @@ func request_paid_revive(epoch: int,life: int) -> void:
 	down_since.erase(id)
 	avatar.equip(-1)
 	avatar.set_meta("cabin_exited",true)
-	avatar.position=paid_spawn_point(id); avatar.visible=true; avatar.area.collision_layer=2
+	avatar.position=paid_spawn_point(id); avatar.is_climbing=false; avatar.jump_height=0.0; avatar.visible=true; avatar.area.collision_layer=2
 	send_to(id,"paid_revive_accepted",[avatar.position,epoch,revision])
 
 @rpc("authority","reliable")

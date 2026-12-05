@@ -35,7 +35,11 @@ PORTALS = [
     {"center": [-8.82, 4.95, 12.17], "yaw": .2 + math.pi / 2, "extent": [.60, 1.02, .50]},
     {"center": [-7.54, 4.95, 10.08], "yaw": .2, "extent": [.60, 1.02, .55]},
     {"center": [-3.5, 4.95, 3.73], "yaw": .2, "extent": [.60, 1.02, .50]},
+    {"center": [-7.12, 4.95, 2.76], "yaw": 1.7715, "extent": [.55, 1.02, .60], "name": "Retained house to west wing"},
 ]
+UPPER_PORTAL = {"center": [-6.10955, 8.34, 11.61721], "yaw": 1.7715,
+                "extent": [.50, 1.03, .30], "floor_height": 7.30,
+                "name": "Upper lantern entrance"}
 
 
 def gameplay_omission(obj):
@@ -81,6 +85,9 @@ def material_color(material):
                 color[3] = float(node.inputs['Alpha'].default_value)
         if any(word in material.name.lower() for word in ('glass','glazing')):
             color = [.63, .79, .85, .22]
+        if material.name.startswith('Cabin red |'):
+            # Match the remodel's white weatherboards across the retained wing.
+            color = [.78, .77, .71, 1.0]
     return color
 
 
@@ -121,7 +128,7 @@ def write_glb(path, groups):
 def cut_doorways(parts):
     """Bake open gameplay doorways without changing the architectural source."""
     values=np.concatenate(parts,axis=1).reshape(-1,3,10)
-    for portal in PORTALS:
+    for portal in PORTALS+[UPPER_PORTAL]:
         yaw=portal['yaw'];c,s=math.cos(yaw),math.sin(yaw)
         rotation=np.array([[c,0,-s],[0,1,0],[s,0,c]],dtype=np.float32)
         local=(values[:,:,:3]-np.array(portal['center']))@rotation.T
@@ -206,6 +213,25 @@ def main():
                         if polygon.area>.00001:terrace_polygons.append(polygon)
         evaluated.to_mesh_clear()
     print('Selected house objects',selected,flush=True)
+    def upper_outline(apothem):
+        radius=apothem/math.cos(math.pi/8)
+        points=[cabin.matrix_world@Vector((-1.81+radius*math.cos(math.pi/8+i*math.pi/4),-7.03+radius*math.sin(math.pi/8+i*math.pi/4),0)) for i in range(8)]
+        return [[round(p.x,5),round(-p.y,5)] for p in points]
+    # The authored shoulder is only ~0.65m wide. A 0.35m game-only extension
+    # provides a complete upper walking circuit, without restoring railings.
+    inner_ring=upper_outline(1.80);outer_ring=upper_outline(2.15)
+    triangles=[];ring_colors=[]
+    for i in range(8):
+        j=(i+1)%8
+        a,b,c,d=[np.array([p[0],7.285,p[1]]) for p in (inner_ring[i],outer_ring[i],outer_ring[j],inner_ring[j])]
+        triangles.extend([[a,b,c],[a,c,d]])
+        ring_colors.extend([[.12,.14,.14,1]]*2)
+        lower_b=b-np.array([0,.12,0]);lower_c=c-np.array([0,.12,0])
+        triangles.extend([[b,lower_b,lower_c],[b,lower_c,c]])
+        ring_colors.extend([[.78,.77,.71,1]]*2)
+    coords=np.asarray(triangles,dtype=np.float32)
+    normals=np.cross(coords[:,1]-coords[:,0],coords[:,2]-coords[:,0]);normals/=np.linalg.norm(normals,axis=1)[:,None]
+    groups['solid'].append((coords.reshape(-1,3),np.repeat(normals,3,axis=0),np.repeat(np.asarray(ring_colors,dtype=np.float32),3,axis=0)))
     for name,parts in groups.items():
         combined=tuple(np.concatenate([p[i] for p in parts]) for i in range(3))
         groups[name]=[cut_doorways(combined)]
@@ -248,7 +274,11 @@ def main():
     avoidance=unary_union([plan]+terrace_polygons).buffer(.08).buffer(-.08).simplify(.06,preserve_topology=True)
     pieces=list(avoidance.geoms) if avoidance.geom_type=='MultiPolygon' else [avoidance]
     avoidance=max(pieces,key=lambda p:p.intersection(plan).area)
-    metadata={"version":2,"source_sha256":source_hash,"design":"Approved timber lighthouse adapted for gameplay: open rail-free terrace, clear rooms and doorways, tower armory", "objects_exported":selected,"objects_omitted_for_gameplay":dict(omitted),"triangles":sum(len(p[0])//3 for g in groups.values() for p in g),"cabin_transform":[list(row) for row in cabin.matrix_world],"replace_local_bounds":REPLACE,"portals":PORTALS,"floor_height":3.85,"outline":[[round(x,5),3.85,round(z,5)] for x,z in list(plan.exterior.coords)[:-1]],"mob_exclusion_outline":[[round(x,5),round(z,5)] for x,z in list(avoidance.exterior.coords)[:-1]],"navigation_patch":patch}
+    room_targets=[{"name":r['name'],"point":r['navigationPoint']} for r in data['rooms'][:6]]
+    room_targets.extend([{"name":"West wing north","point":[-9.25,3.85,-.75]}, {"name":"West wing middle","point":[-8.75,3.85,2.75]}, {"name":"West wing south","point":[-8.5,3.85,7.5]}, {"name":"Tower armory","point":[-7.25,3.85,11.75]}])
+    upper_floor={"height":7.30,"ceiling_height":9.40,"center":[-7.18747,7.30,11.83651],"outline":outer_ring,"interior_outline":upper_outline(1.10),"entrance":UPPER_PORTAL}
+    ladder={"bottom":[-4.286,3.75,11.2462],"top":[-4.9045,7.30,11.3722],"bottom_exit":[-3.992,3.75,11.1864],"top_exit":[-5.55099,7.30,11.50357],"facing_yaw":1.7715}
+    metadata={"version":3,"source_sha256":source_hash,"design":"White timber lighthouse adapted for gameplay: connected house rooms, open terrace, tower armory and accessible upper lantern with a full balcony circuit", "objects_exported":selected,"objects_omitted_for_gameplay":dict(omitted),"triangles":sum(len(p[0])//3 for g in groups.values() for p in g),"cabin_transform":[list(row) for row in cabin.matrix_world],"replace_local_bounds":REPLACE,"portals":PORTALS,"floor_height":3.85,"outline":[[round(x,5),3.85,round(z,5)] for x,z in list(plan.exterior.coords)[:-1]],"mob_exclusion_outline":[[round(x,5),round(z,5)] for x,z in list(avoidance.exterior.coords)[:-1]],"navigation_patch":patch,"room_targets":room_targets,"upper_floor":upper_floor,"ladder":ladder}
     (ROOT/'assets/tower-house.json').write_text(json.dumps(metadata,separators=(',',':')))
     assert hashlib.sha256(args.model.read_bytes()).hexdigest()==source_hash
     print('Exported',asset.stat().st_size,'bytes;',metadata['triangles'],'triangles;',len(patch),'navigation cells',flush=True)

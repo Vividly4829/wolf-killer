@@ -9,6 +9,7 @@ var motion:=0.0
 var crouched:=false
 var aiming:=false
 var attacking:=false
+var climbing:=false
 var phase:=0.0
 var torso: Node3D
 func mat(key: String,color: Color) -> StandardMaterial3D:
@@ -97,7 +98,7 @@ func set_motion(speed: float,crouch: bool=false,aim: bool=false,attack: bool=fal
 	motion=speed; crouched=crouch; aiming=aim; attacking=attack
 func _process(delta: float) -> void:
 	if not is_instance_valid(torso): return
-	phase+=delta*(3+minf(motion,10)*2.2)
+	phase+=delta*(absf(motion)*5.0 if climbing else (3+minf(motion,10)*2.2))
 	var activity:=0.0 if airborne else clampf(motion/3,0,1)
 	torso.position.y=lerpf(torso.position.y,(.46 if crouched else .65 if seated else .84)+absf(sin(phase))*activity*.035,1-exp(-delta*12))
 	torso.rotation.x=(.16+.15*activity if beast else .08*activity)+(.25 if crouched else 0)
@@ -118,6 +119,14 @@ func _process(delta: float) -> void:
 		if attacking:
 			joints["shoulder"+suffix].rotation.x=1.4+sin(phase*1.8+side)*.65
 			joints["elbow"+suffix].rotation.x=.45
+		if climbing:
+			# Opposite hand and foot reach for alternating ladder rungs.
+			var reach:=sin(phase+(0 if side<0 else PI))
+			joints["shoulder"+suffix].rotation.x=2.5+reach*.45
+			joints["elbow"+suffix].rotation.x=.55-reach*.2
+			joints["hip"+suffix].rotation.x=.55-reach*.35
+			joints["knee"+suffix].rotation.x=.8+reach*.35
+	if climbing: torso.rotation.x=.12
 
 func panel(parent: Node3D,p: Vector3,dimensions: Vector3,material: Material) -> void:
 	var mesh:=MeshInstance3D.new(); var box:=BoxMesh.new(); box.size=dimensions

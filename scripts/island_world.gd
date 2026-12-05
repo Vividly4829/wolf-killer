@@ -31,6 +31,7 @@ var shooting_range: Node3D
 var houses: Node3D
 var weather: Node
 var services: Node3D
+var tower_access: RefCounted
 
 func _ready() -> void:
 	world_data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world.json"))
@@ -70,6 +71,8 @@ func _ready() -> void:
 	var building_material := _surface_material(false)
 	_prepare_model(island, terrain_material, building_material)
 	TowerHouse.add_to(self)
+	tower_access = preload("res://scripts/tower_access.gd").new()
+	tower_access.configure(self)
 	_create_foliage()
 	_create_surroundings()
 	var photo_details=preload("res://scripts/coastal_details.gd").new(); photo_details.world=self; add_child(photo_details)
@@ -176,7 +179,8 @@ func _read_cabin_footprint() -> void:
 		mob_exclusion_bounds = mob_exclusion_bounds.grow(WOLF_CABIN_BUFFER)
 
 func is_safe_position(pos: Vector3) -> bool:
-	# Only the actual house interior is safe; the tower contains the armory.
+	# Both indoor floors are sanctuary; the balcony remains an outdoor surface.
+	if tower_access and tower_access.is_upper_interior(pos): return true
 	return pos.y >= cabin_floor - .35 and pos.y <= cabin_floor + 2.55 and Geometry2D.is_point_in_polygon(Vector2(pos.x, pos.z), cabin_outline)
 
 func is_mob_excluded(pos: Vector3) -> bool:
@@ -198,7 +202,7 @@ func _create_wolf_navigation() -> void:
 
 func is_tower_armory_position(pos: Vector3) -> bool:
 	# Tower room only; the house's old outdoor kiosk no longer grants shop access.
-	return is_safe_position(pos) and Vector2(pos.x + 7.25, pos.z - 11.75).length() < 1.65
+	return absf(pos.y - shop_position.y) < 1.0 and is_safe_position(pos) and Vector2(pos.x + 7.25, pos.z - 11.75).length() < 1.65
 
 func _create_environment() -> void:
 	var world_environment := WorldEnvironment.new()

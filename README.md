@@ -2,6 +2,13 @@
 
 **[Download the Windows game](https://github.com/Vividly4829/wolf-killer/raw/refs/heads/main/releases/windows/WolfIsland-Windows-x64.zip)** — extract the ZIP and run **WolfIsland.exe**. No Godot installation is needed for this build. [Build details and checksums](releases/windows/README.md).
 
+## Tower access update — version 0.2.2
+
+- Climb the lighthouse ladder with **E / controller Y**, then **W/S / left stick** to move up or down.
+- Walk inside the upper lantern room and around its outside balcony. The armory remains accessible on the ground floor below.
+- An open interior doorway connects the retained main house and the new wing. All rooms in the main house are accessible.
+- The entire main-house exterior is now white, matching the tower and west wing.
+
 ## December 2026 follow-up — version 0.2.1
 
 - Ground mobs avoid the entire house and terrace footprint, with clearance around the edges. Pursuit uses reachable outdoor routes, including bridges.
@@ -630,7 +637,7 @@ Moon Blood stacks with lycanthropy and psychedelic: an empowered infected hunter
 
 ## Watchtowers, moose and close combat
 
-All co-op hunters now wake in the main red cabin. Four non-climbable watchtowers mark the north, east, south and west of the navigable map. At a tower's ground-level sign or the cabin travel sign, press E / controller Y. Select with arrow keys / D-pad, confirm with Enter / A, cancel with Escape / B. Travel preserves wounds, health, ammunition and stamina. Stations appear as mint dots on both maps; the original island asset is unchanged.
+All co-op hunters now wake in the main house. Four non-climbable watchtowers mark the north, east, south and west of the navigable map. At a tower's ground-level sign or the cabin travel sign, press E / controller Y. Select with arrow keys / D-pad, confirm with Enter / A, cancel with Escape / B. Travel preserves wounds, health, ammunition and stamina. Stations appear as mint dots on both maps; the original island asset is unchanged.
 
 Each round includes two ambient moose with 650 HP, heavy shoulders, long legs and broad antlers. They may defend their space within six metres; shooting provokes a sustained charge even after a heavy-hit flinch. Vital hits deal 450 brain / 900 heart damage; high-health enemies can survive. Free Play keeps them non-hostile. Moose have anatomy, limb damage, X-rays, network replicas and their own sacrifice boon.
 
