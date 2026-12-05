@@ -13,6 +13,7 @@ func run() -> void:
  for game in [host,guest]:
   game.progress.transient=true; game.set_process(false); game.player.set_physics_process(false); game.coop.set_process(false)
   game.supernatural.set_process(false); game.campaign.set_process(false)
+  for avatar in game.coop.avatars.values(): avatar.set_process(false)
  var p:=Vector3(140,80,140)
  host.player.position=p; guest.player.position=p+Vector3(0,0,2)
  host.coop.avatars[2].position=guest.player.position; guest.coop.avatars[1].position=p
@@ -20,6 +21,8 @@ func run() -> void:
  guest.player.bleeding_rate=1; guest.player.leg_injury=.5
  guest._apply_health_damage(10000,false)
  check(guest.mode=="waiting" and host.coop.avatars[2].health==0,"guest down reaches host without ending live teammate run")
+ host.coop.clock+=59.5
+ check(host.coop.revive_seconds_left(2)>0 and host.coop.revive_seconds_left(2)<1,"teammate remains rescuable just before sixty seconds")
  await physics_frame; await physics_frame
  check(host.coop.revive_target()==2 and "REVIVE" in host.interaction_prompt(),"nearby downed teammate has revive prompt")
  host.interact_shop()

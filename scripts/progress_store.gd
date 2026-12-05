@@ -12,6 +12,7 @@ var best_level: int = 1
 var total_kills: int = 0
 var save_path: String = "user://progress.cfg"
 var last_save_ok: bool = true
+var ritual_boons: Dictionary = {}
 var resume_level := 0
 var resume_players := 1
 
@@ -29,7 +30,7 @@ func load_progress() -> void:
 	if reset_wallet: money=0
 	best_level = maxi(1, int(config.get_value("progress", "best_level", 1)))
 	total_kills = maxi(0, int(config.get_value("progress", "total_kills", 0)))
-	owned = [0]
+	owned = []
 	var loaded: Variant = config.get_value("progress", "owned", [0])
 	var starter_seen:=false
 	if loaded is Array:
@@ -38,19 +39,26 @@ func load_progress() -> void:
 				continue
 			var index := int(value)
 			if index==0 and not starter_seen:
-				starter_seen=true; continue
+				starter_seen=true; owned.append(0); continue
 			if index >= 0 and index < WeaponCatalog.WEAPONS.size() and (not owned.has(index) or WeaponCatalog.is_gun(index)):
 				owned.append(index)
 	stowed.clear()
 	for value in config.get_value("progress","stowed",[]):
 		if value is int and owned.has(value) and not stowed.has(value): stowed.append(value)
+	ritual_boons.clear()
+	var saved_boons: Variant = config.get_value("progress", "ritual_boons", {})
+	if saved_boons is Dictionary:
+		for key in saved_boons:
+			if key is String and saved_boons[key] is int and saved_boons[key] > 0:
+				ritual_boons[key] = clampi(saved_boons[key], 1, 100000)
 	if owned.all(func(index): return stowed.has(index)): stowed.erase(0)
 	if reset_wallet: save_progress()
 
 func save_progress() -> bool:
 	if transient: return true
 	var config := ConfigFile.new()
-	config.set_value("progress", "version", 4)
+	config.set_value("progress", "version", 5)
+	config.set_value("progress", "ritual_boons", ritual_boons)
 	config.set_value("progress","wallet_reset_revision",WALLET_RESET_REVISION)
 	config.set_value("progress","resume_level",resume_level)
 	config.set_value("progress","resume_players",resume_players)
@@ -69,6 +77,15 @@ func save_progress() -> bool:
 		DirAccess.copy_absolute(absolute, absolute + ".bak")
 	last_save_ok = DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary), absolute) == OK
 	return last_save_ok
+
+func complete_expedition() -> bool:
+	money = 0
+	resume_level = 0
+	if not save_progress(): return false
+	if transient: return true
+	# Recovery from a damaged primary save must not resurrect the finished wallet.
+	var absolute := ProjectSettings.globalize_path(save_path)
+	return DirAccess.copy_absolute(absolute, absolute + ".bak") == OK
 
 func earn(amount: int) -> void:
 	money = mini(2000000000, money + maxi(0, amount))

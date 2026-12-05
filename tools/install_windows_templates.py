@@ -48,7 +48,8 @@ class RemoteArchive(io.RawIOBase):
 
 
 if __name__ == "__main__":
-    destination = Path(os.environ["APPDATA"]) / "Godot/export_templates" / f"{VERSION}.stable"
+    data_root = Path(os.environ["APPDATA"]) / "Godot" if os.name == "nt" else Path(os.environ.get("XDG_DATA_HOME", str(Path.home() / ".local/share"))) / "godot"
+    destination = data_root / "export_templates" / f"{VERSION}.stable"
     destination.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(RemoteArchive()) as archive:
         names = [n for n in archive.namelist() if Path(n).name in {

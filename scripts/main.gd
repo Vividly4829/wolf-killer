@@ -108,12 +108,15 @@ func weapon_spec() -> Dictionary:
 	return spec
 
 func current_ammo() -> int:
+	if progress.owned.is_empty(): return 0
 	return lemat_shot_ammo if current_weapon == 9 and lemat_secondary else ammo[current_weapon]
 
 func current_reserve() -> int:
+	if progress.owned.is_empty(): return 0
 	return lemat_shot_reserve if current_weapon == 9 and lemat_secondary else reserve_ammo[current_weapon]
 
 func weapon_display_name() -> String:
+	if progress.owned.is_empty(): return "UNARMED / VISIT A STORE"
 	var count: int=progress.owned.count(current_weapon)
 	if count<2: return str(WEAPONS[current_weapon].name)
 	var number:=0
@@ -124,6 +127,7 @@ func weapon_display_name() -> String:
 func _sync_weapon_visual() -> void:
 	if not is_instance_valid(player) or not is_instance_valid(player.weapon):
 		return
+	player.weapon.visible=not progress.owned.is_empty() and not is_struggling()
 	if player.weapon.has_method("set_secondary"):
 		player.weapon.set_secondary(current_weapon == 9 and lemat_secondary)
 	if player.weapon.has_method("set_loaded"):
@@ -343,6 +347,9 @@ func _notification(what: int) -> void:
 		set_mode("paused")
 
 func set_mode(value: String) -> void:
+	if value == "victory" and mode != "victory" and not free_play:
+		progress.complete_expedition()
+		menu_start_money = -1
 	mode = value
 	if controller_device<0: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if mode == "playing" else Input.MOUSE_MODE_VISIBLE
 	if hud:
@@ -378,7 +385,9 @@ func start_run(sandbox: bool = false, use_menu_settings: bool = false, resumed_l
 	if affliction:
 		affliction.infected_wave = -1
 		affliction.psychedelic = false
-	if rituals: rituals.clear()
+	if rituals:
+		supernatural.reset_run()
+		rituals.restore_boons()
 	for animal in nodes_in_group("wildlife"): animal.queue_free()
 	if is_instance_valid(coop) and coop.client() and mode in ["dead","victory"]:
 		coop.send_to(1,"restart_run",[])
@@ -412,8 +421,8 @@ func start_run(sandbox: bool = false, use_menu_settings: bool = false, resumed_l
 	world.weather.wake(level)
 	shot_review.reset_history()
 	current_slot=0
-	while progress.stowed.has(progress.owned[current_slot]): current_slot+=1
-	current_weapon=progress.owned[current_slot]
+	while current_slot<progress.owned.size() and progress.stowed.has(progress.owned[current_slot]): current_slot+=1
+	current_weapon=progress.owned[current_slot] if current_slot<progress.owned.size() else 0
 	lemat_secondary = false
 	_replenish_ammunition()
 	reload_left = 0
@@ -539,7 +548,7 @@ func wildlife_defeated(animal: Node3D) -> void:
 func complete_wave() -> void:
 	if coop.client() or not is_playing() or not campaign.job_ready(): return
 	if coop.active and not coop.any_living(): return
-	coop.award(40+level*8)
+	if level < 30: coop.award(40+level*8)
 	progress.best_level=maxi(progress.best_level,level)
 	progress.save_progress()
 	campaign.running=false
@@ -547,6 +556,7 @@ func complete_wave() -> void:
 		campaign.finished=true
 		progress.resume_level=0; progress.save_progress()
 		set_mode("victory")
+		coop.finish_expedition_for_all()
 		return
 	level+=1
 	save_checkpoint()
@@ -627,6 +637,7 @@ func wolf_defeated(wolf: Node3D) -> void:
 
 
 func begin_rest() -> void:
+	var expired_down: bool=coop.active and health<=0 and coop.revive_seconds_left(coop.peer_id())<=0
 	player.cabin_exited=false
 	coop.reset_round_earnings()
 	if not coop.client(): world.houses.reroll()
@@ -634,7 +645,7 @@ func begin_rest() -> void:
 	end_wolf_struggle(false)
 	_clear_projectiles()
 	affliction.psychedelic = false
-	health = maximum_health()
+	health = 0.0 if expired_down else maximum_health()
 	player.clear_injuries()
 	_replenish_ammunition()
 	reload_left = 0.0
@@ -651,11 +662,14 @@ func begin_rest() -> void:
 	set_mode("resting")
 
 func finish_rest() -> void:
+	if health<=0:
+		set_mode("waiting")
+		return
 	player.reset_at(coop.local_spawn if coop.active else world.bed_wake_position)
 	player.yaw = coop.local_yaw if coop.active else world.bed_wake_yaw
 	player.pitch = -0.04
 	player._update_rotation()
-	player.weapon.visible = true
+	player.weapon.visible = not progress.owned.is_empty()
 	fire_cooldown = 0.5
 	set_mode("playing")
 	show_notice("Rested. Wounds healed. Leave the cabin when you are ready.", 7)
@@ -891,6 +905,7 @@ func _spawn_impact(point: Vector3, on_wolf: bool) -> void:
 	tween.tween_callback(marker.queue_free)
 
 func reload_weapon() -> void:
+	if progress.owned.is_empty(): return
 	if not is_playing() or is_struggling() or bandage_left > 0 or reload_left > 0 or current_ammo() == int(weapon_spec().magazine):
 		return
 	if free_play and current_weapon in [18,20,24,25]:
@@ -1026,7 +1041,7 @@ func _apply_health_damage(amount: float, impact: bool = true) -> void:
 		bandage_left = 0.0
 		death_level = level
 		if not coop.active: level = 1
-		# Keep equipment while downed, including paid revival.
+		# Retain equipment for the 60-second teammate rescue window.
 		# New runs reset equipment through start_run().
 		lemat_secondary = false
 		reload_left = 0
@@ -1096,7 +1111,7 @@ func end_wolf_struggle(escaped: bool) -> void:
 	if is_instance_valid(attacker):
 		attacker.end_struggle(escaped)
 	if is_instance_valid(player) and is_instance_valid(player.weapon):
-		player.weapon.visible = true
+		player.weapon.visible = not progress.owned.is_empty()
 	fire_cooldown = maxf(fire_cooldown, 0.6)
 
 func use_bandage() -> void:
@@ -1322,17 +1337,19 @@ func paid_revive() -> void:
 		return
 	progress.money-=1000
 	level=death_level
-	finish_paid_revive(world.bed_wake_position)
+	finish_paid_revive(coop.paid_spawn_point(1))
 
 func finish_paid_revive(point: Vector3) -> void:
-	if player.cabin_exited and world.is_safe_position(point): point=world.exterior_rally_point
+	if world.is_safe_position(point): point=coop.paid_spawn_point(coop.peer_id())
 	end_wolf_struggle(false)
-	player.clear_injuries(); player.reset_at(point)
+	progress.owned.clear(); progress.stowed.clear(); copy_magazines.clear()
+	current_slot=-1; current_weapon=0; lemat_secondary=false; _reload_weapon_id=-1
+	player.clear_injuries(); player.reset_at(point); player.cabin_exited=true
 	health=10; bandage_left=0; reload_left=0; struggle_grace=3.0
 	_replenish_ammunition()
 	set_mode("playing")
 	save_checkpoint()
-	show_notice("Revived / 10 HP / 1,000 credits paid",4)
+	show_notice("Revived outside / 10 HP / weapons lost / 1,000 credits paid",5)
 
 func _run_visual_qa() -> void:
 	await get_tree().create_timer(2.0).timeout
@@ -1445,7 +1462,7 @@ func radar_animals() -> Array[Node3D]:
 	if coop.client(): candidates.append_array(coop.replicas.values())
 	for animal in candidates:
 		if not is_instance_valid(animal) or animal.is_queued_for_deletion() or animal.dead or found.has(animal): continue
-		if (rituals.all_radar() and radar_dangerous(animal)) or animal.position.distance_to(player.position)<=75+75*rituals.count("goose"): found.append(animal)
+		if (rituals.all_radar() and radar_dangerous(animal)) or animal.position.distance_to(player.position)<=75+rituals.radar_bonus(): found.append(animal)
 	return found
 
 func radar_color(animal: Node3D) -> Color:
@@ -1482,4 +1499,4 @@ func start_split(count: int = 2, resume: bool = false) -> void:
 	session.launch.call_deferred(self,count,resume)
 
 func radar_dangerous(animal: Node3D) -> bool:
-	return animal is IslandWolf or str(animal.get("species")) in ["moose","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","vampire"] or animal.get("alerted")==true
+	return animal is IslandWolf or str(animal.get("species")) in ["moose","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll"] or animal.get("alerted")==true

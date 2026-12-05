@@ -203,9 +203,9 @@ func get_noise_level() -> float:
 
 func get_visibility() -> float:
 	if _jump_height > 0.04 or _struggle_active:
-		return 1.0
+		return game.world.weather.visibility_multiplier()
 	var movement := clampf(_actual_speed / 8.0, 0.0, 1.0)
-	return clampf((0.38 + movement * 0.3) if is_crouching else (0.8 + movement * 0.2), 0.0, 1.0)
+	return clampf((0.38 + movement * 0.3) if is_crouching else (0.8 + movement * 0.2), 0.0, 1.0) * game.world.weather.visibility_multiplier()
 
 func _emit_noise(level: float, duration: float) -> void:
 	_noise_pulse = maxf(_noise_pulse if _noise_pulse_left > 0 else 0.0, level)

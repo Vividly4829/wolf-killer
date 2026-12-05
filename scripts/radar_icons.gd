@@ -24,6 +24,27 @@ static func species_icon(canvas: Control,species: String,p: Vector2,c: Color) ->
 			else: canvas.draw_colored_polygon(PackedVector2Array([p+Vector2(side*2,-2),p+Vector2(side*5,-6),p+Vector2(side*5,1)]),c)
 		canvas.draw_circle(p+Vector2(0,3),1.5,Color("19212a"))
 		if species == "werewolf": canvas.draw_line(p+Vector2(-6,6),p+Vector2(6,6),c,2)
+	elif species in ["sinterklaas","piet","santa"]:
+		canvas.draw_circle(p+Vector2(0,2),3.5,c)
+		if species=="sinterklaas":
+			canvas.draw_colored_polygon(PackedVector2Array([p+Vector2(-4,-1),p+Vector2(0,-8),p+Vector2(4,-1)]),c)
+			canvas.draw_line(p+Vector2(0,-6),p+Vector2(0,-2),Color("19212a"),1)
+			canvas.draw_line(p+Vector2(-2,-4),p+Vector2(2,-4),Color("19212a"),1)
+		elif species=="santa":
+			canvas.draw_colored_polygon(PackedVector2Array([p+Vector2(-5,-1),p+Vector2(2,-7),p+Vector2(5,-1)]),c)
+			canvas.draw_circle(p+Vector2(3,-6),1.5,Color.WHITE)
+		else:
+			ellipse(canvas,p+Vector2(0,-2),Vector2(5,2),c)
+			canvas.draw_line(p+Vector2(1,-3),p+Vector2(4,-7),c,2)
+	elif species=="zombie":
+		skull(canvas,p,c)
+		canvas.draw_line(p+Vector2(-6,4),p+Vector2(6,-4),Color("bbdc81"),1.5)
+	elif species=="troll":
+		ellipse(canvas,p+Vector2(0,1),Vector2(5,5),c)
+		for side in [-1,1]:
+			canvas.draw_colored_polygon(PackedVector2Array([p+Vector2(side*3,-2),p+Vector2(side*7,-5),p+Vector2(side*5,2)]),c)
+			canvas.draw_circle(p+Vector2(side*2,-1),1,Color("19212a"))
+		canvas.draw_line(p+Vector2(-2,4),p+Vector2(2,4),Color("19212a"),2)
 	elif species == "mink":
 		ellipse(canvas,p,Vector2(5,2),c); canvas.draw_line(p+Vector2(-4,0),p+Vector2(-7,-4),c,2); canvas.draw_circle(p+Vector2(5,-1),2,c)
 	else:

@@ -35,7 +35,7 @@ func _run() -> void:
 	_check(smoke.position.distance_to(Vector3(1.17718, 7.105, .40941)) < .01, "Smoke must start at the actual masonry chimney cap.")
 	_check(nav.line_clear(world.spawn_position.x, world.spawn_position.z, -.75, 5.6), "Player must have an unobstructed walk from spawn through the open exit.")
 	_check(not world.is_safe_position(Vector3(-.5, 3.75, 5.3)), "Outside terrace must not be a safe zone.")
-	_check(not world.is_safe_position(Vector3(-8.75, 3.85, .25)), "The store is outside the cabin safe zone.")
+	_check(world.is_safe_position(Vector3(-8.75, 3.85, .25)), "The former separate store now belongs to the rebuilt cabin wing.")
 	_check(not world.is_safe_position(Vector3(-3.0, 3.85, -1.5)), "The concave cabin footprint must not include its outdoor bounding-box corner.")
 	_check(not world.is_safe_position(Vector3(-.75, 7.8, 2.0)), "The cabin roof must not count as the safe interior.")
 	var wolf_nav := world.wolf_nav

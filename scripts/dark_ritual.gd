@@ -1,9 +1,14 @@
 extends Node
 const BOONS := {
+	"sinterklaas":{"name":"GENEROUS PATRON","effect":"earnings","factor":1.2,"description":"20% more earned credits; later stacks halve"},
+	"piet":{"name":"CHIMNEY AGILITY","effect":"sneak","factor":1.25,"description":"25% faster crouched movement; later stacks halve"},
+	"santa":{"name":"SLEIGHRUNNER","effect":"stamina","factor":.8,"description":"20% less sprint stamina use; later stacks halve"},
+	"zombie":{"name":"UNYIELDING","effect":"health","factor":1.2,"description":"20% more maximum health; later stacks halve"},
+	"troll":{"name":"STONEBLOOD","effect":"resistance","factor":.9,"description":"10% less incoming damage; later stacks halve"},
 	"wererabbit":{"name":"BLOODMOON BOUND","effect":"jump","factor":1.5,"description":"50% higher jumps per stack"},
 	"rabbit":{"name":"LIGHTFOOT","effect":"jump_speed","factor":1.2,"description":"20% faster airborne movement per stack"},
 	"devil":{"name":"INFERNAL FORTUNE","effect":"earnings","factor":1.5,"description":"50% more earned credits per stack"},
-	"angel":{"name":"ANGEL DESTROYER","effect":"flat_damage","factor":31.0,"description":"+30 damage per hit per stack"},
+	"angel":{"name":"ANGEL DESTROYER","effect":"flat_damage","factor":21.0,"description":"+20 damage per hit; later stacks halve"},
 	"moose":{"name":"TITAN'S ENDURANCE","effect":"stamina_regen","factor":2.0,"description":"Double stamina recovery"},
 	"deer":{"name":"HART'S VIGOUR","effect":"stamina","factor":.65,"description":"35% less sprint stamina use"},
 	"duck":{"name":"MARSH VEIL","effect":"noise","factor":.6,"description":"40% quieter movement"},
@@ -46,13 +51,27 @@ func count(species: String,peer: int=0) -> int:
 		if not game.coop.avatars.has(peer): return 0
 		entries=game.coop.avatars[peer].get_meta("ritual_boons",{})
 	return int(entries.get(species,0))
+static func stack_weight(stacks: int) -> float:
+	return 2.0*(1.0-pow(.5,maxi(0,stacks)))
+func boon_factor(species: String,peer: int=0) -> float:
+	return maxf(.01,1.0+(float(BOONS[species].factor)-1.0)*stack_weight(count(species,peer)))
 func factor(effect: String,peer: int=0) -> float:
+	var result:=1.0
 	for species in BOONS:
-		if BOONS[species].effect==effect and has_boon(species,peer):
-			var value: float=BOONS[species].factor
-			return 1.0+(value-1.0)*count(species,peer) if value>=1.0 else pow(value,count(species,peer))
-	return 1.0
-func flat_damage(peer: int=0) -> float: return 30.0*count("angel",peer)
+		if BOONS[species].effect==effect and has_boon(species,peer): result*=boon_factor(species,peer)
+	return result
+func flat_damage(peer: int=0) -> float: return 20.0*stack_weight(count("angel",peer))
+func radar_bonus() -> float: return 75.0*stack_weight(count("goose"))
+func save_boons() -> void:
+	game.progress.ritual_boons=boons.duplicate(true)
+	game.progress.save_progress()
+func restore_boons() -> void:
+	for peer in tasks.keys(): cancel(peer)
+	channel_left=0; channel_type=""
+	boons.clear()
+	for species in BOONS:
+		var stacks: Variant=game.progress.ritual_boons.get(species,0)
+		if stacks is int and stacks>0: boons[species]=clampi(stacks,1,100000)
 func give(peer: int,species: String) -> void:
 	if peer==1: grant(species,0)
 	elif game.coop.avatars.has(peer):
@@ -66,6 +85,7 @@ func clear() -> void:
 	for peer in tasks.keys(): cancel(peer)
 	game.supernatural.reset_run()
 	boons.clear(); channel_left=0; channel_type=""
+	save_boons()
 func visible_to(animal: Node3D,origin: Vector3,exclude: Array[RID]) -> bool:
 	var query:=PhysicsRayQueryParameters3D.create(origin+Vector3.UP,animal.position+Vector3.UP*.45,3)
 	query.collide_with_areas=true; query.exclude=exclude
@@ -127,6 +147,7 @@ func ended(success: bool) -> void:
 func grant(species: String,expiry: int) -> void:
 	if not BOONS.has(species): return
 	boons[species]=int(boons.get(species,0))+1; channel_left=0; channel_type=""
+	save_boons()
 	game.show_notice("Power gained: %s (see player status)"%BOONS[species].name,3)
 func _process(delta: float) -> void:
 	channel_left=maxf(0,channel_left-delta)
@@ -187,14 +208,14 @@ func ribbon(parent: Node3D,a: Vector3,b: Vector3,material: Material,width: float
 	var line:=MeshInstance3D.new(); var mesh:=CylinderMesh.new(); mesh.top_radius=width; mesh.bottom_radius=width; mesh.height=a.distance_to(b); mesh.radial_segments=5
 	line.mesh=mesh; line.material_override=material; line.position=(a+b)*.5; line.quaternion=Quaternion(Vector3.UP,(b-a).normalized()); parent.add_child(line)
 
-## Descriptions show the accumulated bonus, including multiplicative reductions.
+## Descriptions show the accumulated bonus, including diminishing returns (100%, 50%, 25%, ...).
 func status_entries() -> Array[Dictionary]:
 	var entries: Array[Dictionary]=[]
 	for species in BOONS:
 		var stacks:=count(species)
 		if stacks<=0: continue
 		var effect: String=BOONS[species].effect
-		var bonus:=roundi(absf(factor(effect)-1.0)*100.0)
+		var bonus:=roundi(absf(boon_factor(species)-1.0)*100.0)
 		var description: String={
 			"jump":"+%d%% jump height"%bonus,
 			"jump_speed":"+%d%% airborne movement speed"%bonus,
@@ -203,7 +224,7 @@ func status_entries() -> Array[Dictionary]:
 			"stamina_regen":"+%d%% stamina recovery"%bonus,
 			"stamina":"%d%% less sprint stamina use"%bonus,
 			"noise":"%d%% quieter movement"%bonus,
-			"radar":"Threat markers; +%d m radar"%(75*stacks),
+			"radar":"Threat markers; +%d m radar"%roundi(radar_bonus()),
 			"sneak":"+%d%% crouched movement speed"%bonus,
 			"damage":"+%d%% weapon damage"%bonus,
 			"health":"+%d%% maximum health"%bonus,

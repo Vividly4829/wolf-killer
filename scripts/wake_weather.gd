@@ -1,34 +1,98 @@
 extends Node
+## Host-selected conditions, mirrored by every online and split-screen world.
 var world: Node3D
 var season := 2
 var hour := 23
 var blood_moon := false
 var revision := 0
+var condition := "clear"
+var encounter_weather := ""
+var precipitation: Node3D
 const SEASONS := ["SPRING","SUMMER","AUTUMN","WINTER"]
+const CONDITIONS := ["clear","overcast","rain","snow","fog"]
+const FOG_DENSITY := {"clear":.0035,"overcast":.006,"rain":.010,"snow":.012,"fog":.024}
+const CLOUD_COVER := {"clear":.15,"overcast":.8,"rain":.95,"snow":.85,"fog":.75}
+
 func wake(wave: int) -> void:
 	revision += 1
 	season = randi_range(0,3)
 	hour = randi_range(0,23)
 	blood_moon = wave % 5 == 0
 	if blood_moon: hour = 0
+	var choices: Array = ["clear","clear","overcast","rain","fog"]
+	if season==2: choices=["clear","overcast","rain","rain","fog"]
+	elif season==3: choices=["clear","overcast","snow","snow","fog"]
+	condition=choices.pick_random()
+	encounter_weather=""
 	apply()
+
+func active_condition() -> String:
+	return encounter_weather if encounter_weather in CONDITIONS else condition
+
+func daylight_amount() -> float:
+	return clampf(sin((hour-6)*PI/12.0)*1.5,0,1)
+
+func visibility_multiplier() -> float:
+	# Hearing is unaffected: firing or sprinting still reveals a hunter in fog.
+	var weather_visibility: float={"clear":1.0,"overcast":.9,"rain":.76,"snow":.70,"fog":.48}.get(active_condition(),1.0)
+	return clampf(weather_visibility*lerpf(.55,1.0,daylight_amount()),.3,1.0)
+
 func description() -> String:
-	return "%s / %02d:00%s" % [SEASONS[season],hour," / BLOOD MOON" if blood_moon else ""]
+	var label: String={"clear":"CLEAR","overcast":"OVERCAST","rain":"RAIN","snow":"LIGHT SNOW","fog":"FOG"}.get(active_condition(),"CLEAR")
+	return "%s / %02d:00 / %s%s" % [SEASONS[season],hour,label," / BLOOD MOON" if blood_moon else ""]
+
+func set_encounter_weather(value: String) -> void:
+	if encounter_weather==value: return
+	encounter_weather=value
+	apply()
+
+func snapshot() -> Dictionary:
+	return {"season":season,"hour":hour,"blood_moon":blood_moon,"condition":condition,"encounter_weather":encounter_weather,"revision":revision}
+
+func apply_snapshot(data: Dictionary) -> void:
+	if data.is_empty(): return
+	var next_season:=clampi(int(data.get("season",season)),0,3)
+	var next_hour:=clampi(int(data.get("hour",hour)),0,23)
+	var next_blood:=bool(data.get("blood_moon",blood_moon))
+	var next_condition:=str(data.get("condition",condition))
+	if next_condition not in CONDITIONS: next_condition="clear"
+	var next_encounter:=str(data.get("encounter_weather",""))
+	if next_encounter not in CONDITIONS+["wind",""]: next_encounter=""
+	var changed:=season!=next_season or hour!=next_hour or blood_moon!=next_blood or condition!=next_condition or encounter_weather!=next_encounter
+	season=next_season; hour=next_hour; blood_moon=next_blood
+	condition=next_condition; encounter_weather=next_encounter
+	revision=int(data.get("revision",revision))
+	if changed: apply()
+
 func apply() -> void:
-	var daylight := clampf(sin((hour-6)*PI/12.0)*1.5,0,1)
-	var env: Environment = world.get_node("CoastalAtmosphere").environment
+	if not is_instance_valid(world) or not world.has_node("CoastalAtmosphere"): return
+	var daylight:=daylight_amount()
+	var current:=active_condition()
+	var cloud: float=CLOUD_COVER[current]
+	var env: Environment=world.get_node("CoastalAtmosphere").environment
 	env.sky.sky_material.set_shader_parameter("daylight",daylight)
 	env.sky.sky_material.set_shader_parameter("blood_moon",blood_moon)
-	env.ambient_light_color = Color("afcad5") if daylight>.2 else Color("798795")
-	env.ambient_light_energy = lerpf(.42,.8,daylight)
-	env.fog_light_color = Color("713332") if blood_moon else Color("a2b5ba").lerp(Color("53647c"),1-daylight)
-	world.sun.light_color = Color("e89682") if blood_moon else Color("9cbed5").lerp(Color("fff0c9"),daylight)
-	world.sun.light_energy = lerpf(.40,1.3,daylight)
-	world.sun.rotation_degrees.x = -lerpf(22,65,daylight)
+	env.sky.sky_material.set_shader_parameter("cloud_cover",cloud)
+	env.ambient_light_color=Color("afcad5") if daylight>.2 else Color("798795")
+	env.ambient_light_energy=lerpf(.26,.8,daylight)*lerpf(1.0,.85,cloud)
+	env.fog_enabled=true
+	env.fog_density=float(FOG_DENSITY[current])
+	env.fog_sky_affect=lerpf(.08,.42,cloud)
+	var fog_color:=Color("d0dae1") if current=="snow" else Color("a2b5ba")
+	env.fog_light_color=Color("713332") if blood_moon else fog_color.lerp(Color("39465b"),1-daylight)
+	world.sun.light_color=Color("e89682") if blood_moon else Color("9cbed5").lerp(Color("fff0c9"),daylight)
+	world.sun.light_energy=lerpf(.16,1.3,daylight)*lerpf(1.0,.55,cloud)
+	world.sun.rotation_degrees.x=-lerpf(22,65,daylight)
 	for batch in world.leaf_batches:
-		batch.visible = season != 3
-		var mat: ShaderMaterial = batch.multimesh.mesh.surface_get_material(0)
+		batch.visible=season!=3
+		var mat: ShaderMaterial=batch.multimesh.mesh.surface_get_material(0)
 		mat.set_shader_parameter("season",season)
 	for node in world.find_children("*","GeometryInstance3D",true,false):
 		if node.material_override is ShaderMaterial:
 			node.material_override.set_shader_parameter("season",season)
+	if not is_instance_valid(precipitation):
+		precipitation=preload("res://scripts/local_precipitation.gd").new()
+		precipitation.world=world
+		precipitation.name="LocalWeather"
+		world.add_child(precipitation)
+	precipitation.configure(current)

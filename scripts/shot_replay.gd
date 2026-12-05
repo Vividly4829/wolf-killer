@@ -103,7 +103,7 @@ func load_shot(entry: Dictionary,restart: bool=false) -> void:
 			for hit in hits:
 				var marker:=MeshInstance3D.new(); var sphere:=SphereMesh.new(); sphere.radius=.045; sphere.height=.09; marker.mesh=sphere; marker.position=hit.entry; marker.material_override=mat(Color("75ff83")); board.add_child(marker)
 			continue
-		var script: String="human_xray" if species in ["hunter","raider","angel","devil","vampire"] else "wolf_xray" if species in ["wolf","werewolf"] else "wildlife_xray"
+		var script: String="human_xray" if species in ["hunter","raider","angel","devil","sinterklaas","piet","santa","zombie","troll"] else "wolf_xray" if species in ["wolf","werewolf"] else "wildlife_xray"
 		var helper=load("res://scripts/"+script+".gd").new(); helper.visible=false; add_child(helper)
 		var typed_hits: Array[Dictionary]=[]; typed_hits.assign(hits); helper.review(typed_hits)
 		var body: Node3D=helper.scene; body.reparent(content)

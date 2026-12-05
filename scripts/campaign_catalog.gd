@@ -36,7 +36,7 @@ static func wave(number: int, hunters: int = 1) -> Dictionary:
 		["Claimed Ground", {}, {"bear":1}, 0,0, 0,0,4, ["pursuit"]],
 		["The Scattered Pack", {}, {"wolf":10}, 0,0, 10,0,0, ["fog"]],
 		["Last Provisions", {"deer":2,"goose":2}, {}, 0,0, 0,0,0, ["patrol","bear_claim","fever"]],
-		["Until Morning", {}, {"wolf":15,"werewolf":5,"vampire":1}, 0,0, 15,5,0, []]
+		["Until Morning", {}, {"wolf":15,"werewolf":5,"troll":10}, 0,0, 15,5,0, []]
 	]
 	var row: Array = jobs[clampi(number,1,30)-1]
 	var job := {"number":number,"title":row[0],"hunt":row[1].duplicate(),"kill":row[2].duplicate(),"sites":row[3],"search":row[4],"wolves":row[5],"bosses":row[6],"raiders":row[7],"events":row[8].duplicate(),"moon":number%5==0}

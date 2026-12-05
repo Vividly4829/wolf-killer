@@ -16,6 +16,11 @@ var previous_position:=Vector3.INF
 var rendered_speed:=0.0
 var jump_height:=0.0
 func equip(index: int) -> void:
+	if index<0:
+		weapon_index=-1
+		if is_instance_valid(weapon): weapon.queue_free()
+		weapon=null
+		return
 	if index==weapon_index or index<0 or index>=preload("res://scripts/weapon_catalog.gd").WEAPONS.size(): return
 	weapon_index = index
 	if is_instance_valid(weapon): weapon.queue_free()
@@ -54,7 +59,8 @@ static func hitbox(parent: Node3D,id: int) -> Area3D:
 	return hit
 
 func _process(delta: float) -> void:
-	status_label.text="DOWN / REVIVE" if health<=0 else "HUNTER"
+	var remaining: float=get_parent().coop.revive_seconds_left(peer_id) if health<=0 else 0.0
+	status_label.text=("DOWN / REVIVE %ds"%ceili(remaining) if remaining>0 else "DOWN / PAID REVIVE") if health<=0 else "HUNTER"
 	status_label.modulate=Color("ffbb77") if health<=0 else Color.WHITE
 	if is_instance_valid(weapon): weapon.visible=health>0
 	if not previous_position.is_finite(): previous_position=position

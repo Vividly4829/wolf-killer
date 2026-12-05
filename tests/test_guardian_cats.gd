@@ -19,29 +19,25 @@ func run() -> void:
 	host.level=9; guards.reset_round(); check(guards.cats.is_empty(),"no cats before wave ten")
 	host.level=10; guards.reset_round()
 	check(guards.cats[0].name=="Tijgertje" and guards.cats[1].name=="Sirius","cats have their personal names")
-	check(guards.cats[0].node.scale.is_equal_approx(Vector3.ONE*.6) and guest.guardians.cats[1].node.scale.is_equal_approx(Vector3.ONE*.6),"local and replicated models are forty percent smaller")
+	check(guards.cats[0].node.scale.is_equal_approx(Vector3.ONE*.18) and guest.guardians.cats[1].node.scale.is_equal_approx(Vector3.ONE*.18),"local and replicated models are domestic cat size")
 	var cat: Dictionary=guards.cats[0]
 	host.player.position=cat.p+Vector3(1,0,0); host.health=100
-	check(guards.request(1),"host can mount")
-	check(guards.occupied(1)==0 and guest.guardians.occupied(1)==0,"host mount replicated")
-	host.coop.avatars[2].position=cat.p
-	check(not guards.request(2),"occupied saddle rejects second rider")
+	var host_position: Vector3=host.player.position
+	check(not guards.request(1),"host cannot mount a companion")
+	check(guards.occupied(1)<0 and guest.guardians.occupied(1)<0,"no mount state exists in either world")
 	var other: Dictionary=guards.cats[1]
 	host.coop.avatars[2].position=other.p; guest.player.position=other.p
+	var guest_position: Vector3=guest.player.position
 	guest.coop.send_to(1,"cat_interact",[])
-	check(guards.occupied(2)==1 and guest.guardians.occupied(2)==1,"guest mounts second cat through host")
-	if "--capture" in OS.get_cmdline_user_args():
-		for game in session.games: game.world.weather.hour=13; game.world.weather.apply()
-		await process_frame; await process_frame; await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("res://qa/guardian-cats-riding.png")
-	var before: Vector3=cat.p
-	guards.control(1,Vector2(0,-1),0)
-	for i in 12: guards._physics_process(.016)
-	check(cat.p.distance_to(before)>.05,"riding input moves cat on navigation")
-	check(is_equal_approx(host.player.position.y,cat.p.y+.75),"rider follows the resized saddle")
-	guards.request(1); guest.coop.send_to(1,"cat_interact",[])
-	check(guards.occupied(1)<0 and guards.occupied(2)<0,"both players dismount")
-	check(guest.guardians.occupied(2)<0 and guest.player.position.y<other.p.y+1,"guest exits at ground level")
+	check(guards.occupied(2)<0 and guest.guardians.occupied(2)<0,"network mount request is rejected")
+	check(not guards.prompt().contains("RIDE") and not guards.interact(),"companions have no ride prompt or interaction")
+	guards.control(1,Vector2(0,-1),0); guards.jump_rider(1); guards.place_riders()
+	check(host.player.position==host_position and guest.player.position==guest_position,"legacy controls cannot move a hunter")
+	var stale: Array=guards.snapshot()
+	stale[0].rider=2; stale[0].jump=3.0
+	guest.guardians.apply_snapshot(stale)
+	check(guest.guardians.cats[0].rider==0 and guest.guardians.cats[0].jump==0,"stale ride snapshots cannot restore mounting")
+	check(guest.player.position==guest_position,"stale ride snapshot cannot teleport a hunter")
 	var return_start := Vector3.INF
 	for angle in 16:
 		var sample: Vector3=cat.home+Vector3(cos(angle*TAU/16),0,sin(angle*TAU/16))*7
@@ -53,7 +49,7 @@ func run() -> void:
 		cat.p=return_start; cat.node.position=return_start
 		for tick in 160: guards._physics_process(.02)
 		check(cat.p.distance_to(cat.home)<1.3,"unmounted guardian returns home")
-	var wolf=load("res://scripts/wolf.gd").new(); wolf.configure(host,host.world.wolf_nav,10,938); host.add_child(wolf); wolf.position=cat.p+Vector3(0,0,2); host.wolves.append(wolf); wolf.set_physics_process(false)
+	var wolf=load("res://scripts/wolf.gd").new(); wolf.configure(host,host.world.wolf_nav,10,938); host.add_child(wolf); wolf.position=cat.p+Vector3(0,0,.8); host.wolves.append(wolf); wolf.set_physics_process(false)
 	wolf.set_meta("mission",true); wolf.health=20
 	host.campaign.running=true; host.campaign.job=preload("res://scripts/campaign_catalog.gd").wave(10).duplicate(true); host.campaign.job.hunt={}; host.campaign.job.kill={"wolf":3}; host.campaign.done={}; host.wave_total=3; host.intermission=false
 	check(guards.hostile(wolf),"wolves are hostile guard targets")
@@ -70,11 +66,11 @@ func run() -> void:
 	check(not guards.hostile(devil),"neutral devil is left alone")
 	devil.alerted=true; check(guards.hostile(devil),"hostile devil becomes eligible")
 	devil.queue_free(); deer.queue_free()
-	var enemy=load("res://scripts/wolf.gd").new(); enemy.configure(host,host.world.wolf_nav,10,139); host.add_child(enemy); enemy.position=cat.p+Vector3(0,0,1.5); enemy.set_physics_process(false)
+	var enemy=load("res://scripts/wolf.gd").new(); enemy.configure(host,host.world.wolf_nav,10,139); host.add_child(enemy); enemy.position=cat.p+Vector3(0,0,.9); enemy.set_physics_process(false)
 	var hp: float=cat.hp
 	check(guards.defend_against(enemy,.1) and cat.hp<hp,"enemy retaliates against guardian")
-	host.player.position=cat.p; guards.request(1); guards.hurt(cat,10000)
-	check(cat.hp==0 and guards.occupied(1)<0,"fallen cat releases rider")
+	host.player.position=cat.p; guards.hurt(cat,10000)
+	check(cat.hp==0 and guards.occupied(1)<0,"fallen cat cannot be mounted")
 	guards.reset_round(); check(guards.cats.size()==2 and guards.cats[0].hp==guards.cats[0].max_hp,"next round revives both cats at full health")
 	host.coop.clock+=1; host.coop._process(.2)
 	check(guest.guardians.cats[0].hp==guards.cats[0].hp,"respawn health is replicated")

@@ -5,8 +5,14 @@ var game: Node3D
 var sacrifices: Dictionary={}
 var soul_cost:=0
 var checked_wave:=-1
+var angel_arrivals:=0
+var pending_angels: Array[Dictionary]=[]
+var angel_batch_left:=0.0
+const ANGEL_BATCH_SIZE:=12
+const ANGEL_BATCH_INTERVAL:=.25
 func reset_run() -> void:
 	sacrifices.clear(); soul_cost=0; checked_wave=-1
+	angel_arrivals=0; pending_angels.clear(); angel_batch_left=0
 func sacrifice_completed(peer: int) -> void:
 	sacrifices[peer]=int(sacrifices.get(peer,0))+1
 	if int(sacrifices[peer])%5!=0: return
@@ -16,17 +22,44 @@ func sacrifice_completed(peer: int) -> void:
 	game.show_notice(message,10)
 	game.sounds.play_angel_arrival()
 	if game.coop.active: game.coop.send_all("supernatural_notice",[message])
-	var arrival_angle:=randf()*TAU
-	for i in 3:
-		var angle:=arrival_angle+(i-1)*.10
-		var angel=spawn("angel",hunter.position+Vector3(cos(angle)*ANGEL_DISTANCE,18,sin(angle)*ANGEL_DISTANCE))
-		angel.marked_peer=peer
+	# This counter belongs to the shared host session, not the triggering hunter.
+	var quantity:=3*(1 << angel_arrivals)
+	angel_arrivals+=1
+	var arrival: Dictionary={"quantity":quantity,"spawned":0,"angle":randf()*TAU,"origin":hunter.position,"peer":peer,"wave":game.level}
+	spawn_angel_batch(arrival,quantity if quantity<=24 else ANGEL_BATCH_SIZE)
+	if int(arrival.spawned)<quantity: pending_angels.append(arrival)
+
+func spawn_angel_batch(arrival: Dictionary,limit: int) -> void:
+	var quantity:=int(arrival.quantity)
+	var end:=mini(quantity,int(arrival.spawned)+limit)
+	for i in range(int(arrival.spawned),end):
+		var angle:=float(arrival.angle)+(i-(quantity-1)*.5)*.10
+		var distance:=ANGEL_DISTANCE+floori(i/63.0)*4.0
+		var origin: Vector3=arrival.origin
+		var angel=spawn("angel",origin+Vector3(cos(angle)*distance,18,sin(angle)*distance))
+		angel.marked_peer=int(arrival.peer)
+	arrival.spawned=end
+
+func process_angel_arrivals(delta: float) -> void:
+	if pending_angels.is_empty(): return
+	angel_batch_left=maxf(0,angel_batch_left-delta)
+	if angel_batch_left>0: return
+	# Expensive later arrivals keep their full doubled count, spread over frames.
+	# A completed round clears its encounter; session escalation still persists.
+	while not pending_angels.is_empty() and int(pending_angels[0].wave)!=game.level: pending_angels.pop_front()
+	if pending_angels.is_empty(): return
+	spawn_angel_batch(pending_angels[0],ANGEL_BATCH_SIZE)
+	if int(pending_angels[0].spawned)>=int(pending_angels[0].quantity): pending_angels.pop_front()
+	angel_batch_left=ANGEL_BATCH_INTERVAL
+
 func spawn(species: String,point: Vector3) -> Node3D:
 	var actor=preload("res://scripts/supernatural_actor.gd").new()
 	actor.game=game; actor.species=species; game.add_child(actor); actor.position=point; actor.home=point
 	return actor
-func _process(_delta: float) -> void:
-	if game.coop.client() or not game.is_playing() or game.intermission or checked_wave==game.level: return
+func _process(delta: float) -> void:
+	if game.coop.client() or not game.is_playing() or game.intermission: return
+	process_angel_arrivals(delta)
+	if checked_wave==game.level: return
 	checked_wave=game.level
 	if randf()>.22 or game.free_play: return
 	var nav=game.world.wolf_nav

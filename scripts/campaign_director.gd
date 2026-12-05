@@ -50,7 +50,7 @@ func clear_round() -> void:
 	for clue in game.nodes_in_group("campaign_clues"): clue.queue_free()
 	fever=false; weather_effect=""; wind=Vector3.ZERO
 	if is_instance_valid(rain): rain.queue_free()
-	game.world.get_node("CoastalAtmosphere").environment.fog_density=.006
+	game.world.weather.set_encounter_weather("")
 	completion_pending=false
 func preview() -> Dictionary:
 	return Catalog.wave(game.level,1+game.coop.avatars.size())
@@ -99,7 +99,7 @@ func begin() -> void:
 			bear.health=210; bear.wounded=true
 			var route=preload("res://scripts/animal_route.gd").plan(game.world.wolf_nav,site(0),bear.position)
 			for p in route: game.gore.blood_pool(p,.12)
-	for i in int(job.kill.get("vampire",0)): spawn_threat("vampire",random_point(65),true)
+	for i in int(job.kill.get("troll",0)): spawn_threat("troll",random_point(65),true)
 	for i in int(job.raiders): spawn_threat("raider",site(0)+Vector3((i%3-1)*4,0,(i/3)*4),job.kill.has("raider"))
 	if game.level==21:
 		for animal in game.nodes_in_group("wildlife"):
@@ -111,16 +111,20 @@ func begin() -> void:
 		spawn_pack(Catalog.pack_size(game.level,rng),encounter_point(),false)
 	event="none"
 	if game.level!=30 and rng.randf()<Catalog.encounter_chance(game.level):
-		var choices: Array=["wolves","wolves","patrol","bear"]
-		if game.level>=6: choices.append_array(["werewolf","wererabbit"])
-		if game.level>=20: choices.append_array(["confederates","nazis"])
-		if game.level>10: choices.append_array(["legionaries","musketeers"])
+		var choices: Array=encounter_choices(game.level)
 		choices.erase(last_event)
 		event=choices[rng.randi_range(0,choices.size()-1)]
 	last_event=event
 	event_at=rng.randf_range(12,36)
 	repair_timer=10
 	game.show_notice("%02d / %s — %s" % [game.level,job.title,objective_text()],9)
+
+static func encounter_choices(level: int) -> Array:
+	var choices: Array=["wolves","wolves","patrol","bear","sinterklaas","santa","zombies"]
+	if level>=6: choices.append_array(["werewolf","wererabbit"])
+	if level>=20: choices.append_array(["confederates","nazis"])
+	if level>10: choices.append_array(["legionaries","musketeers"])
+	return choices
 
 func encounter_point() -> Vector3:
 	var nav=game.world.wolf_nav
@@ -183,8 +187,10 @@ func spawn_pack(count: int,center: Vector3,mission: bool) -> void:
 		spawn_wolf(center+Vector3(rng.randf_range(-6,6),0,rng.randf_range(-6,6)),false,mission,pack_serial)
 		round_wolves_spawned+=1
 func spawn_threat(species: String,p: Vector3,mission: bool) -> Node3D:
-	var actor=Threat.new(); actor.game=game; actor.species=species; actor.set_meta("mission",mission)
+	var actor=preload("res://scripts/seasonal_enemy.gd").new() if species in preload("res://scripts/seasonal_enemy.gd").SPECIES else Threat.new()
+	actor.game=game; actor.species=species; actor.set_meta("mission",mission)
 	game.add_child(actor); actor.position=reachable(p); actor.home=actor.position
+	if species=="santa": actor.position.y+=13.0
 	return actor
 func add_item(p: Vector3,kind: String,key: String,caption: String,id: int = -1) -> Node3D:
 	var item=Item.new(); item.game=game; item.item_id=next_id if id<0 else id; next_id+=1
@@ -291,7 +297,7 @@ func _process(delta: float) -> void:
 	if repair_timer<=0: repair_timer=12; ensure_huntable()
 func warn_event() -> void:
 	warned=true; event_at=elapsed; event_origin=encounter_point()
-	var cues={"confederates":"Four grey-coated soldiers are moving through the woods.","nazis":"An enemy patrol is approaching. Four soldiers; find cover.","wererabbit":"Something heavy bounds through the undergrowth. Those are not ordinary rabbits.","musketeers":"Boots march in time. A line of shakos and musket barrels emerges from the trees.","legionaries":"Metal rattles beyond the trees. A line of red shields approaches.","werewolf":"A harsh, unnatural roar echoes through the trees.","wolves":"A distant howl. Something is moving beyond the trees.","carcass_pack":"Wolves are calling near the hunting grounds.","scent_pack":"Howls drift along your trail. Wolves are following the hunt.","migration":"Answering howls: the packs are moving.","crossfire":"Gunfire has drawn distant howls.","patrol":"Bootsteps and voices carry from another shore.","scout":"A returning scout whistles in the distance.","pursuit":"Shouts behind you. The camp has noticed the theft.","bear":"Heavy tracks and disturbed brush near the cabins.","bear_claim":"A low bellow carries from the carcass trail.","fog":"Mist is rolling in from the water.","rain":"Dark clouds gather. Rain is coming.","wind":"The wind is rising across the water.","fever":"A chill and a cough. You may be developing a fever."}
+	var cues={"sinterklaas":"Bells and boots! Sinterklaas and his Piet helpers are approaching.","santa":"Ho ho ho! A flying sleigh approaches. Watch for slow falling presents.","zombies":"Groans drift through the trees. A wave of zombies is approaching.","confederates":"Four grey-coated soldiers are moving through the woods.","nazis":"An enemy patrol is approaching. Four soldiers; find cover.","wererabbit":"Something heavy bounds through the undergrowth. Those are not ordinary rabbits.","musketeers":"Boots march in time. A line of shakos and musket barrels emerges from the trees.","legionaries":"Metal rattles beyond the trees. A line of red shields approaches.","werewolf":"A harsh, unnatural roar echoes through the trees.","wolves":"A distant howl. Something is moving beyond the trees.","carcass_pack":"Wolves are calling near the hunting grounds.","scent_pack":"Howls drift along your trail. Wolves are following the hunt.","migration":"Answering howls: the packs are moving.","crossfire":"Gunfire has drawn distant howls.","patrol":"Bootsteps and voices carry from another shore.","scout":"A returning scout whistles in the distance.","pursuit":"Shouts behind you. The camp has noticed the theft.","bear":"Heavy tracks and disturbed brush near the cabins.","bear_claim":"A low bellow carries from the carcass trail.","fog":"Mist is rolling in from the water.","rain":"Dark clouds gather. Rain is coming.","wind":"The wind is rising across the water.","fever":"A chill and a cough. You may be developing a fever."}
 	announce(cues.get(event,"Something moves in the distance."))
 	if event in ["wolves","carcass_pack","scent_pack","migration","crossfire"]:
 		game.sounds.play_at("howl",event_origin,-8)
@@ -308,6 +314,15 @@ func launch_event() -> void:
 	# Recheck distance after the warning in case a player approached the clue.
 	if not distant_from_hunters(event_origin,30): event_origin=encounter_point()
 	match event:
+		"sinterklaas":
+			spawn_threat("sinterklaas",event_origin,false).hear(game.player.position)
+			for i in mini(5,2+game.level/10+game.coop.avatars.size()):
+				spawn_threat("piet",event_origin+Vector3((i%3-1)*3,0,3+(i/3)*3),false).hear(game.player.position)
+		"santa":
+			spawn_threat("santa",event_origin,false).hear(game.player.position)
+		"zombies":
+			for i in mini(14,4+game.level/4+game.coop.avatars.size()*2):
+				spawn_threat("zombie",event_origin+Vector3((i%4-1.5)*2.5,0,(i/4)*3),false).hear(game.player.position)
 		"confederates","nazis":
 			if game.level<20: return
 			pack_serial+=1
@@ -368,17 +383,8 @@ func distant_from_hunters(p: Vector3,minimum: float) -> bool:
 		if is_instance_valid(actor) and actor.position.distance_to(p)<minimum: return false
 	return true
 func apply_weather() -> void:
-	var env: Environment=game.world.get_node("CoastalAtmosphere").environment
-	env.fog_density=.033 if weather_effect=="fog" else (.013 if weather_effect=="rain" else .006)
 	if is_instance_valid(rain): rain.queue_free()
-	if weather_effect=="rain":
-		rain=CPUParticles3D.new(); game.player.add_child(rain); rain.position.y=8
-		rain.amount=260; rain.lifetime=1.1; rain.local_coords=false
-		rain.emission_shape=CPUParticles3D.EMISSION_SHAPE_BOX; rain.emission_box_extents=Vector3(9,.2,9)
-		rain.direction=Vector3(.12,-1,.05); rain.spread=5; rain.initial_velocity_min=13; rain.initial_velocity_max=17
-		var drop:=BoxMesh.new(); drop.size=Vector3(.009,.24,.009)
-		var material:=StandardMaterial3D.new(); material.albedo_color=Color(.65,.76,.83,.5)
-		material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; drop.material=material; rain.mesh=drop
+	game.world.weather.set_encounter_weather(weather_effect)
 func ensure_huntable() -> void:
 	# Predation or spoiled meat must never make an objective impossible.
 	for key in job.hunt:
@@ -392,11 +398,12 @@ func ensure_huntable() -> void:
 func snapshot() -> Dictionary:
 	var records: Array=[]
 	for item in items: records.append({"id":item.item_id,"p":item.position,"kind":item.kind,"key":item.key,"caption":item.caption,"taken":item.taken})
-	return {"job":job,"done":done,"items":records,"running":running,"finished":finished,"fever":fever,"weather":weather_effect,"wind":wind}
+	return {"job":job,"done":done,"items":records,"running":running,"finished":finished,"fever":fever,"weather":weather_effect,"wind":wind,"wake_weather":game.world.weather.snapshot()}
 func apply_snapshot(data: Dictionary) -> void:
 	if data.is_empty(): return
 	job=data.job; done=data.done; running=data.running; finished=data.finished; fever=data.fever
 	wind=data.wind
+	game.world.weather.apply_snapshot(data.get("wake_weather",{}))
 	if weather_effect!=data.weather: weather_effect=data.weather; apply_weather()
 	var seen: Array=[]
 	for record in data.items:

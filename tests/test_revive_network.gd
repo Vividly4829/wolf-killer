@@ -13,6 +13,7 @@ func run() -> void:
  if game.coop.avatars.is_empty(): push_error("No network partner"); quit(1); return
  if not host: game.coop.set_process(false)
  await create_timer(2).timeout
+ for avatar in game.coop.avatars.values(): avatar.set_process(false)
  if host:
   var id: int=game.coop.avatars.keys()[0]
   game.player.position=Vector3(140,80,140)

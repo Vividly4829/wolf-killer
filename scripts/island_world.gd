@@ -4,6 +4,7 @@ extends Node3D
 
 const NavScript = preload("res://scripts/coastal_nav.gd")
 const ISLAND: PackedScene = preload("res://assets/island-realistic.glb")
+const TowerHouse = preload("res://scripts/tower_house.gd")
 const SURROUNDINGS_PATH := "res://assets/surroundings.glb"
 var nav: IslandNav
 var wolf_nav: IslandNav
@@ -17,7 +18,7 @@ var exterior_rally_point := Vector3(-0.25, 3.75, 6.0)
 var cabin_outline := PackedVector2Array()
 var cabin_floor: float = 3.85
 const WOLF_CABIN_BUFFER := 0.8
-var shop_position := Vector3(-7.75, 3.75, 5.25)
+var shop_position := Vector3(-1.75, 3.75, 6.50)
 var world_data: Dictionary = {}
 var sun: DirectionalLight3D
 var shop: Node3D
@@ -34,6 +35,7 @@ func _ready() -> void:
 	exploration_data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/exploration.json"))
 	for sample: Array in exploration_data.deck_samples:
 		world_data.grid.heights[int(sample[0])] = float(sample[1])
+	TowerHouse.apply_navigation(world_data)
 	_read_cabin_footprint()
 	preload("res://scripts/cabin_portal.gd").open_navigation(world_data.grid)
 	_reserve_shop_footprint(world_data.grid)
@@ -62,6 +64,7 @@ func _ready() -> void:
 	var terrain_material := _surface_material(true)
 	var building_material := _surface_material(false)
 	_prepare_model(island, terrain_material, building_material)
+	TowerHouse.add_to(self)
 	_create_foliage()
 	_create_surroundings()
 	var photo_details=preload("res://scripts/coastal_details.gd").new(); photo_details.world=self; add_child(photo_details)
@@ -257,6 +260,8 @@ func _surface_material(terrain: bool) -> ShaderMaterial:
 func _prepare_model(node: Node, terrain: ShaderMaterial, buildings: ShaderMaterial) -> void:
 	if node is MeshInstance3D:
 		var mesh_instance := node as MeshInstance3D
+		if not str(node.name).begins_with("ground"):
+			mesh_instance.mesh = TowerHouse.clear_old_architecture(mesh_instance.mesh,mesh_instance.global_transform)
 		mesh_instance.mesh = _clear_bridge_mesh(mesh_instance.mesh,mesh_instance.global_transform,str(node.name).begins_with("ground"))
 		mesh_instance.mesh = preload("res://scripts/cabin_portal.gd").cut(mesh_instance.mesh,mesh_instance.global_transform)
 		if mesh_instance.mesh.get_surface_count()==0: return
@@ -303,8 +308,9 @@ func _create_foliage() -> void:
 	rng.seed = 27613
 	for cluster: Dictionary in data.clusters:
 		var center := Vector3(float(cluster.center[0]), float(cluster.center[1]), float(cluster.center[2]))
-		if nav.deck_at(center.x,center.z)>=0: continue
 		var radii := Vector3(float(cluster.radii[0]), float(cluster.radii[1]), float(cluster.radii[2]))
+		if TowerHouse.replaces_position(center,maxf(radii.x,radii.z)): continue
+		if nav.deck_at(center.x,center.z)>=0: continue
 		var key := Vector2i(floori(center.x / 16), floori(center.z / 16))
 		if not tiles.has(key):
 			tiles[key] = []

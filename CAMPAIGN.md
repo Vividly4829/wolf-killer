@@ -1,7 +1,7 @@
 # Thirty-wave expedition
 
 Restart the native game using `Play Wolf Island.cmd`, then start an expedition.
-Existing wallets remain intact. This campaign replaces the old endless wolf-count progression.
+Wallets survive ordinary rounds and defeats; completing all 30 waves resets every participant to zero credits. This campaign replaces the old endless wolf-count progression.
 
 ## Playing a mission
 
@@ -56,13 +56,13 @@ Every wave can have optional danger. Wolf populations below are minimums, not li
 | 27 | Claimed Ground | Kill a bear. 4 raiders occupy the area. |
 | 28 | The Scattered Pack | Kill 10 wolves in separate groups. |
 | 29 | Last Provisions | Hunt 2 deer and 2 geese. |
-| 30 | Until Morning | Kill 3 werewolves. 6 optional wolves. Victory ends the campaign. |
+| 30 | Until Morning | Kill 15 wolves, 5 werewolves and 10 trolls (1,000 HP each). Victory resets all participant wallets. |
 
 ## Variation and escalation
 
 Every wave rolls an optional dangerous encounter: **25% at wave 1, 44% at wave 10,
 64% at wave 20, 85% at wave 30**, increasing linearly. This includes opening hunts
-and blood moons. Encounters include wolves, raider patrols, bears and, from wave 6,
+and blood moons. Encounters include Sinterklaas with Piet helpers, flying Santa and zombie waves from wave 1, plus wolves, raider patrols, bears and, from wave 6,
 stray werewolves. The last encounter is deweighted to reduce repetition.
 
 Warning cues occur after 12–36 seconds, or sooner after repeated gunfire. Actual
@@ -94,7 +94,7 @@ vary. Every fifth round is midnight with a red full moon. The existing lycanthro
 system remains active. Wolf stat escalation is capped at the existing level-12 profile;
 later difficulty comes from the expedition and its combined dangers.
 
-Completing a round awards 40 + 8 × wave credits, in addition to hunting earnings.
+Completing waves 1–29 awards 40 + 8 × wave credits, in addition to hunting earnings. Completing wave 30 ends the expedition and resets all participant wallets to zero.
 This is an initial playable balance pass. Automated completion proves progression
 and mechanics, not that the entire campaign's difficulty has been calibrated by humans.
 

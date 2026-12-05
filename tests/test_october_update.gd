@@ -44,19 +44,20 @@ func run() -> void:
 	host.level=30; host.intermission=true; host.begin_wave(); freeze(host)
 	check(host.wolves.filter(func(w):return not w.werewolf).size()==15,"Finale spawns exactly fifteen wolves")
 	check(host.wolves.filter(func(w):return w.werewolf).size()==5,"Finale spawns exactly five werewolves")
-	var vampires=host.nodes_in_group("campaign_threats").filter(func(a):return not a.is_queued_for_deletion() and a.species=="vampire")
-	check(vampires.size()==1 and vampires[0].health==1200,"Finale spawns one 1200 HP vampire")
-	check(host.campaign.job.kill=={"wolf":15,"werewolf":5,"vampire":1} and host.campaign.event=="none","Finale quota fixed for four players; no random extra encounter")
+	var trolls=host.nodes_in_group("campaign_threats").filter(func(a):return not a.is_queued_for_deletion() and a.species=="troll")
+	check(trolls.size()==10 and trolls.all(func(a):return a.health==1000),"Finale spawns ten 1000 HP trolls")
+	check(host.campaign.job.kill=={"wolf":15,"werewolf":5,"troll":10} and host.campaign.event=="none","Finale quota fixed for four players; no random extra encounter")
 	host.coop.clock+=1; host.coop._process(.1)
-	check(not vampires.is_empty() and guest.coop.replicas.has(vampires[0].get_instance_id()) and guest.coop.replicas[vampires[0].get_instance_id()].species=="vampire","Vampire replicated as human boss")
+	check(not trolls.is_empty() and guest.coop.replicas.has(trolls[0].get_instance_id()) and guest.coop.replicas[trolls[0].get_instance_id()].species=="troll","Troll replicated as humanoid enemy")
 	host.guardians.reset_round(); host.guardians.set_physics_process(false)
-	host.guardians.cats[0].rider=2; host.coop.send_all("cat_state",[host.guardians.snapshot()])
-	guest.player.jump(); host.guardians._physics_process(.1)
-	check(host.guardians.cats[0].jump>.1,"Controller/Space jump request lifts mounted cat on host")
-	host.coop.send_all("cat_state",[host.guardians.snapshot()]); guest.guardians._physics_process(.1)
-	check(guest.guardians.cats[0].jump>.1 and guest.player.position.y>guest.guardians.cats[0].p.y+.7,"Jumping cat and rider replicated")
-	for i in 100: host.guardians._physics_process(.02)
-	check(host.guardians.cats[0].jump==0,"Mounted cat returns to ground")
+	var cat: Dictionary=host.guardians.cats[0]
+	host.coop.avatars[2].position=cat.p; guest.player.position=cat.p
+	guest.coop.send_to(1,"cat_interact",[])
+	check(host.guardians.occupied(2)<0 and guest.guardians.occupied(2)<0,"Domestic companions reject mount requests")
+	var before_cat: Vector3=cat.p
+	guest.coop.send_to(1,"cat_jump",[])
+	check(cat.jump==0 and cat.p==before_cat,"Retired cat jump RPC cannot move a companion")
+	check(cat.node.scale.is_equal_approx(Vector3.ONE*.18),"Companion cat remains domestic size")
 	var target=host.world.shooting_range.targets[0]
 	var origin: Vector3=target.to_global(Vector3(0,1.5,-3))
 	var excluded: Array[RID]=[]

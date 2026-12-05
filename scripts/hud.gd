@@ -248,7 +248,7 @@ func refresh_panel() -> void:
 	elif game.mode == "waiting":
 		_block(overlay,Rect2(320,220,640,260),Color(.03,.04,.06,.85))
 		_label(overlay,"WAITING FOR YOUR TEAM",Vector2(370,250),30)
-		_label(overlay,"A teammate can revive you nearby with E / Y (10 HP).\nOr finish the objective to respawn at the cabin next round.\nMoney and weapons are kept when revived.",Vector2(370,310),18,PAPER)
+		_label(overlay,"A teammate can revive you within 60 seconds (E / Y).\nTimely rescue keeps your weapons. After expiry, pay 1,000 CR.\nPaid revival: outside, 10 HP, all weapons lost.",Vector2(370,310),18,PAPER)
 		_button(overlay,"LEAVE SESSION",Rect2(460,410,360,45),game.return_to_menu)
 		_paid_revive_button(Vector2(460,492))
 	elif game.mode == "victory":
@@ -472,7 +472,7 @@ func _refresh_shop_details() -> void:
 	_shop_labels.ammo_note.text = ammo_note
 	var owned: bool = game.progress.owned.has(shop_selection)
 	_shop_buttons.purchase.text = "EQUIPPED" if game.current_weapon == shop_selection else ("EQUIP OWNED WEAPON" if owned else "BUY  /  %d CREDITS" % int(data.price))
-	_shop_buttons.purchase.disabled = game.current_weapon == shop_selection or (not owned and game.progress.money < int(data.price))
+	_shop_buttons.purchase.disabled = (owned and game.current_weapon == shop_selection) or (not owned and game.progress.money < int(data.price))
 	_shop_buttons.stow.visible=owned
 	_shop_buttons.stow.text=("RE-EQUIP" if game.progress.stowed.has(shop_selection) else "UNEQUIP")+(" / L3" if game.controller_device>=0 else "")
 	_shop_buttons.another.visible=owned and game.WeaponCatalog.is_gun(shop_selection)
@@ -842,7 +842,7 @@ func _victory() -> void:
 	_block(overlay,Rect2(0,0,1280,720),Color(.025,.055,.065,.95))
 	_label(overlay,"YOU MADE IT UNTIL MORNING",Vector2(245,195),40)
 	_label(overlay,"30 WAVES SURVIVED",Vector2(455,280),30,ACCENT)
-	_label(overlay,"Your money is banked. Every new expedition tells a different story.",Vector2(330,345),18)
+	_label(overlay,"Expedition complete. All wallets reset to 0 credits.\nYour records remain. A fresh expedition awaits.",Vector2(330,345),18)
 	_button(overlay,"NEW EXPEDITION",Rect2(440,440,400,55),game.start_run,true)
 	_button(overlay,"MAIN MENU",Rect2(440,515,400,48),game.return_to_menu)
 

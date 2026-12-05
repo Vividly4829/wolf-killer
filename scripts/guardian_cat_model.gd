@@ -1,6 +1,6 @@
 extends Node3D
 ## Long-haired silver/brown tabbies: broad muzzle, cream ruff, tufted ears and ringed plume.
-const MODEL_SCALE := .60
+const MODEL_SCALE := .18
 var variant := 0
 var moving := 0.0
 var attacking := 0.0
@@ -41,7 +41,7 @@ void fragment(){
 	fur.set_shader_parameter("dark_coat",Color("40352c") if variant==0 else Color("111514"))
 	var fluff:=material(Color("9c927c") if variant==0 else Color("343937"))
 	var ring:=material(Color("51483c") if variant==0 else Color("161c1a"))
-	var cream:=material(Color("dbd5ba") if variant==0 else Color("a4a49a")); var dark:=material(Color("27231f")); var pink:=material(Color("956e69")); var leather:=material(Color("49352b")); var brass:=material(Color("b19a5b"),.55)
+	var cream:=material(Color("dbd5ba") if variant==0 else Color("a4a49a")); var dark:=material(Color("27231f")); var pink:=material(Color("956e69"))
 	body=Node3D.new(); add_child(body)
 	oval(body,Vector3(0,1.26,-.25),Vector3(.57,.63,1.10),fur)
 	oval(body,Vector3(0,1.42,.50),Vector3(.68,.75,.66),fur)
@@ -92,12 +92,6 @@ void fragment(){
 			strand(body,Vector3(side*.49,1.10,z),Vector3(side*.64,.87,z-.12),.085,fluff)
 		for i in 5:
 			strand(head,Vector3(side*.37,-.04-i*.05,.12),Vector3(side*(.58+i*.015),-.16-i*.05,.03),.065,fluff)
-	# A low saddle leaves the neck and face visible from the rider's camera.
-	oval(body,Vector3(0,1.84,-.35),Vector3(.46,.075,.55),leather)
-	for z in [-.74,.03]: oval(body,Vector3(0,1.94,z),Vector3(.42,.11,.10),leather)
-	for side in [-1,1]:
-		strand(body,Vector3(side*.44,1.81,-.34),Vector3(side*.62,1.10,-.25),.03,leather)
-		oval(body,Vector3(side*.63,1.08,-.25),Vector3(.10,.035,.11),brass)
 	# Batch static details per animated joint; preserve the head, legs and tail.
 	preload("res://scripts/weapon_model_builder.gd").new()._merge_group(self)
 	for mesh in find_children("*","MeshInstance3D",true,false): mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON

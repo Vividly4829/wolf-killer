@@ -2,6 +2,18 @@
 
 **[Download the Windows game](https://github.com/Vividly4829/wolf-killer/raw/refs/heads/main/releases/windows/WolfIsland-Windows-x64.zip)** — extract the ZIP and run **WolfIsland.exe**. No Godot installation is needed for this build. [Build details and checksums](releases/windows/README.md).
 
+## December 2026 update — version 0.2.0
+
+- Optional early encounters: **Sinterklaas and his Piet helpers**, **Santa in a flying reindeer sleigh**, and **zombie waves**. Warnings precede arrivals; Santa shouts “ho ho ho” and launches slow, dodgeable presents.
+- Wave 30 now requires **15 wolves, 5 werewolves and 10 trolls with 1,000 HP each**. The vampire is removed.
+- Completing wave 30 resets **every participating player's wallet to zero**. Death/retry and ordinary wave completion do not reset money. All 38 weapon purchase prices increase by 50%, rounded up; the free starting musket remains free.
+- The island uses the selected **timber lighthouse house remodel**, with its narrow west wing and glazed tower.
+- Clear, overcast, rain, mild snow and fog combine with day/night lighting and reduced enemy visibility. Weather is shared in co-op.
+- **Tijgertje and Sirius are domestic-sized, non-rideable guardians. Boats are removed.** Use the bridges and existing fast travel.
+- Each new enemy has a ritual boon: Generous Patron, Chimney Agility, Sleighrunner, Unyielding, and Stoneblood. Existing diminishing returns and saved personal perks are retained.
+
+See [release notes](CHANGELOG.md) and [Windows build details](releases/windows/README.md).
+
 Roman legionary patrols can now roll as optional surprise encounters from **level 11** onward. They begin with six soldiers and grow with campaign level and extra hunters (up to twelve). A warning precedes their arrival. They advance three abreast, then spread around their target at sword range. Raised shields stop low-penetration frontal torso shots; head, legs and flanks stay exposed, and heavy penetrating shots can punch through with reduced damage. Each soldier carries a red shield and short sword, uses human vital anatomy, and awards the existing human-enemy bounty. Their arrival does not change the main mission quota. Local/online co-op uses the host's combat decisions and replicated models, attacks and deaths.
 
 
@@ -14,14 +26,14 @@ The surrounding Nautøy mainland, neighboring cabins and docks, southern islet a
 
 The 24 September coastal update uses the owner's new photographs to refine neighbouring cabins: horizontal dark weatherboarding, framed windows, the southern cabin's upper storey and terracotta roof, a low waterfront shelter, pale quay skirting, lifebuoys and blue flotation barrels. These are photo-informed approximations on the mapped footprints; the original red cabin and island assets are preserved.
 
-Four motorboats are moored around the island and neighbouring quays. Blue triangles mark boats on the minimap. Press **E / controller Y** to board or leave: the boat must be stopped beside reachable shore or a quay, with a clear boarding path. The first aboard drives; up to four hunters share separate positions. Use **W/S and A/D**, or the **left stick**, for throttle and steering; **Space / controller A** brakes. Forward maximum speed is **9.1125 m/s**, 50% above normal sprint. Releasing the controls slows to a stop. The next passenger takes over when the driver leaves. Boats return to their moorings when a new round starts, so they cannot be stranded at sea. Boats and passengers use host-authoritative movement in online co-op and local split screen.
+Boats have been removed from the world, minimap and interaction controls. The existing bridges and travel stations connect the island and surrounding shore.
 
 Unalerted wolf packs now travel between shared destinations, spread out while moving, and occasionally pursue visible nearby land animals together. During a confrontation, stable flank positions distribute wolves around the hunter before staggered attacks. Werewolves calmly search broader areas near hunters, using terrain routes and their existing perception and warning rules before charging.
 
 
 
 
-Every fired shot opens a nonblocking, four-second X-ray review with an adjacent 3D slow-motion replay. Press **X** to reopen the latest shot; press it repeatedly to browse the last **32 shots**, including misses. Controller players use **D-pad down**. Original simplified anatomy includes the brain, spine, heart, separate lungs, liver and existing individual leg zones. The bottom-right review now shows simultaneous SIDE and FRONT anatomy views for wolves, wildlife, bears, hunters, raiders and werewolves, with injured organs and the same shot path from two angles. It lists weapon, distance, base damage, range factor, placement multiplier, calculated damage and actual health lost; misses are identified. Angle, animal size, remaining weapon damage and penetration affect which organs are reached. Penetration budgets vary from 22 cm for a knife to 115 cm for heavy rifles, scale down with distance, and stop at the first body exit. The report lists tissue travel. Brain and heart zones are separate small volumes: a side head shot cannot also claim a chest hit. Shotgun pellets may hit different zones, and the review filters each skeleton to a single target. Organ wounds alter damage and bleeding, spine hits impair movement, and limb wounds retain the existing limp/sever mechanics. This is a stylized game system, not a medical simulation. Shotguns retain individual pellet arcs; projectiles report on impact, even if another shot has since been fired. Firearms now use gravity-aware segmented collision traces, so drop changes where bullets hit. Lasers remain straight. The trajectory graph removes the launch angle and magnifies vertical drop relative to the dashed aim line, keeping downhill shots readable.
+Every fired shot opens a nonblocking, four-second X-ray review with an adjacent 3D slow-motion replay. Press **X** to reopen the latest shot; press it repeatedly to browse the last **three shots**, including misses. Controller players use **D-pad down**. Original simplified anatomy includes the brain, spine, heart, separate lungs, liver and existing individual leg zones. The bottom-right review now shows simultaneous SIDE and FRONT anatomy views for wolves, wildlife, bears, hunters, raiders and werewolves, with injured organs and the same shot path from two angles. It lists weapon, distance, base damage, range factor, placement multiplier, calculated damage and actual health lost; misses are identified. Angle, animal size, remaining weapon damage and penetration affect which organs are reached. Penetration budgets vary from 22 cm for a knife to 115 cm for heavy rifles, scale down with distance, and stop at the first body exit. The report lists tissue travel. Brain and heart zones are separate small volumes: a side head shot cannot also claim a chest hit. Shotgun pellets may hit different zones, and the review filters each skeleton to a single target. Organ wounds alter damage and bleeding, spine hits impair movement, and limb wounds retain the existing limp/sever mechanics. This is a stylized game system, not a medical simulation. Shotguns retain individual pellet arcs; projectiles report on impact, even if another shot has since been fired. Firearms now use gravity-aware segmented collision traces, so drop changes where bullets hit. Lasers remain straight. The trajectory graph removes the launch angle and magnifies vertical drop relative to the dashed aim line, keeping downhill shots readable.
 
 
 
@@ -569,9 +581,9 @@ Validation: `tests/test_combat_world_fx.gd`, `tests/test_hunting_combat_polish.g
 
 ## Weapon economy and field guide
 
-All 36 purchase prices now sit between 25 and 1,000 credits. The spear is the cheapest at 25; the drum Luger is the most expensive at 1,000. Prices weigh practical reach, accuracy, capacity, reload downtime, stealth and crowd control. The starter musket is still granted at the beginning of a run; extra copies cost 125.
+All 38 purchase prices were raised by 50% in version 0.2.0, rounded upward to whole credits. The spear now costs 38; the drum Luger costs 1,500. Prices weigh practical reach, accuracy, capacity, reload downtime, stealth and crowd control. The starter musket is still granted at the beginning of a run; extra copies cost 188.
 
-Budget fieldcraft and simple firearms cost 25–175; quiet precision weapons and revolvers occupy the middle; repeaters, heavy precision rifles and dual weapons cost more. Recurring explosives cost 275 for a grenade and 425 for dynamite. The launcher costs 900 and the rechargeable aether musket 950.
+Budget fieldcraft and simple firearms cost 38–263 credits; quiet precision weapons and revolvers occupy the middle; repeaters, heavy precision rifles and dual weapons cost more. Recurring explosives cost 413 for a grenade and 638 for dynamite. The launcher costs 1,350 and the rechargeable aether musket 1,425.
 
 Grenades and dynamite remain owned after use, each with one carried charge and no reserve. They restore one charge free at the next round's wake, including co-op players. Switching, re-equipping or buying ammunition does not replenish them mid-round. Death still loses weapons. Free Play allows reloading them for repeated practice.
 
@@ -622,7 +634,7 @@ Rewards now go through one host-owned award path, adding the same amount to ever
 
 ## Supernatural encounters and wounded anatomy (September 2026)
 
-Every fifth completed sacrifice by a hunter summons three winged sword angels (750 HP), with “You have provoked the forces of good”. Each slain angel gives its killer a permanent **Angel Destroyer ×N**, adding 30 absolute damage per hit per stack. It applies after distance falloff; vital damage remains capped. Sacrifices grant their normal species bonus; angels cannot also be sacrificed for a duplicate reward.
+Every fifth completed sacrifice by a hunter summons winged sword angels (750 HP), with a shared session count of 3, 6, 12 and so on on successive arrivals, with “You have provoked the forces of good”. Each slain angel gives its killer a permanent **Angel Destroyer ×N**, adding 20 absolute damage for the first stack; each later stack contributes half as much as the previous one. It applies after distance falloff; vital damage remains capped. Sacrifices grant their normal species bonus; angels cannot also be sacrificed for a duplicate reward.
 
 Each mission has a 22% chance to attempt a devil encounter at an outdoor navigable point. The red devil wears a checked tweed suit, has 1,000 HP and begins neutral. Approach and press E/Y to **Sell your soul for power**: permanently halve your maximum-health factor for three random ritual stacks. The cost is visible in the prompt before interacting. Each hunter can accept once per devil. Killing him instead pays 535 shared credits (500 bonus plus 35 human bounty). He only fights back after a player damages him; nearby gunfire, approaching and non-player damage do not provoke him. Soul costs and boons last until the run ends.
 

@@ -34,7 +34,10 @@ static func cut(mesh: Mesh,world: Transform3D, portal: Transform3D = Transform3D
 							st.set_normal(v.n)
 							st.add_vertex(v.p)
 					remaining = clip(remaining,axis,sign_value,true,extent)
+		var previous_count := output.get_surface_count()
 		st.commit(output)
+		if output.get_surface_count()>previous_count:
+			output.surface_set_material(previous_count,mesh.surface_get_material(surface))
 	return output
 static func clip(poly: Array,axis: int,sign_value: float,inside: bool,extent: Vector3 = EXTENTS) -> Array:
 	var out: Array = []

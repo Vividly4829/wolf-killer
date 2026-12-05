@@ -8,7 +8,7 @@ const DOUBLE_TAP_MS := 320
 var last_x_press := -1
 var dismissed := false
 var serial := 0
-const HISTORY_LIMIT := 32
+const HISTORY_LIMIT := 3
 var history: Array[Dictionary] = []
 var selected := 0
 var caption := "MISS — NO ANIMAL HIT"
@@ -166,7 +166,7 @@ func _process(delta: float) -> void:
 	var shown: Array[Dictionary]=target_reports(displayed().reports)
 	var blast: bool=displayed().trajectories.any(func(path): return path.has("blast"))
 	wildlife.visible=not blast and not shown.is_empty() and str(shown.back().get("species","")) in ["deer","moose","duck","goose","mink","bear","rabbit","wererabbit"]
-	human.visible=not blast and not shown.is_empty() and str(shown.back().get("species","")) in ["hunter","raider","angel","devil","vampire"]
+	human.visible=not blast and not shown.is_empty() and str(shown.back().get("species","")) in ["hunter","raider","angel","devil","sinterklaas","piet","santa","zombie","troll"]
 	xray.visible=not blast and not shown.is_empty() and str(shown.back().get("species","wolf"))in ["wolf","werewolf"]
 	front_views[0].visible=xray.visible; front_views[1].visible=human.visible; front_views[2].visible=wildlife.visible
 func close_review() -> void:
@@ -269,7 +269,7 @@ func _draw_trajectory(paths: Array[Dictionary],miss: bool) -> void:
 	var hit_list: Array[Dictionary]=target_reports(displayed().reports)
 	if not hit_list.is_empty() and hit_list[0].get("species","")!="target":
 		var hit: Dictionary=hit_list[0]
-		var helper: Control=human if hit.get("species","wolf") in ["hunter","raider","angel","devil","vampire"] else xray if hit.get("species","wolf")in ["wolf","werewolf"] else wildlife
+		var helper: Control=human if hit.get("species","wolf") in ["hunter","raider","angel","devil","sinterklaas","piet","santa","zombie","troll"] else xray if hit.get("species","wolf")in ["wolf","werewolf"] else wildlife
 		var pose: Transform3D=hit.get("target_transform",Transform3D.IDENTITY)
 		var start: Vector3=shot.points[0]
 		var direction: Vector3=shot.direction

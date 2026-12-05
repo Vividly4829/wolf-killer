@@ -15,6 +15,14 @@ Use Godot **4.6.2 Standard** and the matching Windows x64 export templates. Inst
 
 From the repository root:
 
+```sh
+python tools/build_windows.py --godot /path/to/godot
+```
+
+This works on Linux and Windows with Godot 4.6.2 and its matching Windows templates. It validates import/export results and the final ZIP and records SHA-256 checksums. Raw output is in `build/windows-latest/`.
+
+The original Windows-only wrapper is also available:
+
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_windows.ps1
 ```

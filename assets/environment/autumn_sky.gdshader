@@ -2,6 +2,7 @@ shader_type sky;
 render_mode use_half_res_pass;
 uniform float daylight = 0.0;
 uniform bool blood_moon = false;
+uniform float cloud_cover : hint_range(0.0,1.0) = .4;
 float cloud_brush(vec2 p) {
 	vec2 cell = floor(p);
 	vec2 f = fract(p);
@@ -19,14 +20,15 @@ void sky() {
 	vec3 autumn = mix(horizon, zenith, smoothstep(0.0, .85, height));
 	autumn = mix(autumn,mix(vec3(.74,.81,.84),vec3(.20,.43,.65),height),daylight);
 	if(blood_moon) autumn = mix(vec3(.39,.095,.09),vec3(.075,.035,.08),height);
-	vec2 uv = EYEDIR.xz / max(.15, EYEDIR.y + .24);
+	vec2 uv = EYEDIR.xz / max(.15, EYEDIR.y + .24) + vec2(TIME * .002, TIME * .0008);
 	float wash = cloud_brush(uv * .68);
 	float broad = floor(wash * 5.0) / 5.0;
-	float clouds = smoothstep(.28, .7, broad);
-	autumn = mix(autumn, vec3(.45, .415, .49), clouds * .40);
+	float clouds = smoothstep(.65 - cloud_cover * .5, .95 - cloud_cover * .5, broad);
+	vec3 cloud_color = mix(vec3(.10,.12,.17),vec3(.62,.66,.69),daylight);
+	autumn = mix(autumn, cloud_color, clouds * mix(.25,.85,cloud_cover));
 	float moon_angle = dot(normalize(vec3(-.50, .40, -.77)), EYEDIR);
 	float moon_halo = pow(max(moon_angle, 0.0), 90.0);
-	float moon_disk = smoothstep(.9964, .9970, moon_angle);
+	float moon_disk = smoothstep(.9964, .9970, moon_angle) * (1.0 - clouds * cloud_cover * .75);
 	if(!blood_moon && daylight < .1) {
 		float shadow = smoothstep(.9965,.9970,dot(normalize(vec3(-.468,.410,-.77)),EYEDIR));
 		moon_disk *= 1.0-shadow;

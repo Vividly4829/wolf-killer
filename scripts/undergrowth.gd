@@ -20,6 +20,7 @@ func _ready() -> void:
 		var i: int = world.nav.reachable[rng.randi_range(0,world.nav.reachable.size()-1)]
 		var p: Vector3 = world.nav.point(i)
 		if p.y<.65 or p.distance_to(world.spawn_position)<11: continue
+		if world.is_safe_position(p): continue
 		if world.shooting_range and p.distance_to(world.shooting_range.firing_point)<30: continue
 		var clear := true
 		for bridge: Dictionary in world.exploration_data.bridges:

@@ -30,9 +30,9 @@ func run() -> void:
 	game.campaign.set_process(false)
 	AudioServer.set_bus_mute(0,true)
 	await physics_frame; await physics_frame
-	check(game.world.services.cabins.size()==9,"all nine enterable buildings have supplies and coffee")
-	check(game.world.get_node("CabinComfort").find_children("CoffeeCup*","MeshInstance3D",true,false).size()==9,"nine visible coffee cups")
-	check(game.world.get_node("CabinComfort").find_children("CoffeeSteam*","GPUParticles3D",true,false).size()==9,"every coffee cup steams")
+	check(game.world.services.cabins.size()==8,"all eight enterable buildings have supplies and coffee after the house/store merger")
+	check(game.world.get_node("CabinComfort").find_children("CoffeeCup*","MeshInstance3D",true,false).size()==8,"eight visible coffee cups")
+	check(game.world.get_node("CabinComfort").find_children("CoffeeSteam*","GPUParticles3D",true,false).size()==8,"every coffee cup steams")
 	for i in game.world.services.cabins.size():
 		var p:=coffee_position(game.world,i)
 		check(p.is_finite(),"coffee reachable without walls: "+str(game.world.services.cabins[i].id))
