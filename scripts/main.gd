@@ -374,6 +374,7 @@ func start_run(sandbox: bool = false, use_menu_settings: bool = false, resumed_l
 	combat_fx.shots.clear()
 	restore_campaign()
 	campaign.reset()
+	preload("res://scripts/seasonal_discovery_audio.gd").reset(self)
 	player.cabin_exited=false
 	kill_board.clear()
 	free_play = sandbox

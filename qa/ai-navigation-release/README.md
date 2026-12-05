@@ -1,0 +1,39 @@
+# AI and navigation review — Wolf Island 0.2.4
+
+Engine: Godot 4.6.2 Standard. Tests use isolated or transient saves. This review covers the shipped player/enemy navigation graphs, every active AI implementation family, flight collision and combat, target and injury handling, guardians, and co-op authority/replication.
+
+## Findings and changes
+
+- **Navigation:** Fine-grid diagonals previously admitted asymmetric slope transitions; the player/enemy graphs had 32/26 one-way links. Both are now zero. A reproducible sample of 7,679 player coastal links previously admitted 56 links that continuous movement could not follow; the same sample now has zero mismatches. Sparse diagonal corner heights, mixed-grid seams, bridge transitions and graph changes are validated. Supported positions between bridge nodes remain on the deck during recovery. A deterministic precomputed cache checks 315,979 player and 315,918 enemy graph edges and rejects 4,090/4,084 unsafe edges. Its graph/exclusion fingerprint, schema and payload checksum are verified before use; changes or corruption fall back to live validation. Build preflight verifies the committed cache before export.
+- **Searches:** Nearest-node searches respect their radius and visit shells without repeatedly scanning their interiors. Reused incremental searches clear old state, and proven disconnected endpoints fail immediately. Ground combatants and were-rabbits preserve pending searches, join finished routes from their current position, reject stale destinations and recover from blocked waypoints. Incremental A* retains its shared 3 ms render-frame budget.
+- **Wolves and werewolves:** Sheltered hunters no longer freeze roaming, bleed damage or timers. Perception evaluates each eligible hunter, target changes clear stale awareness and velocity, and attacks check height and cover. Footprint sliding and bridge support handle larger wolves. Living wolves that become incapacitated or retreat release remote players from a maul.
+- **Ground combatants:** Bears, raiders, legionaries, musketeers, period soldiers, seasonal mobs, pumpkin men, creepers and devils use the reviewed movement/target paths. Melee spacing and warning/idle movement reflect actual displacement. Musketeers resume pursuit around cover. Released projectiles retain their own collision and impact validity after the shooter moves or dies; sheltered targets remain protected.
+- **Flying enemies:** Crows, Santa and angels warn, commit to an attack, withdraw, and re-engage. Crow recovery lasts 2.2 seconds, Santa retreat 4.2 seconds, and angel retreat 3.2 seconds. Swept volumes include Santa's sleigh/reindeer; safe turning, bounded altitude and persistent obstacle detours prevent wall/roof penetration and unlimited climbing. Incapacitated/dead fliers descend toward reachable outdoor ritual positions. Devil remains a ground combatant.
+- **Wildlife and guardians:** Dead hunters no longer trigger wildlife or defensive aggression. Fog affects wildlife sight. Water birds stop at their goals and check the water path between endpoints. Were-rabbits discard lost prey and stale pursuit state. Domestic-sized cats avoid unreachable airborne targets, respect low cover, sweep their bodies during movement and recover from obstructed positions. Guardian retaliation does not override a flying attack, pumpkin rush, creeper fuse or incapacitation.
+- **Discovery audio:** Santa's existing original hohoho starts a new cue, followed by a synthesized Jingle Bells melody. Sinterklaas plays the traditional Zie ginds komt de stoomboot melody. Living, exposed, visible hunters within 65 m trigger one reliable event per enemy/run. Duplicate/stale events and snapshot reconstruction do not replay music. Positional voices, pause/reset handling, local split-screen deduplication and background-score ducking are included. Original generated recordings and source/provenance are in assets/audio/SEASONAL_AUDIO.md.
+- **Co-op:** Ground movement and flight phase/state are replicated. Clients do not simulate enemy damage or steering. Devil walking animation uses replicated movement. Remote maul cleanup handles living attackers who leave the maul state.
+
+## Validation
+
+- 26 focused navigation integrity checks and 18 existing mob-navigation checks passed.
+- Real-data graph audit preserved more than 120,000 reachable nodes per graph, with zero sampled movement mismatches and zero one-way fine links. All 264 bridge traversals and 535 sampled sloping routes passed.
+- 22 tower traversal and 52 tower/house checks passed. A separate physical-world bridge regression passed 264 traversals with zero obstructing world rays.
+- 21 focused wolf AI checks, 34 profile checks, 12 building exits for small/large wolves, werewolf pursuit and pack patrol regressions passed. The pursuing werewolf reached a maul in 3.27 seconds; pack patrol spread across at least three sides.
+- 28 ground combat checks, 28 pumpkin checks, 32 creeper checks, 10 full-world legionary checks and six full-world bear/raider checks passed. The ground suite includes a projected-endpoint regression that failed before the fix and passed afterward.
+- 30 focused flight checks cover three complete attack cycles per flying species, actual strikes/presents, timed retreat, shelter, host authority, incapacitation/descent, sleigh/roof sweeps, angel/wall blocking, wall-and-ceiling escape, fixed idle altitude and bounded descent from above the ceiling. Existing seasonal (31), crow (27) and supernatural (25) checks passed. Three stale supernatural test expectations were updated to the existing diminishing-perk rules; perk production logic did not change.
+- 22 additional actual-island flight checks passed: each flying species completed two autonomous attack/retreat cycles and began a third warning, delivered real strikes/presents, cancelled an attack when the hunter entered the house, and found a reachable outdoor ritual landing.
+- 27 discovery-audio checks passed. PCM checks confirm both cues are non-silent and unclipped, Santa's introductory audio preserves the original laugh, and the expected melodies begin after the introduction. Subjective listening quality was not assessed in the headless tests.
+
+- 102 assertions passed across two real ENet processes (31 host, 71 guest): all flyer phases and poses, movement versus planted attacks, devil walking animation, reliable discovery events and duplicate/stale suppression, snapshot-only reconstruction without replay, injury and grounded death, and release from both incapacitated and retreating living wolves. Both processes exited cleanly with no script errors or warnings.
+
+- 36 full-island wildlife/guardian checks and all 28 existing split-screen guardian checks passed, including authority, dead/freed targets, fog, water paths, were-rabbit pursuit, low-wall sight, thin-wall collision and steep bridge/terrain support. The return-home regression reaches home in 3.0 seconds within its unchanged 3.2-second limit.
+
+## Navigation performance
+
+On this cloud CPU, loading/fingerprinting the validated graphs takes 52 ms (player) and 43 ms (enemy); the first fields take 448/404 ms and recurring fields 103/104 ms. The previous field implementation measured about 260 ms cold and 236 ms warm per graph. The final cache keeps combined startup overhead below half a second in this measurement while roughly halving recurring field work. The worst-case empty 24 m nearest-node recovery search improved from 152.5 to 44.5 ms. Timing varies by hardware and workload.
+
+The cache was regenerated twice with identical bytes. Focused tests verify rejection of corrupt decisions, changed graph data, changed exclusion geometry and later graph/block/deck mutations; cached adjacency cannot be modified by callers.
+
+## Package validation
+
+Package validation is recorded below when complete. Native Windows execution and public internet relay connectivity cannot be tested in this Linux environment.

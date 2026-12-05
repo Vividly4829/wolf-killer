@@ -16,7 +16,7 @@ func _ready() -> void:
 	spec={"id":"enemy_present"}; add_to_group("enemy_bolts"); add_child(make_visual())
 func _physics_process(delta: float) -> void:
 	if game.coop.client(): return
-	if not is_instance_valid(attacker) or attacker.dead or life>12: queue_free(); return
+	if not is_instance_valid(attacker) or life>12: queue_free(); return
 	if not game.is_playing(): return
 	life+=delta
 	var next:=position+velocity*delta
@@ -27,7 +27,7 @@ func _physics_process(delta: float) -> void:
 	var nearest:=INF
 	for victim in [game.player]+game.coop.avatars.values():
 		var hp: float=game.health if victim==game.player else victim.health
-		if hp<=0 or game.world.is_safe_position(victim.position): continue
+		if hp<=0 or game.world.is_mob_excluded(victim.position): continue
 		var chest: Vector3=victim.position+Vector3.UP
 		var closest:=Geometry3D.get_closest_point_to_segment(chest,position,end)
 		if closest.distance_to(chest)>HIT_RADIUS: continue
@@ -35,7 +35,7 @@ func _physics_process(delta: float) -> void:
 		var distance:=position.distance_squared_to(closest)
 		if distance<nearest: nearest=distance; chosen=victim
 	if is_instance_valid(chosen):
-		attacker.strike(chosen,power); queue_free(); return
+		attacker.apply_projectile_hit(chosen,power); queue_free(); return
 	if not hit.is_empty():
 		game.coop.surface_impact(hit.position,hit.normal,"wood")
 		if game.coop.active: game.coop.send_all("surface_impact",[hit.position,hit.normal,"wood"])

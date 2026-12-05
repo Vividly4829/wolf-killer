@@ -2,6 +2,15 @@
 
 **[Download the Windows game](https://github.com/Vividly4829/wolf-killer/raw/refs/heads/main/releases/windows/WolfIsland-Windows-x64.zip)** — extract the ZIP and run **WolfIsland.exe**. No Godot installation is needed for this build. [Build details and checksums](releases/windows/README.md).
 
+## Navigation and enemy behavior review — version 0.2.4
+
+- Ground enemies use corrected slope/bridge links, discard stale routes, and recover from blocked paths. Wolves continue roaming and bleeding when hunters are sheltered.
+- Crows, Santa and angels fly through warning, attack, retreat and re-engagement phases. Swept body collision and bounded obstacle detours keep them out of roofs and walls.
+- Santa's discovery cue starts with **“hohoho”**, followed by **Jingle Bells**. Sinterklaas plays **“Zie ginds komt de stoomboot”** on discovery. Each cue plays once per enemy and synchronizes in co-op.
+- Target selection, wildlife fleeing, swimming birds, guardians, incapacitation and multiplayer authority received focused reviews and regression checks.
+
+See the [AI/navigation review and validation report](qa/ai-navigation-release/README.md) for findings, test coverage and timing measurements.
+
 ## Northern lights, pumpkin men and creepers — version 0.2.3
 
 - Northern lights can appear on ordinary nights, with higher odds in winter. Animated green and violet curtains light the sky while nighttime visibility remains reduced.

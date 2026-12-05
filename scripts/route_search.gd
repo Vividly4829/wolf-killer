@@ -1,5 +1,5 @@
 extends RefCounted
-## Incremental A*: all callers share 3 ms per physics frame. Searches retain state
+## Incremental A*: all callers share 3 ms per rendered frame. Searches retain state
 ## across frames instead of repeatedly blocking a render with thousands of cells.
 ## A modest heuristic weight favors prompt valid detours over exact shortest paths.
 const HEURISTIC_WEIGHT := 1.25
@@ -19,11 +19,16 @@ var result := PackedVector3Array()
 var reversing := -1
 var raw := PackedVector3Array()
 func start(navigation: RefCounted,a: Vector3,b: Vector3) -> void:
+	queue.clear(); costs.clear(); parents.clear(); closed.clear()
+	result.clear(); raw.clear(); reversing=-1; finished=false
 	nav=navigation; origin=a
 	source=nav.at(a.x,a.z); target=nav.at(b.x,b.z)
 	if not nav.valid(source): source=nav.nearest(a.x,a.z,3)
 	if not nav.valid(target): target=nav.nearest(b.x,b.z,3)
 	if source<0 or target<0: finished=true; return
+	# The published field proves which endpoints share its connected component.
+	# Do not spend thousands of expansions on an isolated floor or shoreline.
+	if not nav.reachable.is_empty() and (nav.distances[source]>=0)!=(nav.distances[target]>=0):finished=true;return
 	end=nav.point(target); costs[source]=0.0; push([0.0,source])
 func push(entry: Array) -> void:
 	queue.append(entry); var i:=queue.size()-1

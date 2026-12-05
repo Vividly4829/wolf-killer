@@ -32,13 +32,14 @@ func _physics_process(delta: float) -> void:
 		cancel_attack(); return
 	var recovered: Vector3=game.world.wolf_nav.recover_position(position)
 	if not recovered.is_equal_approx(position):
-		position=recovered; route.clear(); search=null; think=0; cancel_attack()
+		position=recovered; clear_ground_path(); think=0; cancel_attack()
 	cooldown=maxf(0,cooldown-delta); warning=maxf(0,warning-delta); phase+=delta
 	if bleeding_rate>0: damage(bleeding_rate*delta,paid)
 	if dead or reaction.down>0:
 		cancel_attack(); return
 	if game.get("guardians") and game.guardians.defend_against(self,delta):
-		cancel_attack(); return
+		var redirected_speed:=ground_motion_speed
+		cancel_attack(); current_motion_speed=redirected_speed; update_motion(); return
 	current_motion_speed=0
 	if attack_windup>0 or rush_left>0:
 		# Shelter entry cancels the committed attack; it never redirects to a peer.
@@ -53,34 +54,21 @@ func _physics_process(delta: float) -> void:
 		recovery_left=maxf(0,recovery_left-delta); update_motion(); return
 	target=choose_target()
 	if not is_instance_valid(target):
-		route.clear(); search=null; update_motion(); return
+		clear_ground_path(); update_motion(); return
 	alerted=true
 	walk(delta)
 func walk(delta: float) -> void:
 	var offset: Vector3=target.position-position; offset.y=0
 	if cooldown<=0 and warning<=0 and offset.length()<5.3 and absf(target.position.y-position.y)<1.2 and visible_to(target.position):
 		begin_rush_warning(target); update_motion(); return
-	if search:
-		search.advance()
-		if search.finished: route=search.result; search=null
-	think-=delta
-	if think<=0:
-		think=.65; goal=target.position
-		if not search:
-			var cell: int=game.world.wolf_nav.nearest_reachable(goal.x,goal.z,8)
-			if cell>=0:
-				search=preload("res://scripts/route_search.gd").new()
-				search.start(game.world.wolf_nav,position,game.world.wolf_nav.point(cell))
-	while not route.is_empty() and Vector2(position.x-route[0].x,position.z-route[0].z).length()<.15: route.remove_at(0)
-	if not route.is_empty() and warning<=0:
-		var direction:=route[0]-position; direction.y=0
-		var step:=direction.normalized()*minf(direction.length(),delta*WALK_SPEED*game.world.wolf_nav.vegetation_factor(position))
-		var previous:=position
-		position=game.world.wolf_nav.move_position(position,step.x,step.z)
-		if position.distance_to(previous)>.002: current_motion_speed=WALK_SPEED
+	update_ground_path(target.position,delta)
+	if warning<=0:
+		move_ground_path(WALK_SPEED,delta)
+		current_motion_speed=ground_motion_speed
 	rotation.y=lerp_angle(rotation.y,atan2(offset.x,offset.z),delta*4)
 	update_motion()
 func begin_rush_warning(victim: Node3D) -> bool:
+	if game.coop.client() or dead or reaction.incapacitated() or reaction.down>0: return false
 	attack_victim=victim
 	if not attack_target_valid() or not visible_to(victim.position):
 		attack_victim=null; return false
@@ -88,12 +76,10 @@ func begin_rush_warning(victim: Node3D) -> bool:
 	if direction.length()<.05: direction=global_basis.z
 	rush_direction=direction.normalized(); rotation.y=atan2(rush_direction.x,rush_direction.z)
 	attack_windup=WINDUP_TIME; rush_left=0; rush_hit=false
-	route.clear(); search=null; current_motion_speed=0
+	clear_ground_path(); current_motion_speed=0
 	return true
 func attack_target_valid() -> bool:
-	if not is_instance_valid(attack_victim) or game.world.is_mob_excluded(attack_victim.position): return false
-	var hp: float=game.health if attack_victim==game.player else attack_victim.health
-	return hp>0
+	return combat_target_valid(attack_victim)
 func advance_rush(delta: float) -> void:
 	var step:=rush_direction*minf(rush_left,RUSH_SPEED*delta)
 	var previous:=position

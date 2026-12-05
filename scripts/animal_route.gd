@@ -13,6 +13,7 @@ static func plan(nav: RefCounted,start: Vector3,goal: Vector3) -> PackedVector3A
 	var target: int = nav.at(goal.x,goal.z)
 	if not nav.valid(target): target=nav.nearest(goal.x,goal.z,2)
 	if source<0 or target<0: return result
+	if not nav.reachable.is_empty() and (nav.distances[source]>=0)!=(nav.distances[target]>=0):return result
 	var queue: Array = [[0.0,source]]
 	var costs := {source:0.0}
 	var parent := {}

@@ -12,9 +12,35 @@ var requested := Vector2.INF
 var crossings: Array = []
 var deck_index:Dictionary={}
 var deck_planes:Array=[]
+var _edge_cache: Dictionary={}
+var _adjacent_cache: Dictionary={}
+var _baked_verified := false
+var _baked_invalid: Dictionary={}
+
+func _invalidate_graph() -> void:
+	_edge_cache.clear();_adjacent_cache.clear()
+	_baked_verified=false;_baked_invalid.clear()
+
+func use_edge_validation(record: Dictionary,exclusion_identity: Variant=null) -> bool:
+	_invalidate_graph()
+	if not preload("res://scripts/navigation_edge_cache.gd").matches(self,record,exclusion_identity):return false
+	for key in record.invalid_edges:_baked_invalid[int(key)]=true
+	_baked_verified=true
+	return true
+
+func load_edge_validation(name: String,exclusion_identity: Variant=null) -> bool:
+	return use_edge_validation(preload("res://scripts/navigation_edge_cache.gd").read_record(name),exclusion_identity)
+
+func setup(grid: Dictionary) -> void:
+	base_size=0; extras.clear(); lookup.clear(); neighbors.clear()
+	working.clear(); work_queue.clear(); work_head=0; work_tail=0
+	requested=Vector2.INF; crossings.clear(); deck_index.clear(); deck_planes.clear()
+	_invalidate_graph()
+	super.setup(grid)
 
 func block_zone(predicate: Callable) -> void:
 	super.block_zone(predicate)
+	_invalidate_graph()
 	for id in neighbors:
 		var kept := PackedInt32Array()
 		if valid(id):
@@ -24,9 +50,36 @@ func block_zone(predicate: Callable) -> void:
 	working=PackedInt32Array(); work_head=0; work_tail=0; requested=Vector2.INF
 
 func edge_clear(from: int,to: int) -> bool:
-	if base_size==0 or (from<base_size and to<base_size): return true
+	if not valid(from) or not valid(to):return false
+	if base_size==0:return true
+	if from<base_size and to<base_size:
+		var direction:=Vector2i(to%width-from%width,int(to/width)-int(from/width))
+		var k:=DIRS.find(direction)
+		if k>=0 and links[from] & (1<<k):return true
+	var key: int=(mini(from,to)<<32)|maxi(from,to)
+	if _baked_verified and neighbors.get(from,PackedInt32Array()).has(to):return not _baked_invalid.has(key)
+	if _edge_cache.has(key):return _edge_cache[key]
 	var a:=point(from); var b:=point(to)
-	return can_move(a.x,a.z,b.x,b.z)
+	var fine_bounds:=Rect2(origin-Vector2.ONE*cell_size,Vector2(width+1,depth+1)*cell_size)
+	var near_fine: bool=fine_bounds.has_point(Vector2(a.x,a.z)) or fine_bounds.has_point(Vector2(b.x,b.z))
+	var near_deck: bool=deck_index.has(Vector2i(floori(a.x/8),floori(a.z/8))) or deck_index.has(Vector2i(floori(b.x/8),floori(b.z/8)))
+	var delta:=Vector2(b.x-a.x,b.z-a.z)
+	if not near_fine and not near_deck and absf(delta.x)<=1.001 and absf(delta.y)<=1.001:
+		if absf(a.y-b.y)>STEP_HEIGHT:_edge_cache[key]=false;return false
+		# A one-metre diagonal can round through either orthogonal sample,
+		# depending on the actor's exact position and frame step. Both must link.
+		if absf(delta.x)>.5 and absf(delta.y)>.5:
+			for corner in [at(a.x,b.z),at(b.x,a.z)]:
+				if not valid(corner) or not neighbors.get(from,PackedInt32Array()).has(corner) or not neighbors.get(corner,PackedInt32Array()).has(to):_edge_cache[key]=false;return false
+				var corner_height:=point(corner).y
+				if absf(corner_height-a.y)>STEP_HEIGHT or absf(corner_height-b.y)>STEP_HEIGHT:_edge_cache[key]=false;return false
+		_edge_cache[key]=true
+		return true
+	# Mixed fine/coastal seams and bridge junctions need a continuous movement
+	# check, not merely the existence of an endpoint pair in the coarse graph.
+	var clear: bool=line_clear(a.x,a.z,b.x,b.z) and line_clear(b.x,b.z,a.x,a.z)
+	_edge_cache[key]=clear
+	return clear
 
 func request_field(x: float,z: float) -> void:
 	requested = Vector2(x,z)
@@ -82,9 +135,12 @@ func extend_coast(data: Dictionary) -> void:
 		if ca!=cb and (ca<base_size or cb<base_size) and valid(ca) and valid(cb) and absf(point(ca).y-point(cb).y)<=STEP_HEIGHT:
 			connect_nodes(ca,cb)
 	distances.resize(size)
+	for i in range(base_size,size):distances[i]=-1
 	_queue.resize(size)
 
 func connect_nodes(a: int,b: int) -> void:
+	if not valid(a) or not valid(b) or a==b:return
+	_invalidate_graph()
 	if not neighbors.has(a): neighbors[a] = PackedInt32Array()
 	if not neighbors.has(b): neighbors[b] = PackedInt32Array()
 	if not neighbors[a].has(b): neighbors[a].append(b)
@@ -119,24 +175,40 @@ func height_at(x: float,z: float) -> float:
 	return weighted/weight_sum if weight_sum>.001 else origin.y
 
 func nearest(x: float,z: float,radius: float = 8.0) -> int:
+	if radius<0 or not is_finite(x) or not is_finite(z):return -1
 	var best := super.nearest(x,z,radius)
 	var score := INF if best<0 else Vector2(point(best).x-x,point(best).z-z).length_squared()
 	var closest:=Vector2i(roundi(x),roundi(z))
 	var center:=int(lookup.get(closest,-1))
 	if valid(center):
 		var p:=point(center)
-		return center if Vector2(p.x-x,p.z-z).length_squared()<score else best
+		var distance:=Vector2(p.x-x,p.z-z).length_squared()
+		if distance<=radius*radius and distance<score:return center
 	for ring in range(1,ceili(radius)+1):
 		if score<pow(ring-.5,2): break
-		for dz in range(-ring,ring+1):
-			for dx in range(-ring,ring+1):
-				if absi(dx)!=ring and absi(dz)!=ring: continue
-				var i:=int(lookup.get(closest+Vector2i(dx,dz),-1))
+		for offset in range(-ring,ring+1):
+			for delta in [Vector2i(offset,-ring),Vector2i(offset,ring),Vector2i(-ring,offset),Vector2i(ring,offset)]:
+				var i:=int(lookup.get(closest+delta,-1))
 				if not valid(i): continue
 				var p:=point(i)
 				var distance:=Vector2(p.x-x,p.z-z).length_squared()
-				if distance<score: best=i; score=distance
+				if distance<=radius*radius and distance<score: best=i; score=distance
 	return best
+
+func recover_position(p: Vector3) -> Vector3:
+	var deck:=deck_at(p.x,p.z)
+	if deck>=0 and not reachable.is_empty():
+		var cell:=at(p.x,p.z)
+		if valid(cell) and distances[cell]>=0:return Vector3(p.x,deck_height(deck,p.x,p.z),p.z)
+		# Continuous bridge floors may have no fine or sparse sample underfoot.
+		# Keep an actor on a supported span if either connected landing is walkable.
+		var plane: Dictionary=deck_planes[deck]
+		for endpoint in [Vector2(plane.a.x,plane.a.z),Vector2(plane.a.x,plane.a.z)+plane.line]:
+			cell=nearest_reachable(endpoint.x,endpoint.y,2.0)
+			if cell<0:continue
+			var landing:=point(cell)
+			if line_clear(p.x,p.z,landing.x,landing.z):return Vector3(p.x,deck_height(deck,p.x,p.z),p.z)
+	return super.recover_position(p)
 
 func can_move(ax: float,az: float,bx: float,bz: float) -> bool:
 	if not region_clear(Vector3(ax,0,az),Vector3(bx,0,bz)): return false
@@ -154,16 +226,23 @@ func can_move(ax: float,az: float,bx: float,bz: float) -> bool:
 	var b := at(bx,bz)
 	if not valid(a) or not valid(b): return false
 	if a == b: return true
-	if neighbors.has(a) and neighbors[a].has(b): return true
+	if neighbors.has(a) and neighbors[a].has(b): return absf(point(a).y-point(b).y)<=STEP_HEIGHT
 	if base_size == 0 or (a < base_size and b < base_size): return super.can_move(ax,az,bx,bz)
 	return false
 
 func adjacent(i: int) -> PackedInt32Array:
-	var result: PackedInt32Array = neighbors.get(i,PackedInt32Array()).duplicate()
+	if _adjacent_cache.has(i):return _adjacent_cache[i].duplicate()
+	var result:=PackedInt32Array()
+	if not valid(i):return result
+	for other: int in neighbors.get(i,PackedInt32Array()):
+		if _baked_verified:
+			if not _baked_invalid.has((mini(i,other)<<32)|maxi(i,other)):result.append(other)
+		elif edge_clear(i,other):result.append(other)
 	if base_size == 0 or i < base_size:
 		for k in 8:
-			if links[i] & (1 << k): result.append(i+_offsets[k])
-	return result
+			if links[i] & (1 << k) and not result.has(i+_offsets[k]):result.append(i+_offsets[k])
+	_adjacent_cache[i]=result
+	return result.duplicate()
 
 func field(x: float,z: float) -> void:
 	if base_size == 0: super.field(x,z); return
@@ -220,6 +299,7 @@ func vegetation_factor(p: Vector3) -> float:
 	return factor
 
 func _build_deck_index() -> void:
+	_invalidate_graph()
 	deck_planes.clear(); deck_index.clear()
 	for crossing:Dictionary in crossings:
 		var a:=Vector3(crossing.a[0],crossing.a[1],crossing.a[2])

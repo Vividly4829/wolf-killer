@@ -1,0 +1,93 @@
+extends SceneTree
+## Regressions for slope reversibility, bounded recovery and continuous routes.
+var failures := 0
+func _initialize() -> void:call_deferred("run")
+func check(ok: bool,label: String) -> void:
+	print("PASS " if ok else "FAIL ",label)
+	if not ok:failures+=1
+func grid(width: int,depth: int,heights: Array,blocked: Array) -> Dictionary:
+	return {"width":width,"depth":depth,"cellSize":1.0,"origin":[0,0],"heights":heights,"blocked":blocked}
+func finish_search(search) -> void:
+	for frame in 120:
+		search.advance()
+		if search.finished:return
+		await process_frame
+func run() -> void:
+	var slope=preload("res://scripts/coastal_nav.gd").new()
+	slope.setup(grid(2,2,[0.0,-.4,0.0,.5],[0,0,0,0]))
+	check(not slope.can_move(0,0,1,1) and not slope.can_move(1,1,0,0),"diagonal slopes require safe corner heights in both directions")
+	slope.field(0,0)
+	var next: Vector3=slope.next_point(1,1)
+	check(slope.line_clear(1,1,next.x,next.z),"flow field never directs an actor against a one-way slope")
+	var narrow=preload("res://scripts/coastal_nav.gd").new()
+	narrow.setup(grid(3,3,[0,0,0,0,0,0,0,0,0],[1,1,1,1,1,1,1,1,0]))
+	check(narrow.nearest(0,0,2)==-1,"nearest rejects candidates outside the requested circular radius")
+	check(slope.nearest(.49,.49,.05)==-1,"nearest respects a radius smaller than half a grid cell")
+	var coastal=preload("res://scripts/coastal_nav.gd").new()
+	coastal.setup(grid(1,1,[0],[0]))
+	coastal.extend_coast({"points":[[-3,0,-2],[-2,0,-3],[-3,0,-3],[-2,0,-2]],"edges":[[0,1],[0,3],[3,1]],"joins":[],"bridges":[],"houses":[]})
+	var a: int=coastal.base_size
+	var b: int=a+1
+	check(not coastal.edge_clear(a,b),"sparse diagonal cannot route through an unconnected corner sample")
+	coastal.field(-2,-3)
+	next=coastal.next_point(-3,-2)
+	check(coastal.line_clear(-3,-2,next.x,next.z),"coastal flow field uses the walkable detour")
+	check(coastal.nearest(-2.49,-2.49,.1)==-1,"coastal recovery respects the requested radius")
+	var steep=preload("res://scripts/coastal_nav.gd").new()
+	steep.setup(grid(1,1,[0],[0]))
+	steep.extend_coast({"points":[[-3,0,-2],[-2,0,-3],[-3,2,-3],[-2,2,-2]],"edges":[[0,1],[0,2],[2,1],[0,3],[3,1]],"joins":[],"bridges":[],"houses":[]})
+	check(not steep.edge_clear(steep.base_size,steep.base_size+1),"sparse diagonal rejects corner samples above the allowed step height")
+	var extended=preload("res://scripts/coastal_nav.gd").new()
+	extended.setup(grid(1,1,[0],[0]));extended.field(0,0)
+	extended.extend_coast({"points":[[-3,0,-2]],"edges":[],"joins":[],"bridges":[],"houses":[]})
+	check(extended.nearest_reachable(-3,-2,.1)==-1,"new coastal samples stay unconnected until a field reaches them")
+	var search=preload("res://scripts/route_search.gd").new()
+	search.start(coastal,Vector3(-3,0,-2),Vector3(-2,0,-3))
+	await finish_search(search)
+	var clear: bool=search.finished and not search.result.is_empty()
+	var cursor:=Vector3(-3,0,-2)
+	for point: Vector3 in search.result:
+		clear=clear and coastal.line_clear(cursor.x,cursor.z,point.x,point.z)
+		cursor=point
+	check(clear,"incremental route contains only continuously walkable segments")
+	search.start(coastal,Vector3(-2,0,-3),Vector3(-3,0,-2))
+	await finish_search(search)
+	check(search.finished and not search.result.is_empty() and search.result[-1].distance_to(Vector3(-3,0,-2))<.01,"reusing a search starts from clean state")
+	var disconnected=preload("res://scripts/route_search.gd").new()
+	disconnected.start(coastal,Vector3(-3,0,-2),Vector3.ZERO)
+	check(disconnected.finished and disconnected.closed.is_empty(),"published field rejects disconnected endpoints without searching the whole island")
+	var bridge=preload("res://scripts/coastal_nav.gd").new()
+	bridge.setup(grid(1,1,[0],[0]))
+	bridge.extend_coast({"points":[[0,0,0],[3,0,3]],"edges":[[0,1]],"joins":[[0,0]],"bridges":[{"a":[0,0,0],"b":[3,0,3],"width":1.2}],"houses":[]})
+	bridge.field(0,0)
+	var supported:=Vector3(1.2,0,1.2)
+	check(not bridge.valid(bridge.at(supported.x,supported.z)) and bridge.deck_at(supported.x,supported.z)>=0,"bridge fixture has continuous floor between graph samples")
+	check(bridge.recover_position(supported).distance_to(supported)<.001,"recovery preserves a connected bridge position between samples")
+	var cache=preload("res://scripts/navigation_edge_cache.gd")
+	var verified: Dictionary=cache.bake(steep,"fixture-exclusion")
+	check(steep.use_edge_validation(verified,"fixture-exclusion") and steep._baked_verified,"verified edge cache accepts an exact assembled graph and exclusion identity")
+	check(not steep.edge_clear(steep.base_size,steep.base_size+1),"verified edge cache preserves rejected steep diagonals")
+	var corrupted: Dictionary=verified.duplicate(true)
+	corrupted.invalid_edges.clear()
+	check(not steep.use_edge_validation(corrupted,"fixture-exclusion") and not steep._baked_verified,"corrupted cached edge decisions fall back to live validation")
+	check(not steep.edge_clear(steep.base_size,steep.base_size+1),"live fallback still rejects the unsafe diagonal")
+	check(not steep.use_edge_validation(verified,"different-exclusion"),"different exclusion geometry rejects an otherwise matching cache")
+	steep.heights[steep.base_size]+=.05
+	check(not steep.use_edge_validation(verified,"fixture-exclusion"),"height or topology changes reject stale baked validation")
+	var bridge_record: Dictionary=cache.bake(bridge)
+	check(bridge.use_edge_validation(bridge_record),"bridge cache fixture loads")
+	bridge.connect_nodes(0,bridge.base_size+1)
+	check(not bridge._baked_verified,"future graph connections invalidate baked validation")
+	bridge_record=cache.bake(bridge);bridge.use_edge_validation(bridge_record)
+	bridge.block_zone(func(point: Vector3):return point.x>2.5)
+	check(not bridge._baked_verified,"future blocked zones invalidate baked validation")
+	bridge_record=cache.bake(bridge);bridge.use_edge_validation(bridge_record)
+	bridge._build_deck_index()
+	check(not bridge._baked_verified,"bridge geometry changes invalidate baked validation")
+	var temporary: PackedInt32Array=coastal.adjacent(a)
+	temporary.clear()
+	check(not coastal.adjacent(a).is_empty(),"a route caller cannot mutate the shared adjacency cache")
+	coastal.block_zone(func(point: Vector3):return point.z< -2.5)
+	check(not coastal.adjacent(a).has(b),"new exclusions invalidate cached coastal routes")
+	print("NAVIGATION_INTEGRITY_FAILURES=",failures)
+	quit(1 if failures else 0)

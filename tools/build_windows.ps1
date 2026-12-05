@@ -16,6 +16,8 @@ New-Item -ItemType Directory -Force -Path $buildRoot, $releaseRoot | Out-Null
 $exePath = Join-Path $buildRoot 'WolfIsland.exe'
 & $Godot --headless --path $projectRoot --editor --import --quit
 if ($LASTEXITCODE -ne 0) { throw 'Godot asset import failed.' }
+& $Godot --headless --path $projectRoot --script 'res://tools/bake_navigation_edges.gd' -- --check
+if ($LASTEXITCODE -ne 0) { throw 'Navigation cache verification failed. Regenerate it with tools/bake_navigation_edges.gd.' }
 & $Godot --headless --path $projectRoot --export-release 'Windows Desktop' $exePath
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exePath)) { throw 'Windows export failed. Install the Godot 4.6.2 export templates.' }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'GODOT-LICENSE.txt') -Destination (Join-Path $buildRoot 'GODOT-LICENSE.txt') -Force
@@ -44,7 +46,7 @@ $archivePath = Join-Path $releaseRoot 'WolfIsland-Windows-x64.zip'
 Compress-Archive -Path (Join-Path $buildRoot '*') -DestinationPath $archivePath -CompressionLevel Optimal -Force
 $sourceCommit = (& git -C $projectRoot rev-parse HEAD).Trim()
 $manifest = [ordered]@{
-    name = 'Wolf Island'; version = '0.2.3'; platform = 'Windows x86_64'
+    name = 'Wolf Island'; version = '0.2.4'; platform = 'Windows x86_64'
     engine = 'Godot 4.6.2 stable'; source_commit = $sourceCommit
     built_utc = [DateTime]::UtcNow.ToString('o')
     archive = 'WolfIsland-Windows-x64.zip'

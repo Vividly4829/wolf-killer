@@ -19,7 +19,7 @@ From the repository root:
 python tools/build_windows.py --godot /path/to/godot
 ```
 
-This works on Linux and Windows with Godot 4.6.2 and its matching Windows templates. It validates import/export results and the final ZIP and records SHA-256 checksums. Raw output is in `build/windows-latest/`.
+This works on Linux and Windows with Godot 4.6.2 and its matching Windows templates. It validates import/export results, the precomputed navigation cache and the final ZIP, and records SHA-256 checksums. Raw output is in `build/windows-latest/`.
 
 The original Windows-only wrapper is also available:
 
@@ -30,3 +30,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/build_windows.ps1
 Pass `-Godot C:\path\to\Godot.exe` or set `GODOT_BIN` when the engine is not bundled or on PATH. The export preset excludes test tools and generated captures, while including the JSON map/navigation data required at runtime. Raw build output is in `build/windows/`; the distributable archive and checksum manifest are in this folder.
 
 The Windows export workflow follows [Godot's export documentation](https://docs.godotengine.org/en/4.6/tutorials/export/exporting_for_windows.html).
+
+Navigation changes require regenerating `assets/navigation-edges.json` with the matching engine before committing and building:
+
+```sh
+godot --headless --path . --script res://tools/bake_navigation_edges.gd
+```
+
+Both build scripts verify this cache before export. At runtime, mismatched or corrupt cache data falls back to live validation. Bump `SCHEMA` in `scripts/navigation_edge_cache.gd` when clearance semantics change.

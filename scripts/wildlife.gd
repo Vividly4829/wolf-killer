@@ -150,7 +150,7 @@ func ellipsoid(p: Vector3,r: Vector3,color: Color) -> MeshInstance3D:
 	model.add_child(node)
 	return node
 func damage(amount: float,paid: bool = true) -> void:
-	if dead or game.coop.client(): return
+	if dead or network_replica or game.coop.client(): return
 	if species=="moose" and paid and amount>0 and not get_meta("bleed_tick",false): provoke_moose()
 	if amount>2: reaction.hit(amount/max_health)
 	health = maxf(0,health-amount)
@@ -192,17 +192,22 @@ func receive_ballistic_hit(amount: float,point: Vector3,direction: Vector3,zone:
 	return report
 
 func frighten(origin: Vector3,duration: float = 10.0) -> void:
-	if dead: return
+	if dead or network_replica or game.coop.client(): return
 	if fear_left<=0:
 		route.clear(); search=null; velocity=Vector3.ZERO
 	threat_memory = origin
 	fear_left = maxf(fear_left,duration)
 	timer = 0
+func active_hunter(hunter: Node3D) -> bool:
+	if not is_instance_valid(hunter) or hunter.is_queued_for_deletion(): return false
+	return game.health>0 if hunter==game.player else float(hunter.get("health"))>0
 func notices(hunter: Node3D) -> bool:
+	if not active_hunter(hunter): return false
 	var distance := position.distance_to(hunter.position)
 	var noise: float = hunter.get_noise_level()
 	if distance<4 or distance<5+noise*38: return true
 	var sight := (14.0 if hunter.is_crouching else 30.0) if get_meta("skittish",false) else (9.0 if hunter.is_crouching else 19.0)
+	sight*=game.world.weather.visibility_multiplier()
 	if distance>sight: return false
 	var query := PhysicsRayQueryParameters3D.create(position+Vector3.UP*.8,hunter.position+Vector3.UP,1)
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
@@ -215,6 +220,17 @@ func water_clear(p: Vector3) -> bool:
 			water_polygons.append(polygon)
 	for polygon in water_polygons:
 		if Geometry2D.is_point_in_polygon(Vector2(p.x,-p.z),polygon): return false
+	return true
+func water_segment_clear(from: Vector3,to: Vector3) -> bool:
+	# Clear endpoints alone can put a swimming bird through a narrow shore or
+	# dock support. Test the whole short surface path, including physical props.
+	var count:=maxi(1,ceili(Vector2(to.x-from.x,to.z-from.z).length()/.20))
+	for i in range(count+1):
+		if not water_clear(from.lerp(to,float(i)/count)): return false
+	var side: Vector3=(to-from).cross(Vector3.UP).normalized()*.12
+	for offset: Vector3 in [Vector3.ZERO,side,-side]:
+		var ray:=PhysicsRayQueryParameters3D.create(from+Vector3.UP*.30+offset,to+Vector3.UP*.30+offset,1)
+		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): return false
 	return true
 func land_room(p: Vector3) -> float:
 	# Prefer open ground over the last walkable sample on a beach or cliff.
@@ -291,11 +307,12 @@ func choose_escape() -> void:
 	away=away.normalized()
 	var score:=-INF
 	goal=position
-	for i in 16:
-		var candidate:=position+away.rotated(Vector3.UP,float(i)*TAU/16)*6
-		if not water_clear(candidate): continue
-		var value:=(candidate-position).dot(away)
-		if value>score: score=value; goal=candidate
+	for distance in [6.0,3.0,1.0]:
+		for i in 16:
+			var candidate: Vector3=position+away.rotated(Vector3.UP,float(i)*TAU/16)*distance
+			if not water_segment_clear(position,candidate): continue
+			var value: float=(candidate-position).dot(away)
+			if value>score: score=value; goal=candidate
 
 func abandon_route() -> void:
 	rejected_goals.append(goal)
@@ -319,11 +336,11 @@ func separation() -> Vector3:
 	return separation_cached
 
 func _physics_process(delta: float) -> void:
+	if dead or is_queued_for_deletion() or network_replica or game.coop.client() or not game.is_playing(): return
 	if not dead:
 		delta=preload("res://scripts/animal_simulation.gd").step(self,delta)
 		if delta<=0: return
-	if reaction and reaction.hold_incapacitated(): return
-	if dead or is_queued_for_deletion() or not game.is_playing(): return
+	if reaction and reaction.hold_incapacitated(): velocity=Vector3.ZERO; return
 	if not aquatic and not network_replica and not game.coop.client():
 		var recovered: Vector3=game.world.wolf_nav.recover_position(position)
 		if not recovered.is_equal_approx(position): position=recovered; route.clear(); search=null; timer=0
@@ -340,7 +357,11 @@ func _physics_process(delta: float) -> void:
 		damage(bleeding_rate*delta,wounded_by_hunter)
 		set_meta("bleed_tick",false)
 		if dead: return
-	if game.get("guardians") and game.guardians.defend_against(self,delta): return
+	if reaction.down>0: velocity=Vector3.ZERO; return
+	if defensive_left>0 and not active_hunter(defensive_target):
+		defensive_left=0; defensive_target=null; alerted=false; frighten(position,12)
+	if game.get("guardians") and game.guardians.defend_against(self,delta):
+		defensive_left=maxf(0,defensive_left-delta); return
 	if defensive_deer(delta): return
 	if phase>=perception_at:
 		perception_at=phase+.15
@@ -363,13 +384,12 @@ func _physics_process(delta: float) -> void:
 			route=search.result; search=null
 			if route.is_empty(): abandon_route()
 
-	if reaction.down>0: return
 	if timer<=0 and (aquatic or (not search and route.is_empty() and preload("res://scripts/animal_route.gd").permit())):
 		timer = 1.8 if fleeing else randf_range(4,7)
 		if fleeing: choose_escape()
 		elif aquatic:
 			var candidate := water_home+Vector3(randf_range(-5,5),0,randf_range(-5,5))
-			goal = candidate if water_clear(candidate) else position
+			goal = candidate if water_segment_clear(position,candidate) else position
 		else:
 			choose_land_goal(false)
 		if not aquatic:
@@ -387,14 +407,19 @@ func _physics_process(delta: float) -> void:
 	var destination: Vector3 = goal if aquatic else (route[0] if not route.is_empty() else position)
 	var direction := destination-position
 	direction.y = 0
+	if aquatic: velocity=Vector3.ZERO
 	var speed: float=((6.0 if species in ["deer","moose"] else 4.0 if species=="rabbit" else 2.3) if fleeing else .65)*limbs.speed_factor()
 	if not aquatic: speed *= game.world.wolf_nav.vegetation_factor(position)
 	if direction.length()>.025:
 		var remaining := direction.length()
 		direction = direction.normalized()
 		if aquatic:
-			var next := position+direction*speed*delta
-			if water_clear(next): position = next
+			var next := position+direction*minf(remaining,speed*delta)
+			if water_segment_clear(position,next):
+				velocity=(next-position)/maxf(delta,.001); position=next; blocked_time=0
+			else:
+				blocked_time+=delta
+				if blocked_time>.4: goal=position; timer=0; blocked_time=0
 		else:
 			var steer: Vector3=(direction+separation()*.9).normalized()
 			var ahead:=position+steer*minf(.8,speed*delta+.35)
@@ -426,7 +451,7 @@ func _physics_process(delta: float) -> void:
 			velocity=Vector3.ZERO
 			if fleeing: timer=minf(timer,.12)
 	if aquatic: position.y = -.1+sin(phase*2)*.025
-	update_animation(velocity.length() if not aquatic else speed if direction.length()>.025 else 0.0)
+	update_animation(velocity.length())
 
 func update_animation(speed: float) -> void:
 	if species in ["rabbit","wererabbit"] and not dead and reaction.down<=0:
@@ -464,18 +489,18 @@ func defensive_deer(delta: float) -> bool:
 	defensive_cooldown=maxf(0,defensive_cooldown-delta); defensive_hit=maxf(0,defensive_hit-delta)
 	if defensive_left<=0 and defensive_cooldown<=0 and reaction.down<=0:
 		for hunter in [game.player]+game.coop.avatars.values():
-			if position.distance_to(hunter.position)>(6.0 if species=="moose" else 2.8) or game.world.is_mob_excluded(hunter.position): continue
+			if not active_hunter(hunter) or position.distance_to(hunter.position)>(6.0 if species=="moose" else 2.8) or game.world.is_mob_excluded(hunter.position): continue
 			defensive_cooldown=25
 			if randf()<(.6 if species=="moose" else .22):
-				defensive_left=12 if species=="moose" else 2.4; defensive_target=hunter; route.clear(); search=null
+				defensive_left=12 if species=="moose" else 2.4; defensive_target=hunter; route.clear(); search=null; timer=0
 				game.show_notice("The moose lowers its antlers!" if species=="moose" else "The deer lowers its head!",2)
 			break
 	if defensive_left<=0: alerted=false; return false
 	defensive_left=maxf(0,defensive_left-delta); alerted=true; fear_left=0
 	if species=="moose" and reaction.down>0: return true
-	if reaction.down>0 or not is_instance_valid(defensive_target) or game.world.is_mob_excluded(defensive_target.position): defensive_left=0
+	if reaction.down>0 or not active_hunter(defensive_target) or game.world.is_mob_excluded(defensive_target.position): defensive_left=0
 	if defensive_left<=0:
-		alerted=false; frighten(position,12); return false
+		alerted=false; defensive_target=null; velocity=Vector3.ZERO; frighten(position,12); return false
 	var offset: Vector3=defensive_target.position-position; offset.y=0
 	var direction:=offset.normalized()
 	var nav=game.world.wolf_nav
@@ -491,9 +516,13 @@ func defensive_deer(delta: float) -> bool:
 		while not route.is_empty() and Vector2(position.x-route[0].x,position.z-route[0].z).length()<.15: route.remove_at(0)
 		direction=(route[0]-position).normalized() if not route.is_empty() else Vector3.ZERO
 	var step:=direction*minf(offset.length(),delta*3.8*limbs.speed_factor())
+	var before:=position
 	position=game.world.wolf_nav.move_position(position,step.x,step.z)
-	rotation.y=lerp_angle(rotation.y,atan2(offset.x,offset.z),delta*9); update_animation(3.8)
-	if offset.length()<1.6 and defensive_hit<=0:
+	velocity=(position-before)/maxf(delta,.001)
+	blocked_time=blocked_time+delta if direction.length_squared()>.01 and velocity.length()<.1 else 0.0
+	if blocked_time>1.4: route.clear(); search=null; timer=0; blocked_time=0
+	rotation.y=lerp_angle(rotation.y,atan2(offset.x,offset.z),delta*9); update_animation(velocity.length())
+	if position.distance_to(defensive_target.position)<1.6 and defensive_hit<=0:
 		var ray:=PhysicsRayQueryParameters3D.create(position+Vector3.UP,defensive_target.position+Vector3.UP,1)
 		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			if defensive_target==game.player: game.receive_gunshot(35 if species=="moose" else 14)
@@ -505,8 +534,9 @@ func defensive_deer(delta: float) -> bool:
 func provoke_moose() -> void:
 	if game.free_play: return
 	var source: Node3D=game.coop.avatars.get(game.coop.shooter,game.player)
+	if not active_hunter(source) or game.world.is_mob_excluded(source.position): return
 	defensive_target=source; defensive_left=45; alerted=true; fear_left=0
-	route.clear(); search=null
+	route.clear(); search=null; timer=0
 
 func build_moose() -> void:
 	var coat:Color=[Color("514036"),Color("75604a"),Color("3b302b"),Color("635548")][appearance_seed%4]; var dark:=coat.darkened(.35); var horn:=Color("b9a080")

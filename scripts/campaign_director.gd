@@ -192,7 +192,8 @@ func spawn_threat(species: String,p: Vector3,mission: bool) -> Node3D:
 	var actor=preload("res://scripts/creeper_enemy.gd").new() if species=="creeper" else preload("res://scripts/pumpkin_man.gd").new() if species=="pumpkin_man" else preload("res://scripts/crow_enemy.gd").new() if species=="crow" else preload("res://scripts/seasonal_enemy.gd").new() if species in preload("res://scripts/seasonal_enemy.gd").SPECIES else Threat.new()
 	actor.game=game; actor.species=species; actor.set_meta("mission",mission)
 	game.add_child(actor); actor.position=reachable(p); actor.home=actor.position
-	if species=="santa": actor.position.y+=13.0
+	if species=="santa" and not actor.place_in_clear_air(actor.position+Vector3.UP*13.0):
+		actor.set_physics_process(false); actor.hide(); actor.queue_free()
 	if species=="crow" and not actor.place_in_clear_air(actor.position):
 		actor.set_physics_process(false); actor.hide(); actor.queue_free()
 	return actor

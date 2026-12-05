@@ -59,6 +59,8 @@ func _ready() -> void:
 	_rebuild_bridge_approaches()
 	# Apply after coast and bridge creation so no added deck can bypass the zone.
 	wolf_nav.block_zone(is_mob_excluded)
+	nav.load_edge_validation("player")
+	wolf_nav.load_edge_validation("enemy",[mob_exclusion_outline,WOLF_CABIN_BUFFER])
 	var rally_cell := wolf_nav.nearest(4.0, 7.5, 15.0)
 	if rally_cell >= 0: exterior_rally_point = wolf_nav.point(rally_cell)
 	nav.field(spawn_position.x,spawn_position.z)

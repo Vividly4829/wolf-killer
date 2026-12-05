@@ -1,3 +1,11 @@
+# Wolf Island 0.2.4 — 5 December 2026
+
+- Reviewed navigation and behavior across wolves/werewolves, wildlife, guardians, ground combatants and flying enemies.
+- Corrected asymmetric slope links, sparse edges that crossed blocked ground, bridge recovery between graph nodes, disconnected searches and reused search state.
+- Improved pursuit replanning, blocked-waypoint recovery, target selection and warning/idle animation, including wolf behavior while all hunters are sheltered.
+- Added explicit warned attacks, timed retreat and re-engagement for Santa and angels; improved crow retreat and bounded obstacle avoidance with swept flight volumes.
+- Added one-time spatial discovery music: Santa's hohoho followed by Jingle Bells, and Zie ginds komt de stoomboot for Sinterklaas. Reliable co-op events prevent duplicate or stale playback.
+
 # Wolf Island 0.2.3 — 5 December 2026
 
 - Added northern lights as a possible night condition, with animated green/violet curtains, winter-weighted chance and synchronized sky animation in co-op.

@@ -19,6 +19,7 @@ func _ready() -> void:
 	var material:=StandardMaterial3D.new(); material.albedo_color=Color("936544")
 	shaft.material_override=material; add_child(shaft)
 func _physics_process(delta: float) -> void:
+	if game.coop.client(): return
 	if not is_instance_valid(attacker) or life>5: queue_free(); return
 	if spec.id in ["enemy_musket","enemy_pepperbox"] and life>.7: finish(); return
 	if not game.is_playing(): return
@@ -40,7 +41,7 @@ func _physics_process(delta: float) -> void:
 		if Geometry3D.get_closest_point_to_segment(chest,position,end).distance_to(chest)<.38:
 			var visibility:=PhysicsRayQueryParameters3D.create(position,chest,1)
 			if not get_world_3d().direct_space_state.intersect_ray(visibility).is_empty(): continue
-			attacker.strike(victim,power); finish(); return
+			attacker.apply_projectile_hit(victim,power); finish(); return
 	if not hit.is_empty():
 		game.coop.surface_impact(hit.position,hit.normal,"soil")
 		if game.coop.active: game.coop.send_all("surface_impact",[hit.position,hit.normal,"soil"])

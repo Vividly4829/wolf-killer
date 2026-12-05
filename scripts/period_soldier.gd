@@ -14,5 +14,6 @@ func hear(origin:Vector3) -> void:
 		game.sounds.play_at("enemy_nazi_bark",position,-4,1)
 		if game.coop.active: game.coop.broadcast_voice("enemy_nazi_bark",position,-4,1)
 func shoot() -> void:
+	if game.coop.client() or dead or not combat_target_valid(target) or not visible_to(target.position): return
 	super()
 	if species=="nazi": cooldown=maxf(2.8,cooldown*.5)

@@ -55,6 +55,10 @@ func process_angel_arrivals(delta: float) -> void:
 func spawn(species: String,point: Vector3) -> Node3D:
 	var actor=preload("res://scripts/supernatural_actor.gd").new()
 	actor.game=game; actor.species=species; game.add_child(actor); actor.position=point; actor.home=point
+	if species=="angel":
+		if actor.place_in_clear_air(point): actor.home=actor.position
+		else:
+			actor.set_physics_process(false); actor.hide(); actor.queue_free()
 	return actor
 func _process(delta: float) -> void:
 	if game.coop.client() or not game.is_playing() or game.intermission: return

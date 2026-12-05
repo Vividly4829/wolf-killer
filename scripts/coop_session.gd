@@ -401,7 +401,7 @@ func _process(delta: float) -> void:
 		var avatar = avatars[id]
 		if avatar.mauling!=0:
 			var attacker=instance_from_id(avatar.mauling) if is_instance_id_valid(avatar.mauling) else null
-			if not is_instance_valid(attacker) or attacker.dead or avatar.health<=0 or game.world.is_safe_position(avatar.position): release_remote_maul(id)
+			if not is_instance_valid(attacker) or attacker.dead or attacker.behavior!="maul" or attacker.reaction.down>0 or attacker.reaction.incapacitated() or avatar.health<=0 or game.world.is_safe_position(avatar.position): release_remote_maul(id)
 		if avatar.health<=0: avatar.settle_downed()
 		hunters.append({"id":id,"p":avatar.position,"yaw":avatar.rotation.y,"health":avatar.health,"weapon":avatar.weapon_index,"revive_left":revive_seconds_left(id),"earned":round_earnings.get(id,0),"slot":int(slots.get(id,1))+1,"crouch":avatar.is_crouching,"jump":avatar.jump_height,"climbing":avatar.is_climbing,"speed":avatar._actual_speed,"beast":avatar.has_meta("infected_wave")})
 	var animals: Array = []
@@ -411,6 +411,12 @@ func _process(delta: float) -> void:
 		animals.append({"id":animal.get_instance_id(),"limbs":animal.limbs.snapshot(),"max_health":animal.max_health,"p":animal.position,"yaw":animal.rotation.y,"health":animal.health,"appearance":animal.appearance_seed,"type":animal.species,"bleed":animal.bleeding_rate,"fear":animal.fear_left,"alerted":animal.alerted,"move":animal.velocity.length(),"aquatic":animal.aquatic,"dead":animal.dead,"down":animal.reaction.down,"flinch":animal.reaction.flinch,"side":animal.reaction.side})
 	for actor in game.nodes_in_group("campaign_threats"):
 		var record: Dictionary={"id":actor.get_instance_id(),"limbs":actor.limbs.snapshot() if actor.limbs else {},"p":actor.position,"yaw":actor.rotation.y,"health":actor.health,"max_health":actor.max_health,"appearance":actor.appearance_seed,"type":actor.species,"weapon":actor.raider_weapon,"dead":actor.dead,"mission":actor.get_meta("mission",false),"down":actor.reaction.down,"flinch":actor.reaction.flinch,"side":actor.reaction.side,"move":2.8 if not actor.route.is_empty() else 0.0,"alerted":actor.alerted,"reload":actor.cooldown>1.0,"attack":(actor.get("attack_windup")!=null and float(actor.get("attack_windup"))>0) or (actor.species=="legionary" and actor.cooldown>.85)}
+		if actor.get("ground_motion_speed")!=null: record.move=actor.ground_motion_speed
+		if actor.species in ["santa","angel"]:
+			record.move=actor.flight_motion_speed
+			record.flight_state=actor.flight_state
+			record.flight_phase=actor.flight_phase
+			record.attack=actor.flight_state in ["windup","attack","dive"]
 		if actor.species=="creeper":
 			record.move=actor.current_motion_speed
 			record.creeper_state=actor.creeper_state
@@ -579,8 +585,12 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			node.apply_network_fuse(str(animal.get("creeper_state","idle")),float(animal.get("fuse_progress",0)))
 			node.model.get_child(0).set_motion(float(animal.get("move",0)),false,false,false)
 		if animal.type=="crow": node.apply_network_flight(str(animal.get("crow_state","orbit")),float(animal.get("crow_phase",0)),animal.get("crow_heading",Vector3(0,animal.yaw,0)))
-		if animal.type in ["raider","legionary","musketeer","confederate","nazi","sinterklaas","piet","santa","zombie","troll","pumpkin_man"]:
+		if animal.type in ["raider","legionary","musketeer","confederate","nazi","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man"]:
 			node.model.get_child(0).set_motion(float(animal.get("move",0)),false,animal.get("alerted",false),animal.get("attack",false))
+			node.model.get_child(0).set_process(not node.dead)
+		if animal.type in ["santa","angel"]:
+			node.flight_motion_speed=float(animal.get("move",0))
+			node.apply_network_flight(str(animal.get("flight_state","approach")),float(animal.get("flight_phase",0)))
 			node.model.get_child(0).set_process(not node.dead)
 		if animal.type=="musketeer": node.model.get_child(0).reloading=animal.get("reload",false)
 		if animal.type=="wolf" and node.werewolf: node.model.set_process(not node.dead)
@@ -803,6 +813,13 @@ func broadcast_gunshot(kind: String,point: Vector3,source: int) -> void:
 func broadcast_voice(kind: String,p: Vector3,volume: float,pitch: float) -> void:
 	if active and not client():
 		for id in connected_peers(): send_to(id,"animal_voice",[kind,p,volume,pitch])
+func broadcast_seasonal_discovery(enemy_id: int,species: String,point: Vector3) -> void:
+	if client(): return
+	preload("res://scripts/seasonal_discovery_audio.gd").receive(game,enemy_id,species,point,generation)
+	if active: send_all("seasonal_discovery",[enemy_id,species,point,generation])
+@rpc("authority","call_remote","reliable")
+func seasonal_discovery(enemy_id: int,species: String,point: Vector3,epoch: int) -> void:
+	preload("res://scripts/seasonal_discovery_audio.gd").receive(game,enemy_id,species,point,epoch)
 @rpc("authority","unreliable")
 func animal_voice(kind: String,p: Vector3,volume: float,pitch: float) -> void:
 	game.sounds.play_at(kind,p,volume,pitch)

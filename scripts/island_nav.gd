@@ -84,6 +84,9 @@ func recover_position(p: Vector3) -> Vector3:
 	return point(cell) if cell>=0 else p
 
 func setup(grid: Dictionary) -> void:
+	excluded_region=Callable()
+	recovery_retry.clear()
+	reachable.clear()
 	width = int(grid.width)
 	depth = int(grid.depth)
 	size = width * depth
@@ -114,7 +117,9 @@ func setup(grid: Dictionary) -> void:
 			if direction.x != 0 and direction.y != 0:
 				var a := index(x + direction.x, z)
 				var b := index(x, z + direction.y)
-				if not valid(a) or not valid(b) or absf(heights[a] - heights[i]) > STEP_HEIGHT or absf(heights[b] - heights[i]) > STEP_HEIGHT:
+				# Flow fields traverse links backwards from a goal. A diagonal must
+				# therefore clear both corner steps from either endpoint.
+				if not valid(a) or not valid(b) or absf(heights[a] - heights[i]) > STEP_HEIGHT or absf(heights[b] - heights[i]) > STEP_HEIGHT or absf(heights[a] - heights[j]) > STEP_HEIGHT or absf(heights[b] - heights[j]) > STEP_HEIGHT:
 					continue
 			links[i] |= 1 << k
 
@@ -133,24 +138,25 @@ func point(i: int) -> Vector3:
 	return Vector3(origin.x + (i % width) * cell_size, heights[i], origin.y + int(i / width) * cell_size)
 
 func nearest(x: float, z: float, radius: float = 8.0) -> int:
+	if radius<0 or not is_finite(x) or not is_finite(z):return -1
 	var column := roundi((x-origin.x)/cell_size)
 	var row := roundi((z-origin.y)/cell_size)
 	var n := ceili(radius/cell_size)
 	if column+n<0 or row+n<0 or column-n>=width or row-n>=depth: return -1
 	var best := index(column,row)
-	if valid(best): return best
+	if valid(best) and Vector2(point(best).x-x,point(best).z-z).length_squared()<=radius*radius:return best
 	best=-1
 	var score:=INF
-	# Search shells; stop once unvisited cells cannot beat the closest sample.
+	# Visit shell edges directly: stranded recovery must stay quadratic rather
+	# than repeatedly scanning each shell's interior. Respect the circular radius.
 	for ring in range(1,n+1):
-		for dz in range(-ring,ring+1):
-			for dx in range(-ring,ring+1):
-				if absi(dx)!=ring and absi(dz)!=ring: continue
-				var i:=index(column+dx,row+dz)
+		for offset in range(-ring,ring+1):
+			for delta in [Vector2i(offset,-ring),Vector2i(offset,ring),Vector2i(-ring,offset),Vector2i(ring,offset)]:
+				var i:=index(column+delta.x,row+delta.y)
 				if not valid(i): continue
 				var p:=point(i)
 				var distance:=Vector2(p.x-x,p.z-z).length_squared()
-				if distance<score: score=distance; best=i
+				if distance<=radius*radius and distance<score: score=distance; best=i
 		if score<=pow((ring+.5)*cell_size,2): break
 	return best
 

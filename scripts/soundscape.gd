@@ -14,6 +14,7 @@ const WOLF_HOWL = preload("res://assets/audio/wolf_howl_denali.mp3")
 var samples: Dictionary = {}
 var score: Array[AudioStreamPlayer] = []
 var tension := 0.0
+var seasonal_duck := 0.0
 var voices: Array[AudioStreamPlayer] = []
 var voice_index: int = 0
 var spatial_voices: Array[AudioStreamPlayer3D] = []
@@ -343,8 +344,8 @@ func _process(delta: float) -> void:
 	for threat in game.nodes_in_group("campaign_threats"):
 		if not threat.dead and threat.alerted and threat.position.distance_to(game.player.position)<45: alert=true
 	tension = move_toward(tension,1.0 if alert else 0.0,delta*.12)
-	score[0].volume_db = lerpf(-20,-28,tension)
-	score[1].volume_db = linear_to_db(lerpf(.001,.09,tension))
+	score[0].volume_db = lerpf(-20,-28,tension)-seasonal_duck*8.0
+	score[1].volume_db = linear_to_db(lerpf(.001,.09,tension))-seasonal_duck*8.0
 
 func play_angel_arrival() -> void:
 	if silent: return

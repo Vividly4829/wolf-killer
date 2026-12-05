@@ -6,6 +6,7 @@ class Weather extends RefCounted:
 	func visibility_multiplier() -> float: return 1.0
 class Nav extends RefCounted:
 	func nearest(_x: float,_z: float,_radius: float) -> int: return 0
+	func nearest_reachable(_x: float,_z: float,_radius: float) -> int: return 0
 	func point(_cell: int) -> Vector3: return Vector3.ZERO
 class World extends Node3D:
 	var weather:=Weather.new()

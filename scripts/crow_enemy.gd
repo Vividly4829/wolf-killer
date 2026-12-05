@@ -17,7 +17,11 @@ var dive_direction := Vector3.FORWARD
 var dive_hit := false
 var landing_point := Vector3.INF
 var caw_left := 4.0
+var flight_nav:=preload("res://scripts/flight_navigation.gd").new()
+var retreat_goal:=Vector3.ZERO
 func _ready() -> void:
+	var flight_volume:=SphereShape3D.new(); flight_volume.radius=BODY_RADIUS
+	flight_nav.configure(self,flight_volume,BODY_CENTER)
 	species="crow"; add_to_group("campaign_threats"); add_to_group("hostile_crows")
 	if appearance_seed==0: appearance_seed=randi_range(1,2147483646)
 	max_health=45; health=max_health
@@ -85,7 +89,7 @@ func available_attack_slot(hunter: Node3D) -> bool:
 		if bird.target==hunter: return false
 	return attackers<MAX_DIVERS
 func begin_dive_warning(hunter: Node3D) -> bool:
-	if game.coop.client() or dead or reaction.incapacitated() or not is_instance_valid(hunter) or not has_open_sky(hunter.position) or not available_attack_slot(hunter): return false
+	if game.coop.client() or dead or reaction.incapacitated() or reaction.down>0 or not is_instance_valid(hunter) or not has_open_sky(hunter.position) or not available_attack_slot(hunter): return false
 	var aim: Vector3=hunter.position+Vector3.UP*1.1
 	if safe_fraction(position,aim-BODY_CENTER)<.999: return false
 	target=hunter; dive_aim=aim; dive_direction=(aim-(position+BODY_CENTER)).normalized()
@@ -103,8 +107,8 @@ func _physics_process(delta: float) -> void:
 	if bleeding_rate>0: damage(bleeding_rate*delta,paid)
 	if dead: flight_state="grounded"; descend(delta); update_visual(); return
 	if reaction.down>0:
-		flight_state="recover"; cooldown=maxf(cooldown,2.5); state_left=2
-		move_safely(position+Vector3.UP*delta*2); update_visual(); return
+		if flight_state!="recover": start_recovery()
+		flight_nav.steer(retreat_goal,2.0,delta,retreat_goal.y+3); update_visual(); return
 	if flight_state in ["windup","dive"] and (not is_instance_valid(target) or not has_open_sky(target.position) or (game.health if target==game.player else target.health)<=0): start_recovery()
 	match flight_state:
 		"windup":
@@ -124,8 +128,8 @@ func _physics_process(delta: float) -> void:
 			if dive_hit or fraction<.999 or state_left<=0 or (position+BODY_CENTER-dive_aim).dot(dive_direction)>.9: start_recovery()
 		"recover":
 			state_left-=delta
-			var rise:=Vector3(dive_direction.x,.9,dive_direction.z).normalized()
-			if move_safely(position+rise*4*delta)<.999: move_safely(position+Vector3.UP*3*delta)
+			var rise:=retreat_goal-position
+			flight_nav.steer(retreat_goal,4.0,delta,retreat_goal.y+3)
 			face(rise,delta)
 			if state_left<=0: flight_state="orbit"
 		_:
@@ -134,8 +138,7 @@ func _physics_process(delta: float) -> void:
 			var angle:=flight_phase*.6+float(flock_slot)*TAU/6
 			var destination:=center+Vector3(cos(angle)*(7+flock_slot%3),5.5+flock_slot%3*.8,sin(angle)*(7+flock_slot%3))
 			var direction:=destination-position
-			var endpoint:=position+direction.normalized()*minf(direction.length(),delta*4.4)
-			if move_safely(endpoint)<.999: move_safely(position+Vector3.UP*2.5*delta)
+			flight_nav.steer(destination,4.4,delta,center.y+15)
 			face(direction,delta)
 			if is_instance_valid(target) and cooldown<=0 and position.distance_to(target.position)<16:
 				begin_dive_warning(target)
@@ -169,6 +172,12 @@ func try_swept_hit(start: Vector3,finish: Vector3) -> void:
 	strike(target,DIVE_DAMAGE); dive_hit=true
 func start_recovery() -> void:
 	flight_state="recover"; state_left=2.2; cooldown=4.0+flock_slot*.15
+	var hunter: Vector3=target.position if is_instance_valid(target) else dive_aim
+	var away:=position-hunter; away.y=0
+	if away.length()<.1: away=Vector3(-dive_direction.x,0,-dive_direction.z)
+	if away.length()<.1: away=Vector3.RIGHT
+	retreat_goal=position+away.normalized()*8
+	retreat_goal.y=maxf(position.y,hunter.y+6)
 func descend(delta: float) -> void:
 	if not landing_point.is_finite(): landing_point=find_landing_point()
 	if not landing_point.is_finite(): return
@@ -179,7 +188,7 @@ func find_landing_point() -> Vector3:
 		for step in (1 if radius==0 else 12):
 			var angle:=step*TAU/12
 			var sample: Vector3=position+Vector3(cos(angle),0,sin(angle))*radius
-			var cell: int=nav.nearest(sample.x,sample.z,3)
+			var cell: int=nav.nearest_reachable(sample.x,sample.z,3)
 			if cell<0: continue
 			var ground: Vector3=nav.point(cell)
 			if game.world.is_safe_position(ground) or (game.world.has_method("is_mob_excluded") and game.world.is_mob_excluded(ground)): continue

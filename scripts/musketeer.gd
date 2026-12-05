@@ -19,7 +19,7 @@ func hear(origin: Vector3) -> void:
 	super(origin)
 	if newly_alerted: warning=3.0+(rank_index%3)*.65
 func formation_goal(destination: Vector3) -> Vector3:
-	if not is_instance_valid(target): return destination
+	if not combat_target_valid(target) or not visible_to(target.position): return destination
 	var front: Vector3=(target.position-home); front.y=0; front=front.normalized()
 	if front.length_squared()<.1: front=Vector3.FORWARD
 	var side:=Vector3(front.z,0,-front.x)
@@ -28,7 +28,7 @@ func _physics_process(delta: float) -> void:
 	super(delta)
 	if not dead: model.get_child(0).reloading=cooldown>1.0
 func shoot() -> void:
-	if not is_instance_valid(target): return
+	if game.coop.client() or dead or not combat_target_valid(target) or not visible_to(target.position): return
 	if position.distance_to(target.position)<2.1: strike(target,20); cooldown=1.5; return
 	var origin:=musket.to_global(muzzle)
 	var aim: Vector3=target.position+Vector3.UP

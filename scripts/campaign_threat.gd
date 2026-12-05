@@ -32,6 +32,10 @@ var cover_side := 1.0
 var trail := 0.0
 var voice_left:=0.0
 var raider_weapon:=-1
+var ground_motion_speed:=0.0
+var _path_goal:=Vector3.INF
+var _path_recheck:=0.0
+var _ground_stuck:=0.0
 func _ready() -> void:
 	add_to_group("campaign_threats")
 	if appearance_seed==0: appearance_seed=randi_range(1,2147483646)
@@ -124,22 +128,98 @@ func choose_target() -> Node3D:
 	# Predators and raiders can fight; loud combat creates real opportunities.
 	if species in HUMANOIDS:
 		for enemy in game.wolves+game.nodes_in_group("campaign_threats"):
-			if enemy==self or enemy.dead or enemy.get("species") in HUMANOIDS or game.world.is_mob_excluded(enemy.position): continue
+			if enemy==self or not combat_target_valid(enemy) or enemy.get("species") in HUMANOIDS or game.world.is_mob_excluded(enemy.position): continue
 			var d:=position.distance_to(enemy.position)
 			if d<minf(best,25) and visible_to(enemy.position): result=enemy; best=d
 	else:
 		for enemy in game.nodes_in_group("campaign_threats"):
-			if enemy.species in HUMANOIDS and not enemy.dead and not game.world.is_mob_excluded(enemy.position) and position.distance_to(enemy.position)<minf(best,18): result=enemy; best=position.distance_to(enemy.position)
+			if enemy.species in HUMANOIDS and combat_target_valid(enemy) and position.distance_to(enemy.position)<minf(best,18) and visible_to(enemy.position): result=enemy; best=position.distance_to(enemy.position)
 	return result
+func combat_target_valid(candidate: Node3D) -> bool:
+	if not is_instance_valid(candidate) or candidate.is_queued_for_deletion() or game.world.is_mob_excluded(candidate.position): return false
+	return game.health>0 if candidate==game.player else (candidate.get("health")!=null and float(candidate.health)>0 and candidate.get("dead")!=true)
+
+func clear_ground_path() -> void:
+	route.clear(); search=null; _path_goal=Vector3.INF; _path_recheck=0; _ground_stuck=0; ground_motion_speed=0
+
+func _trim_ground_route(rebase: bool=false) -> void:
+	while not route.is_empty() and Vector2(position.x-route[0].x,position.z-route[0].z).length()<.15: route.remove_at(0)
+	# A completed search began at an older position. Join its furthest locally
+	# reachable waypoint instead of walking back through the old origin.
+	var far:=0
+	for index in range(1,mini(route.size(),64 if rebase else 3)):
+		if Route.corridor_clear(game.world.wolf_nav,position,route[index]): far=index
+	if far>0: route=route.slice(far)
+
+func update_ground_path(destination: Vector3,delta: float) -> void:
+	goal=destination; _path_recheck-=delta
+	if not destination.is_finite() or game.world.is_mob_excluded(destination): clear_ground_path(); return
+	var nav=game.world.wolf_nav
+	var cell: int=-2 # Project once when completing a search or replanning.
+	if search:
+		search.advance()
+		if search.finished:
+			# Compare walkable endpoints: the requested point may legitimately be
+			# up to five metres off-grid, farther than the stale-goal tolerance.
+			cell=nav.nearest_reachable(destination.x,destination.z,5)
+			var projected: Vector3=nav.point(cell) if cell>=0 else Vector3.INF
+			if cell>=0 and Vector2(search.end.x-projected.x,search.end.z-projected.z).length()<4.0 and not search.result.is_empty():
+				route=search.result; _trim_ground_route(true)
+			else: _path_goal=Vector3.INF
+			search=null
+	if _path_recheck>0: return
+	_path_recheck=.65
+	if cell==-2: cell=nav.nearest_reachable(destination.x,destination.z,5)
+	if cell<0: clear_ground_path(); _path_recheck=1.2; return
+	var endpoint: Vector3=nav.point(cell)
+	var distance:=Vector2(endpoint.x-position.x,endpoint.z-position.z).length()
+	if distance<.15:
+		route.clear(); search=null; _path_goal=endpoint; _ground_stuck=0; return
+	if distance<=12 and Route.corridor_clear(nav,position,endpoint):
+		route=PackedVector3Array([endpoint]); search=null; _path_goal=endpoint; return
+	if search: return # Keep a budget-limited search alive until it can finish.
+	if not route.is_empty() and _path_goal.is_finite() and endpoint.distance_to(_path_goal)<1.5: return
+	_path_goal=endpoint
+	search=preload("res://scripts/route_search.gd").new()
+	search.start(nav,position,endpoint)
+
+func move_ground_path(speed: float,delta: float) -> bool:
+	ground_motion_speed=0
+	_trim_ground_route()
+	if route.is_empty() or speed<=0 or delta<=0:
+		_ground_stuck=0; return false
+	var direction:=route[0]-position; direction.y=0
+	var step:=direction.normalized()*minf(direction.length(),speed*game.world.wolf_nav.vegetation_factor(position)*delta)
+	var prior:=position
+	var proposed: Vector3=game.world.wolf_nav.move_position(position,step.x,step.z)
+	if not game.world.is_mob_excluded(proposed): position=proposed
+	var displacement:=position-prior; displacement.y=0
+	ground_motion_speed=displacement.length()/delta
+	var moving:=displacement.length()>.002
+	if moving and displacement.dot(direction.normalized())>step.length()*.08: _ground_stuck=0
+	else: _ground_stuck+=delta
+	if _ground_stuck>=.75:
+		_ground_stuck=0; route.clear(); _path_goal=Vector3.INF; _path_recheck=0
+		# A short valid side step frees a corner without teleporting or crossing a wall.
+		for side in [1.0,-1.0]:
+			var offset: Vector3=Vector3(-direction.z,0,direction.x).normalized()*.4*side
+			var escape: Vector3=game.world.wolf_nav.move_position(position,offset.x,offset.z)
+			if escape.distance_to(position)>.18 and not game.world.is_mob_excluded(escape):
+				route=PackedVector3Array([escape]); _path_recheck=.4; break
+	if moving: rotation.y=lerp_angle(rotation.y,atan2(direction.x,direction.z),delta*6)
+	return moving
+
 func _physics_process(delta: float) -> void:
+	if game.coop.client() or not game.is_playing(): return
+	ground_motion_speed=0
+	if species in HUMANOIDS: model.get_child(0).set_motion(0,false,alerted,false)
 	if not dead:
 		delta=preload("res://scripts/animal_simulation.gd").step(self,delta)
 		if delta<=0: return
 	if reaction and reaction.hold_incapacitated(): return
 	if dead or is_queued_for_deletion() or game.coop.client() or not game.is_playing(): return
 	var recovered: Vector3=game.world.wolf_nav.recover_position(position)
-	if not recovered.is_equal_approx(position): position=recovered; route.clear(); search=null; think=0
-	if species in HUMANOIDS: model.get_child(0).set_motion(2.8 if not route.is_empty() else 0,false,alerted,species=="legionary" and cooldown>.85)
+	if not recovered.is_equal_approx(position): position=recovered; clear_ground_path(); think=0
 	voice_left=maxf(0,voice_left-delta)
 	if species=="bear" and alerted and voice_left<=0: bear_voice()
 	phase+=delta; cooldown=maxf(0,cooldown-delta); warning=maxf(0,warning-delta); memory_left-=delta
@@ -149,9 +229,8 @@ func _physics_process(delta: float) -> void:
 		if bleeding_rate>0: damage(bleeding_rate*delta,paid)
 	if dead or reaction.down>0: return
 	if game.get("guardians") and game.guardians.defend_against(self,delta): return
-	if search:
-		search.advance()
-		if search.finished: route=search.result; search=null
+	if is_instance_valid(target) and not combat_target_valid(target):
+		target=null; memory_left=0; alerted=false; clear_ground_path(); think=0
 	think-=delta
 	if think<=0:
 		think=.65
@@ -172,36 +251,24 @@ func _physics_process(delta: float) -> void:
 					var ray=PhysicsRayQueryParameters3D.create(target.position+Vector3.UP,p+Vector3.UP,1)
 					if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): goal=p; break
 		if species in ["legionary","musketeer","confederate","nazi"]: goal=formation_goal(goal)
-		if not search:
-			var cell: int=game.world.wolf_nav.nearest_reachable(goal.x,goal.z,5)
-			if cell<0: cell=game.world.wolf_nav.nearest_reachable(home.x,home.z,12)
-			if cell>=0:
-				search=preload("res://scripts/route_search.gd").new()
-				search.start(game.world.wolf_nav,position,game.world.wolf_nav.point(cell))
-	if is_instance_valid(target) and not game.world.is_mob_excluded(target.position) and warning<=0 and cooldown<=0 and visible_to(target.position):
+	update_ground_path(goal,delta)
+	if combat_target_valid(target) and warning<=0 and cooldown<=0 and visible_to(target.position):
 		var range_to:=position.distance_to(target.position)
 		if species in ["raider","musketeer","confederate","nazi"] and range_to<(65 if species=="musketeer" else 42): shoot()
 		elif species=="legionary" and range_to<1.9: strike(target,24.0); cooldown=1.25
 		elif species=="bear" and range_to<2.25: strike(target,36.0); cooldown=1.55
-	while not route.is_empty() and Vector2(position.x-route[0].x,position.z-route[0].z).length()<.05: route.remove_at(0)
-	for shortcut in 2:
-		if route.size()>1 and Route.corridor_clear(game.world.wolf_nav,position,route[1]): route.remove_at(0)
-		else: break
 	var moving:=false
-	if not route.is_empty() and warning<=0:
-		var direction:=route[0]-position; direction.y=0
+	var holding_melee:=combat_target_valid(target) and species in ["bear","legionary"] and position.distance_to(target.position)<(1.55 if species=="bear" else 1.3) and visible_to(target.position)
+	if warning<=0 and not holding_melee:
 		var speed: float=(6.1 if species=="bear" else 2.6) if alerted else .85
 		if limbs: speed*=limbs.speed_factor()
-		speed*=game.world.wolf_nav.vegetation_factor(position)
-		var step:=direction.normalized()*minf(direction.length(),delta*speed)
-		var prior:=position
-		position=game.world.wolf_nav.move_position(position,step.x,step.z)
-		moving=position.distance_to(prior)>.002
-		if moving: rotation.y=lerp_angle(rotation.y,atan2(direction.x,direction.z),delta*6)
+		moving=move_ground_path(speed,delta)
+	if species in HUMANOIDS: model.get_child(0).set_motion(ground_motion_speed,false,alerted,species=="legionary" and cooldown>.85)
 	if is_instance_valid(target) and species in HUMANOIDS:
 		var direction:=target.position-position; rotation.y=lerp_angle(rotation.y,atan2(direction.x,direction.z),delta*8)
 	for i in legs.size(): legs[i].rotation.x=sin(phase*(10 if alerted else 4)+i*PI)*(.24 if moving else 0)
 func shoot() -> void:
+	if game.coop.client() or dead or not combat_target_valid(target) or not visible_to(target.position): return
 	var distance: float=position.distance_to(target.position)
 	if distance<1.9:
 		strike(target,18); cooldown=1.1; return
@@ -221,6 +288,11 @@ func shoot() -> void:
 	game.sounds.play_at("crossbow",origin,-10)
 	if game.coop.active: game.coop.broadcast_voice("crossbow",origin,-10,1)
 func strike(victim: Node3D,amount: float) -> void:
+	if game.coop.client() or dead or not combat_target_valid(victim) or not visible_to(victim.position): return
+	apply_projectile_hit(victim,amount)
+func apply_projectile_hit(victim: Node3D,amount: float) -> void:
+	# A released projectile owns its swept LOS; the shooter can move or die later.
+	if game.coop.client() or not combat_target_valid(victim): return
 	if victim==game.player:
 		if species=="bear": game.receive_wolf_bite(amount,position)
 		else: game.receive_gunshot(amount)

@@ -27,6 +27,7 @@ var limbs: Node
 var prey: Node3D
 var prey_timer := 0.0
 var hunted_hunter: Node3D
+var _hunter_selection_left := 0.0
 
 func make_werewolf() -> void:
 	if werewolf: return
@@ -501,6 +502,7 @@ func _clearance_at(point: Vector3) -> bool:
 	# individuals need an additional margin rather than scaling a physics body.
 	var margin := maxf(0., size_scale - .8) * .18
 	for offset: Vector2 in [Vector2(margin,0),Vector2(-margin,0),Vector2(0,margin),Vector2(0,-margin)]:
+		if nav.has_method("deck_at") and nav.deck_at(point.x+offset.x,point.z+offset.y)>=0 and nav.can_move(point.x,point.z,point.x+offset.x,point.z+offset.y): continue
 		if not nav.valid(nav.at(point.x + offset.x, point.z + offset.y)): return false
 	return true
 
@@ -508,7 +510,7 @@ func _move_scaled(dx: float, dz: float) -> Vector3:
 	var proposed: Vector3 = nav.move_position(position, dx, dz)
 	if _clearance_at(proposed): return proposed
 	var x_only: Vector3 = nav.move_position(position, dx, 0.)
-	if _clearance_at(x_only): return x_only
+	if x_only.distance_squared_to(position)>.0000001 and _clearance_at(x_only): return x_only
 	var z_only: Vector3 = nav.move_position(position, 0., dz)
 	if _clearance_at(z_only): return z_only
 	return position
@@ -592,10 +594,12 @@ func damage(amount: float) -> void:
 	_aggression = minf(1.0, _aggression + 0.3)
 	if health > max_health*.07:
 		_notify_pack("injured")
-		var player: Node3D = game.get("player") as Node3D
-		if behavior != "maul" and player and _time - _last_flinch > 2.5 and rng.randf() < 0.25:
+		if behavior != "maul" and _time - _last_flinch > 2.5 and rng.randf() < 0.25:
 			_last_flinch = _time
-			_begin_retreat(player.position, rng.randf_range(0.18, 0.3))
+			# A flinch uses the last observed threat, never the hidden host's
+			# current position while this wolf is fighting a remote teammate.
+			var threat: Vector3=last_known_position if last_known_position.is_finite() else position-global_basis.z
+			_begin_retreat(threat, rng.randf_range(0.18, 0.3))
 		elif not warned:
 			_begin_warning()
 	if health <= 0.0:
@@ -764,6 +768,10 @@ func end_struggle(escaped: bool) -> void:
 	_begin_retreat(player.position if player else position - global_basis.z, 0.65)
 
 func _tick_maul(player: Node3D, delta: float) -> void:
+	var owns_maul: bool = hunted_hunter.mauling==get_instance_id() if is_instance_valid(hunted_hunter) and hunted_hunter!=game.player else game.get("struggle_wolf")==self
+	if not owns_maul:
+		end_struggle(true)
+		return
 	if _player_is_safe() and _struggle_active() and game.has_method("end_wolf_struggle"):
 		if is_instance_valid(hunted_hunter) and hunted_hunter!=game.player:
 			game.coop.release_remote_maul(hunted_hunter.peer_id)
@@ -799,8 +807,13 @@ func _tick_hunting(delta: float) -> void:
 		rotation.y += delta * 0.48
 	else:
 		direction = _toward_goal(goal)
+	if _unstick_left>0:
+		_unstick_left=maxf(0,_unstick_left-delta)
+		direction=_unstick_direction
 	_velocity = _velocity.move_toward(direction * pace * injury_speed_scale, delta * 4.0)
+	var previous:=position
 	position = _move_scaled(_velocity.x * delta, _velocity.z * delta)
+	_update_stuck_recovery(previous,direction,pace,delta,pack_slot)
 	if _velocity.length_squared() > 0.03:
 		rotation.y = lerp_angle(rotation.y, atan2(_velocity.x, _velocity.z), minf(1., delta * float(profile.turn_rate) * .43))
 	_animate(_velocity.length(), false)
@@ -852,29 +865,87 @@ func _start_charge(pack: Array[Node3D]) -> bool:
 	_enter_state("charge", rng.randf_range(3.2, 4.2))
 	return true
 
-func _update_perception(player: Node3D, delta: float) -> void:
-	_sight_timer -= delta
-	if _sight_timer > 0.0:
-		return
-	_sight_timer = 0.16
-	var elapsed: float = maxf(0.016, _time - _last_awareness_update)
-	_last_awareness_update = _time
+func _sense_hunter(player: Node3D) -> Dictionary:
 	var target: Vector3 = player.position
 	var distance: float = position.distance_to(target)
 	var visibility: float = clampf(float(player.call("get_visibility")), 0.05, 1.0) if player.has_method("get_visibility") else 1.0
 	var noise: float = clampf(float(player.call("get_noise_level")), 0.0, 1.0) if player.has_method("get_noise_level") else (0.48 if _hearing_previous.is_finite() and _hearing_previous.distance_to(target) > 0.05 else 0.03)
-	_hearing_previous = target
 	var crouching: bool = player.get("is_crouching") == true
 	var query := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.8 * size_scale, player.global_position + Vector3.UP * (0.85 if crouching else 1.25), 1)
 	query.collide_with_areas = false
+	query.hit_from_inside = true
 	var clear: bool = get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 	var bearing: Vector3 = target - position
 	bearing.y = 0.0
 	var in_cone: bool = global_basis.z.normalized().dot(bearing.normalized()) > 0.34 or distance < 1.25
 	var sight_range: float = 30.0 * visibility * float(profile.sight_multiplier)
-	_has_visual_contact = distance < sight_range and in_cone and clear
+	var visible := distance < sight_range and in_cone and clear
 	var hearing_range: float = (1.0 + noise * 24.0) * float(profile.hearing_multiplier)
 	var audible: bool = noise > 0.055 and distance < hearing_range * (1.0 if clear else 0.6)
+	return {"visible":visible,"audible":audible,"visibility":visibility,"noise":noise,"distance":distance,"sight_range":sight_range}
+
+func _hunter_available(hunter: Node3D) -> bool:
+	if not is_instance_valid(hunter) or hunter.is_queued_for_deletion(): return false
+	var hp: float = float(game.get("health")) if hunter==game.player and game.get("health")!=null else float(hunter.get("health")) if hunter.get("health")!=null else 100.0
+	return hp>0 and not game.world.is_mob_excluded(hunter.position)
+
+func _select_hunter(delta: float) -> Node3D:
+	# Keep an existing visible/audible hunter; a hidden nearer teammate must not
+	# steal that hunter's accumulated awareness or conceal a visible opponent.
+	_hunter_selection_left -= delta
+	# Keep the bound victim long enough for _tick_maul to release a newly safe
+	# or downed hunter; retargeting first can orphan the active struggle.
+	if behavior=="maul" and is_instance_valid(hunted_hunter): return hunted_hunter
+	if _hunter_selection_left>0 and not is_instance_valid(hunted_hunter): return null
+	if _hunter_selection_left>0 and _hunter_available(hunted_hunter): return hunted_hunter
+	_hunter_selection_left=.16
+	var current_sense: Dictionary={}
+	if _hunter_available(hunted_hunter):
+		current_sense=_sense_hunter(hunted_hunter)
+		if current_sense.visible or current_sense.audible: return hunted_hunter
+	var candidates: Array=[game.player]
+	if game.get("coop")!=null and game.coop.active: candidates.append_array(game.coop.avatars.values())
+	var chosen: Node3D
+	var closest: Node3D
+	var detected_distance:=INF
+	var nearest_distance:=INF
+	for candidate: Node3D in candidates:
+		if not _hunter_available(candidate): continue
+		var distance:=position.distance_squared_to(candidate.position)
+		if distance<nearest_distance: nearest_distance=distance; closest=candidate
+		var sensed: Dictionary=current_sense if candidate==hunted_hunter else _sense_hunter(candidate)
+		if sensed.visible or sensed.audible:
+			if candidate==hunted_hunter: chosen=candidate; detected_distance=-1
+			elif distance<detected_distance: chosen=candidate; detected_distance=distance
+	if not is_instance_valid(chosen): chosen=hunted_hunter if _hunter_available(hunted_hunter) else closest
+	if chosen!=hunted_hunter:
+		if hunted_hunter!=null or not is_instance_valid(chosen):
+			alerted=false; awareness=0; last_known_position=Vector3.INF
+			warned=false; _close_warning_until=-1; _warning_until=INF; _commit_wait=0
+			detection_state="unaware"; _enter_state("observe",.2)
+			_clear_route()
+		_target_previous=Vector3.INF; _target_velocity=Vector3.ZERO; _hearing_previous=Vector3.INF
+		_has_visual_contact=false; _last_seen_at=-1; _sight_timer=0; heard_noise=false
+		_last_heard_at=-99
+		_last_awareness_update=_time
+		hunted_hunter=chosen
+	return chosen
+
+func _update_perception(player: Node3D, delta: float) -> void:
+	_sight_timer -= delta
+	if _sight_timer > 0.0: return
+	_sight_timer = 0.16
+	var elapsed: float = maxf(0.016, _time - _last_awareness_update)
+	_last_awareness_update = _time
+	var target: Vector3 = player.position
+	var sensed:=_sense_hunter(player)
+	var distance: float=sensed.distance
+	var visibility: float=sensed.visibility
+	var noise: float=sensed.noise
+	var sight_range: float=sensed.sight_range
+	var audible: bool=sensed.audible
+	_has_visual_contact=sensed.visible
+	_hearing_previous=target
 	heard_noise = audible or _time - _last_heard_at < 0.7
 	if _has_visual_contact or audible:
 		_last_cue_at = _time
@@ -1019,18 +1090,31 @@ var direct_check_goal:=Vector3.INF
 var direct_check_origin:=Vector3.INF
 var direct_clear:=false
 var shortcut_at:=-1.0
+var campaign_goal:=Vector3.INF
+func _clear_route() -> void:
+	campaign_route.clear(); campaign_search=null; campaign_route_at=0
+	campaign_goal=Vector3.INF; direct_check_at=-1; direct_clear=false
+	_orbit_goal=Vector3.INF; _orbit_timer=0
+
 func _toward_goal(goal: Vector3) -> Vector3:
 	if not goal.is_finite():
+		_clear_route()
 		return Vector3.ZERO
+	if campaign_goal.is_finite() and Vector2(goal.x-campaign_goal.x,goal.z-campaign_goal.z).length_squared()>9:
+		_clear_route()
+	campaign_goal=goal
 	var offset: Vector3 = goal - position
 	offset.y = 0.0
 	if offset.length_squared() < 0.12:
+		_clear_route()
 		return Vector3.ZERO
 	if _time>=direct_check_at or goal.distance_squared_to(direct_check_goal)>1.0 or position.distance_squared_to(direct_check_origin)>1.0:
 		direct_check_at=_time+.25
 		direct_check_goal=goal; direct_check_origin=position
 		direct_clear=offset.length_squared()<256.0 and nav.line_clear(position.x,position.z,goal.x,goal.z)
-	if direct_clear: return offset.normalized()
+	if direct_clear:
+		campaign_route.clear(); campaign_search=null; campaign_route_at=0
+		return offset.normalized()
 	if campaign_search:
 		campaign_search.advance()
 		if campaign_search.finished: campaign_route=campaign_search.result; campaign_search=null
@@ -1040,6 +1124,7 @@ func _toward_goal(goal: Vector3) -> Vector3:
 		if cell>=0:
 			campaign_search=preload("res://scripts/route_search.gd").new()
 			campaign_search.start(nav,position,nav.point(cell))
+		else: campaign_route.clear()
 	while not campaign_route.is_empty() and Vector2(position.x-campaign_route[0].x,position.z-campaign_route[0].z).length()<.30: campaign_route.remove_at(0)
 	for shortcut in (2 if _time>=shortcut_at else 0):
 		shortcut_at=_time+.2
@@ -1118,9 +1203,11 @@ func _can_bite(target: Vector3) -> bool:
 	# counters and geometry between the wolf's head and the player's body.
 	var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.68 * size_scale, target + Vector3.UP * 0.75, 1)
 	ray.collide_with_areas = false
+	ray.hit_from_inside = true
 	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 func _physics_process(delta: float) -> void:
+	if not is_instance_valid(game) or (game.get("coop")!=null and game.coop.client()): return
 	if not dead:
 		delta=preload("res://scripts/animal_simulation.gd").step(self,delta)
 		if delta<=0: return
@@ -1140,12 +1227,6 @@ func _physics_process(delta: float) -> void:
 		if not recovered.is_equal_approx(position):
 			position=recovered; campaign_route.clear(); campaign_search=null; campaign_route_at=0
 			_patrol_goal=Vector3.INF; _orbit_goal=Vector3.INF
-	var player: Node3D = game.get("player") as Node3D
-	if is_instance_valid(game.get("coop")) and game.coop.active and not game.coop.client():
-		if behavior!="maul" or not is_instance_valid(hunted_hunter): hunted_hunter = game.coop.nearest_hunter(position)
-		player = hunted_hunter
-	if not is_instance_valid(player):
-		return
 	_time += delta
 	if bleeding_rate > 0.0:
 		health = maxf(0.0, health - bleeding_rate * delta)
@@ -1158,7 +1239,6 @@ func _physics_process(delta: float) -> void:
 			return
 	if reaction and reaction.down>0: return
 	if game.get("guardians") and game.guardians.defend_against(self,delta): return
-	if _hunt_raider(delta,player): return
 	_pack.clock = maxf(float(_pack.get("clock", 0.0)), _time + _clock_offset)
 	if game.get("free_play"):
 		alerted = false
@@ -1178,6 +1258,15 @@ func _physics_process(delta: float) -> void:
 	_shot_cooldown = maxf(0.0, _shot_cooldown - delta)
 	_safe_growl_left -= delta
 	_hurt_label.visible = _hurt_timer > 0.0
+	var player: Node3D = _select_hunter(delta)
+	if not is_instance_valid(player):
+		# Shelter removes the combat target, not the animal's simulation clock.
+		# Wounded packs still bleed and patrol the outdoor navigation component.
+		if behavior=="maul": end_struggle(true)
+		alerted=false; awareness=0; last_known_position=Vector3.INF
+		if not _hunt_wildlife(delta): _tick_hunting(delta)
+		return
+	if _hunt_raider(delta,player): return
 	var target: Vector3 = player.position
 	var safe: bool = _player_is_safe()
 	_update_perception(player, delta)
@@ -1335,22 +1424,22 @@ func _hunt_wildlife(delta: float) -> bool:
 	var shared: WeakRef=_pack.get("prey")
 	if shared and float(_pack.get("prey_until",0))>float(_pack.clock):
 		var animal: Node3D=shared.get_ref()
-		if is_instance_valid(animal) and not animal.dead and position.distance_to(animal.position)<28: prey=animal
+		if is_instance_valid(animal) and not animal.dead and not game.world.is_mob_excluded(animal.position) and position.distance_to(animal.position)<28: prey=animal
 	elif is_instance_valid(prey):
 		prey=null; prey_timer=rng.randf_range(8,16)
-	if not is_instance_valid(prey) or prey.dead or position.distance_to(prey.position)>25:
+	if not is_instance_valid(prey) or prey.dead or game.world.is_mob_excluded(prey.position) or position.distance_to(prey.position)>25:
 		prey = null
 		if prey_timer>0: return false
 		prey_timer = rng.randf_range(4,10)
 		for animal in game.nodes_in_group("wildlife"):
-			if not animal.dead and not animal.aquatic and position.distance_to(animal.position)<18 and rng.randf()<.35 and nav.line_clear(position.x,position.z,animal.position.x,animal.position.z):
+			if not animal.dead and not animal.aquatic and not game.world.is_mob_excluded(animal.position) and position.distance_to(animal.position)<18 and rng.randf()<.35 and nav.line_clear(position.x,position.z,animal.position.x,animal.position.z):
 				prey = animal
 				_pack["prey"]=weakref(animal); _pack["prey_until"]=float(_pack.clock)+14
 				break
 	if not is_instance_valid(prey): return false
 	var direction: Vector3 = prey.position-position
 	direction.y = 0
-	if direction.length()<1.2*size_scale:
+	if direction.length()<1.2*size_scale and _prey_contact_clear(prey):
 		if _attack_cooldown<=0:
 			prey.damage(bite_damage*1.5,false)
 			_attack_cooldown = .9
@@ -1369,18 +1458,24 @@ func _hunt_raider(delta: float,hunter: Node3D) -> bool:
 	var prey: Node3D
 	var distance: float=minf(18.0,position.distance_to(hunter.position))
 	for actor in game.nodes_in_group("campaign_threats"):
-		if actor.species!="raider" or actor.dead: continue
+		if actor.species!="raider" or actor.dead or game.world.is_mob_excluded(actor.position): continue
 		var d: float=position.distance_to(actor.position)
-		if d<distance and nav.line_clear(position.x,position.z,actor.position.x,actor.position.z): prey=actor; distance=d
+		if d<distance and nav.line_clear(position.x,position.z,actor.position.x,actor.position.z) and _prey_contact_clear(actor,false): prey=actor; distance=d
 	if not prey: return false
 	var direction: Vector3=prey.position-position; direction.y=0
 	position=_move_scaled(direction.normalized().x*speed*1.3*delta,direction.normalized().z*speed*1.3*delta)
 	rotation.y=lerp_angle(rotation.y,atan2(direction.x,direction.z),delta*7)
-	_attack_cooldown=maxf(0,_attack_cooldown-delta)
-	if distance<1.7 and _attack_cooldown<=0:
+	if distance<1.7 and _attack_cooldown<=0 and _prey_contact_clear(prey):
 		prey.damage(bite_damage); _attack_cooldown=1.5; _bark()
 	_animate(speed*1.3,distance<1.7)
 	return true
+
+func _prey_contact_clear(victim: Node3D,check_height: bool=true) -> bool:
+	if game.world.is_mob_excluded(victim.position) or (check_height and absf(position.y-victim.position.y)>.25+.75*size_scale): return false
+	if not nav.line_clear(position.x,position.z,victim.position.x,victim.position.z): return false
+	var ray:=PhysicsRayQueryParameters3D.create(global_position+Vector3.UP*.68*size_scale,victim.global_position+Vector3.UP*.65,1)
+	ray.hit_from_inside=true
+	return get_world_3d().direct_space_state.intersect_ray(ray).is_empty()
 
 func _ensure_reaction() -> void:
 	if not reaction and is_instance_valid(model):

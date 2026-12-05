@@ -14,7 +14,7 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.2.3"
+VERSION = "0.2.4"
 
 
 def sha256(path):
@@ -37,6 +37,7 @@ def main():
     exe = build / "WolfIsland.exe"
     for name, options in (
         ("import", ["--editor", "--import", "--quit"]),
+        ("navigation", ["--script", "res://tools/bake_navigation_edges.gd", "--", "--check"]),
         ("export", ["--export-release", "Windows Desktop", str(exe)]),
     ):
         result = subprocess.run(
@@ -56,7 +57,7 @@ def main():
     for notice in sorted((ROOT / "assets").rglob("*.md")):
         shutil.copy2(notice, credits / "_".join(notice.relative_to(ROOT / "assets").parts))
     (build / "PLAY.txt").write_text(
-        "WOLF ISLAND 0.2.3 - WINDOWS X64\n\n"
+        "WOLF ISLAND 0.2.4 - WINDOWS X64\n\n"
         "Extract this ZIP and run WolfIsland.exe. Godot is not required.\n"
         "Keep asset-credits and GODOT-LICENSE.txt with the game.\n"
         "Local split screen supports 2-4 players (P1 keyboard/mouse; others controllers).\n"
