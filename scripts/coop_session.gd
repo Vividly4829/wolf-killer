@@ -411,6 +411,13 @@ func _process(delta: float) -> void:
 		animals.append({"id":animal.get_instance_id(),"limbs":animal.limbs.snapshot(),"max_health":animal.max_health,"p":animal.position,"yaw":animal.rotation.y,"health":animal.health,"appearance":animal.appearance_seed,"type":animal.species,"bleed":animal.bleeding_rate,"fear":animal.fear_left,"alerted":animal.alerted,"move":animal.velocity.length(),"aquatic":animal.aquatic,"dead":animal.dead,"down":animal.reaction.down,"flinch":animal.reaction.flinch,"side":animal.reaction.side})
 	for actor in game.nodes_in_group("campaign_threats"):
 		var record: Dictionary={"id":actor.get_instance_id(),"limbs":actor.limbs.snapshot() if actor.limbs else {},"p":actor.position,"yaw":actor.rotation.y,"health":actor.health,"max_health":actor.max_health,"appearance":actor.appearance_seed,"type":actor.species,"weapon":actor.raider_weapon,"dead":actor.dead,"mission":actor.get_meta("mission",false),"down":actor.reaction.down,"flinch":actor.reaction.flinch,"side":actor.reaction.side,"move":2.8 if not actor.route.is_empty() else 0.0,"alerted":actor.alerted,"reload":actor.cooldown>1.0,"attack":(actor.get("attack_windup")!=null and float(actor.get("attack_windup"))>0) or (actor.species=="legionary" and actor.cooldown>.85)}
+		if actor.species=="creeper":
+			record.move=actor.current_motion_speed
+			record.creeper_state=actor.creeper_state
+			record.fuse_progress=actor.fuse_progress
+		if actor.species=="pumpkin_man":
+			record.move=actor.current_motion_speed
+			record.attack=actor.attack_windup>0 or actor.rush_left>0
 		if actor.species=="crow":
 			record.crow_state=actor.flight_state
 			record.crow_phase=actor.flight_phase
@@ -544,10 +551,12 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			if animal.type=="wolf":
 				node = preload("res://scripts/wolf.gd").new()
 				node.configure(game,game.world.wolf_nav,mini(wave,12),int(animal.seed))
+			elif animal.type=="creeper":
+				node=preload("res://scripts/creeper_enemy.gd").new(); node.game=game
 			elif animal.type=="crow":
 				node=preload("res://scripts/crow_enemy.gd").new(); node.game=game
-			elif animal.type in ["bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll"]:
-				node=preload("res://scripts/seasonal_enemy.gd").new() if animal.type in ["sinterklaas","piet","santa","zombie","troll"] else preload("res://scripts/supernatural_actor.gd").new() if animal.type in ["angel","devil"] else preload("res://scripts/period_soldier.gd").new() if animal.type in ["confederate","nazi"] else preload("res://scripts/musketeer.gd").new() if animal.type=="musketeer" else preload("res://scripts/legionary.gd").new() if animal.type=="legionary" else preload("res://scripts/campaign_threat.gd").new()
+			elif animal.type in ["bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man"]:
+				node=preload("res://scripts/pumpkin_man.gd").new() if animal.type=="pumpkin_man" else preload("res://scripts/seasonal_enemy.gd").new() if animal.type in ["sinterklaas","piet","santa","zombie","troll","pumpkin_man"] else preload("res://scripts/supernatural_actor.gd").new() if animal.type in ["angel","devil"] else preload("res://scripts/period_soldier.gd").new() if animal.type in ["confederate","nazi"] else preload("res://scripts/musketeer.gd").new() if animal.type=="musketeer" else preload("res://scripts/legionary.gd").new() if animal.type=="legionary" else preload("res://scripts/campaign_threat.gd").new()
 				node.game=game; node.species=animal.type
 				node.raider_weapon=int(animal.get("weapon",21))
 			else:
@@ -566,13 +575,16 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			node.position = animal.p
 			node.rotation.y = animal.yaw
 		apply_animal_life(node,animal)
+		if animal.type=="creeper":
+			node.apply_network_fuse(str(animal.get("creeper_state","idle")),float(animal.get("fuse_progress",0)))
+			node.model.get_child(0).set_motion(float(animal.get("move",0)),false,false,false)
 		if animal.type=="crow": node.apply_network_flight(str(animal.get("crow_state","orbit")),float(animal.get("crow_phase",0)),animal.get("crow_heading",Vector3(0,animal.yaw,0)))
-		if animal.type in ["raider","legionary","musketeer","confederate","nazi","sinterklaas","piet","santa","zombie","troll"]:
+		if animal.type in ["raider","legionary","musketeer","confederate","nazi","sinterklaas","piet","santa","zombie","troll","pumpkin_man"]:
 			node.model.get_child(0).set_motion(float(animal.get("move",0)),false,animal.get("alerted",false),animal.get("attack",false))
 			node.model.get_child(0).set_process(not node.dead)
 		if animal.type=="musketeer": node.model.get_child(0).reloading=animal.get("reload",false)
 		if animal.type=="wolf" and node.werewolf: node.model.set_process(not node.dead)
-		if animal.type not in ["crow","wolf","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll"]:
+		if animal.type not in ["creeper","crow","wolf","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man"]:
 			node.aquatic = animal.get("aquatic",false)
 			if animal.get("bleed",0)>0 and not node.aquatic and clock-float(node.get_meta("last_trail",-10))>.55:
 				game.gore.blood_pool(node.position,.13)
@@ -660,6 +672,21 @@ func shoot(origin: Vector3,direction: Vector3,weapon: int,serial: int,secondary:
 			game.fire_ballistic(origin,dir,spec,serial,id,excluded)
 	shooter = 1
 	current_serial = -1
+func explosion_hit(id: int,amount: float) -> float:
+	if client() or not game.is_playing() or not is_finite(amount) or amount<=0: return 0.0
+	amount*=game.rituals.factor("blast_resistance",id)
+	if id==1:
+		var before: float=game.health
+		game.damage_player(amount)
+		return before-game.health
+	if avatars.has(id) and avatars[id].health>0 and not game.world.is_safe_position(avatars[id].position):
+		var before: float=avatars[id].health
+		avatars[id].health=maxf(0,before-amount*game.rituals.factor("resistance",id))
+		send_to(id,"blast_hurt",[amount])
+		return before-avatars[id].health
+	return 0.0
+@rpc("authority","reliable")
+func blast_hurt(amount: float) -> void: game.damage_player(amount)
 func friendly_hit(id: int,amount: float) -> float:
 	if not active or client() or id==shooter: return 0
 	if id==1:

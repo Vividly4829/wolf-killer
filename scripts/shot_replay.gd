@@ -103,7 +103,7 @@ func load_shot(entry: Dictionary,restart: bool=false) -> void:
 			for hit in hits:
 				var marker:=MeshInstance3D.new(); var sphere:=SphereMesh.new(); sphere.radius=.045; sphere.height=.09; marker.mesh=sphere; marker.position=hit.entry; marker.material_override=mat(Color("75ff83")); board.add_child(marker)
 			continue
-		var script: String="human_xray" if species in ["hunter","raider","angel","devil","sinterklaas","piet","santa","zombie","troll"] else "wolf_xray" if species in ["wolf","werewolf"] else "wildlife_xray"
+		var script: String="human_xray" if species in ["hunter","raider","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man"] else "wolf_xray" if species in ["wolf","werewolf"] else "wildlife_xray"
 		var helper=load("res://scripts/"+script+".gd").new(); helper.visible=false; add_child(helper)
 		var typed_hits: Array[Dictionary]=[]; typed_hits.assign(hits); helper.review(typed_hits)
 		var body: Node3D=helper.scene; body.reparent(content)
@@ -112,13 +112,13 @@ func load_shot(entry: Dictionary,restart: bool=false) -> void:
 		body.transform=report.target_transform; body.position-=origin
 		if report.get("unhit",false):
 			unhit_positions.append(body.position+Vector3.UP*.65)
-			var label:=Label3D.new(); label.text=report.species.to_upper()+" / UNHIT"
+			var label:=Label3D.new(); label.text=report.species.replace("_"," ").to_upper()+" / UNHIT"
 			label.font_size=24; label.pixel_size=.007; label.position=body.position+Vector3.UP*1.9
 			label.billboard=BaseMaterial3D.BILLBOARD_ENABLED; label.modulate=Color("8ec9e1"); content.add_child(label)
 		elif species!="target":
 			var damage := 0.0
 			for hit in hits: damage+=float(hit.get("damage",0))
-			var label:=Label3D.new(); label.text="%s / %.1f DAMAGE"%[species.to_upper(),damage]
+			var label:=Label3D.new(); label.text="%s / %.1f DAMAGE"%[species.replace("_"," ").to_upper(),damage]
 			label.font_size=28; label.pixel_size=.007; label.position=body.position+Vector3.UP*1.9
 			label.billboard=BaseMaterial3D.BILLBOARD_ENABLED; label.modulate=Color("ff4545")
 			label.no_depth_test=true; content.add_child(label)

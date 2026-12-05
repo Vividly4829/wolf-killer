@@ -1,3 +1,11 @@
+# Wolf Island 0.2.3 — 5 December 2026
+
+- Added northern lights as a possible night condition, with animated green/violet curtains, winter-weighted chance and synchronized sky animation in co-op.
+- Added optional pairs of pumpkin men from wave 3. Each has 240 HP, a glowing carved pumpkin head and a telegraphed, committed rush.
+- Added the pumpkin man's Harvest Mending ritual perk, reducing bandage application time by 25% with diminishing later stacks.
+- Added optional pairs of blocky creepers from wave 4, with proximity-triggered hissing/flashing fuses, retreat cancellation and one authoritative explosion with distance falloff and solid-cover protection.
+- Added the creeper's Blast Ward ritual perk, reducing explosion damage by 25% with diminishing later stacks, including hunter explosives.
+
 # Wolf Island 0.2.2 — 5 December 2026
 
 - Made the home's exterior tower ladder climbable with keyboard and controller controls, including safe entry and exit at both ends.

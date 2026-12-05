@@ -17,6 +17,8 @@ func _ready() -> void:
 func review(reports: Array[Dictionary]) -> void:
 	if reports.is_empty(): return
 	var shot: Dictionary = reports.back()
+	if shot.get("species","")=="creeper":
+		review_creeper(shot); return
 	if shot.get("species","") not in ["deer","moose","duck","goose","mink","bear","rabbit","wererabbit","crow"]: return
 	species = shot.species
 	for child in scene.get_children():
@@ -93,3 +95,36 @@ func review(reports: Array[Dictionary]) -> void:
 	camera.size=(2.1 if front_view else 1.1) if species=="crow" else 3.8 if species=="moose" else 3.0 if species=="bear" else 2.15 if deer else (1.0 if species=="goose" else .72)
 	camera.position=Vector3(0,middle,3) if front_view else Vector3(3,middle+.10,.2); camera.look_at(Vector3(0,middle,0))
 	get_child(0).render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func review_creeper(shot: Dictionary) -> void:
+	# Four-legged block anatomy matches the enemy, not the humanoid overlay.
+	species="creeper"
+	for child in scene.get_children():
+		if child!=camera: child.free()
+	rods.clear()
+	var skin:=material(Color(.10,.42,.65,.16))
+	creeper_box(Vector3(0,1.54,0),Vector3.ONE*.62,skin)
+	creeper_box(Vector3(0,.84,0),Vector3(.42,.86,.38),skin)
+	creeper_box(Vector3(0,1.54,0),Vector3.ONE*.38,material(Color(.55,.89,1,.25)))
+	creeper_box(Vector3(0,.88,0),Vector3(.06,.85,.06),bone)
+	for side in [-1,1]:
+		for front in [-1,1]:
+			creeper_box(Vector3(side*.16,.21,front*.18),Vector3(.20,.42,.24),skin)
+			creeper_box(Vector3(side*.16,.23,front*.18),Vector3(.055,.36,.055),bone)
+	for organ in preload("res://scripts/wildlife_anatomy.gd").organs("creeper"):
+		ellipsoid(organ.center,organ.radii,material(Color(1,.1,.15,.8) if shot.organs.has(organ.id) else Color(.1,.4,.8,.25)))
+	var beam:=MeshInstance3D.new(); var shaft:=CylinderMesh.new()
+	shaft.top_radius=.016; shaft.bottom_radius=.016; shaft.height=shot.entry.distance_to(shot.end)
+	beam.mesh=shaft; beam.position=(shot.entry+shot.end)*.5
+	if shot.entry.distance_squared_to(shot.end)>.000001: beam.quaternion=Quaternion(Vector3.UP,(shot.end-shot.entry).normalized())
+	else: beam.visible=false
+	beam.material_override=material(Color("ffc977")); scene.add_child(beam)
+	if not shot.get("unhit",false): ellipsoid(shot.entry,Vector3.ONE*.04,material(Color("ff172e")))
+	camera.size=2.15
+	camera.position=Vector3(0,.94,3) if front_view else Vector3(3,.94,.2)
+	camera.look_at(Vector3(0,.94,0))
+	get_child(0).render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func creeper_box(center: Vector3,size: Vector3,mat: Material) -> void:
+	var node:=MeshInstance3D.new(); var box:=BoxMesh.new(); box.size=size
+	node.mesh=box; node.position=center; node.material_override=mat; scene.add_child(node)

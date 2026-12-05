@@ -629,6 +629,7 @@ func wolf_defeated(wolf: Node3D) -> void:
 	wolves.erase(wolf)
 	if free_play: return
 	campaign.animal_killed(wolf)
+	if wolf.get_meta("environmental_damage",false): return
 	run_kills += 1
 	kill_board.killed(wolf,25)
 	coop.award(25)
@@ -1124,8 +1125,8 @@ func use_bandage() -> void:
 		show_notice("No bleeding to treat. First aid treats other injuries.", 3)
 	else:
 		reload_left = 0.0
-		bandage_left = 2.4
-		show_notice("Applying a bandage…", 2.4)
+		bandage_left = 2.4 * rituals.factor("bandage")
+		show_notice("Applying a bandage…", bandage_left)
 
 func interaction_prompt() -> String:
 	if health>0 and player.is_tower_climbing(): return world.tower_access.interaction_prompt(player)
@@ -1145,7 +1146,7 @@ func interaction_prompt() -> String:
 	if supernatural.nearby(): return "[ %s ] SELL YOUR SOUL FOR POWER / HALF MAX HP FOR 3 RITUAL STACKS"%key
 	if rituals.channeling(): return "DARK SACRIFICE / Hold still"
 	var offering: Node3D=rituals.nearest()
-	if offering: return "[ %s ] SACRIFICE %s / %s" % [key,rituals.kind(offering).to_upper(),rituals.BOONS[rituals.kind(offering)].name]
+	if offering: return "[ %s ] SACRIFICE %s / %s" % [key,rituals.kind(offering).replace("_"," ").to_upper(),rituals.BOONS[rituals.kind(offering)].name]
 	if mushrooms.nearby() >= 0: return "[ %s ] EAT AMANITA MUSCARIA / PSYCHEDELIC (-30%% MAX HP)" % key
 	if campaign.running:
 		var mission: String=campaign.prompt()
@@ -1510,4 +1511,4 @@ func start_split(count: int = 2, resume: bool = false) -> void:
 	session.launch.call_deferred(self,count,resume)
 
 func radar_dangerous(animal: Node3D) -> bool:
-	return animal is IslandWolf or str(animal.get("species")) in ["moose","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","crow"] or animal.get("alerted")==true
+	return animal is IslandWolf or str(animal.get("species")) in ["moose","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","creeper","crow"] or animal.get("alerted")==true

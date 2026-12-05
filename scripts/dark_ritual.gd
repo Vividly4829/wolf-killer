@@ -1,5 +1,7 @@
 extends Node
 const BOONS := {
+	"creeper":{"name":"BLAST WARD","effect":"blast_resistance","factor":.75,"description":"25% less explosion damage; later stacks halve"},
+	"pumpkin_man":{"name":"HARVEST MENDING","effect":"bandage","factor":.75,"description":"25% shorter bandaging; later stacks halve"},
 	"crow":{"name":"CROW'S FOCUS","effect":"accuracy","factor":.85,"description":"15% less weapon spread; later stacks halve"},
 	"sinterklaas":{"name":"GENEROUS PATRON","effect":"earnings","factor":1.2,"description":"20% more earned credits; later stacks halve"},
 	"piet":{"name":"CHIMNEY AGILITY","effect":"sneak","factor":1.25,"description":"25% faster crouched movement; later stacks halve"},
@@ -231,6 +233,8 @@ func status_entries() -> Array[Dictionary]:
 			"health":"+%d%% maximum health"%bonus,
 			"resistance":"%d%% less incoming damage"%bonus,
 			"reload":"%d%% shorter reloads"%bonus,
+			"bandage":"%d%% shorter bandaging"%bonus,
+			"blast_resistance":"%d%% less explosion damage"%bonus,
 			"struggle":"+%d%% struggle escape speed"%bonus,
 			"accuracy":"%d%% less weapon spread"%bonus
 		}[effect]

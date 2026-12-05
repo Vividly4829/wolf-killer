@@ -1,6 +1,6 @@
 extends Node3D
 ## Host-authoritative bear / human opponent. Cover and LOS are world collisions.
-const HUMANOIDS := ["raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll"]
+const HUMANOIDS := ["raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man"]
 const Route = preload("res://scripts/animal_route.gd")
 var appearance_seed: int = 0
 var game: Node
@@ -233,7 +233,7 @@ func receive_ballistic_hit(amount: float,point: Vector3,direction: Vector3,_zone
 		return limbs.hit(_zone,amount,_force,point,direction)
 	var entry: Vector3 = reaction.anatomy_transform().affine_inverse()*point; var ray: Vector3=(reaction.anatomy_transform().basis.inverse()*direction).normalized()
 	var report: Dictionary=preload("res://scripts/human_xray.gd").trace(entry,ray,amount,penetration) if species in HUMANOIDS else preload("res://scripts/wildlife_anatomy.gd").trace("bear",entry,ray,penetration*.75)
-	report.species=species if species in ["sinterklaas","piet","santa","zombie","troll"] else "raider" if species in HUMANOIDS else "bear"; report.zone="BODY"
+	report.species=species if species in ["sinterklaas","piet","santa","zombie","troll","pumpkin_man"] else "raider" if species in HUMANOIDS else "bear"; report.zone="BODY"
 	report.instant_fatal=report.organs.has("brain") or report.organs.has("heart")
 	var before:=health; var mult: float=report.multiplier*vital_bonus
 	paid=true; bleeding_rate=maxf(bleeding_rate,.8 if report.organs.is_empty() else 2.2)

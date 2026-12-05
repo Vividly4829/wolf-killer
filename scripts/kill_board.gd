@@ -82,5 +82,5 @@ func _draw() -> void:
 			draw_circle(p+Vector2(-3,-2),4,Color("ff6464")); draw_circle(p+Vector2(3,-2),4,Color("ff6464"))
 			draw_colored_polygon(PackedVector2Array([p+Vector2(-7,0),p+Vector2(7,0),p+Vector2(0,8)]),Color("ff6464"))
 		elif event.vital=="head": preload("res://scripts/radar_icons.gd").skull(self,at+Vector2(width-17,18),Color("ff6464"))
-		draw_string(font,at+Vector2(30,15),"P%d  /  %s"%[event.slot,event.species.to_upper()],HORIZONTAL_ALIGNMENT_LEFT,width-60,12,Color("ffe0ba"))
+		draw_string(font,at+Vector2(30,15),"P%d  /  %s"%[event.slot,event.species.replace("_"," ").to_upper()],HORIZONTAL_ALIGNMENT_LEFT,width-60,12,Color("ffe0ba"))
 		draw_string(font,at+Vector2(30,30),event.weapon,HORIZONTAL_ALIGNMENT_LEFT,width-60,10,Color("c5d0d3"))

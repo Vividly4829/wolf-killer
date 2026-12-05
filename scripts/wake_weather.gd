@@ -7,11 +7,13 @@ var blood_moon := false
 var revision := 0
 var condition := "clear"
 var encounter_weather := ""
+var aurora_phase := 0.0
 var precipitation: Node3D
 const SEASONS := ["SPRING","SUMMER","AUTUMN","WINTER"]
-const CONDITIONS := ["clear","overcast","rain","snow","fog"]
-const FOG_DENSITY := {"clear":.0035,"overcast":.006,"rain":.010,"snow":.012,"fog":.024}
-const CLOUD_COVER := {"clear":.15,"overcast":.8,"rain":.95,"snow":.85,"fog":.75}
+const CONDITIONS := ["clear","overcast","rain","snow","fog","aurora"]
+const FOG_DENSITY := {"clear":.0035,"overcast":.006,"rain":.010,"snow":.012,"fog":.024,"aurora":.0025}
+const CLOUD_COVER := {"clear":.15,"overcast":.8,"rain":.95,"snow":.85,"fog":.75,"aurora":.08}
+const AURORA_SPEED := .06
 
 func wake(wave: int) -> void:
 	revision += 1
@@ -22,8 +24,12 @@ func wake(wave: int) -> void:
 	var choices: Array = ["clear","clear","overcast","rain","fog"]
 	if season==2: choices=["clear","overcast","rain","rain","fog"]
 	elif season==3: choices=["clear","overcast","snow","snow","fog"]
+	if not blood_moon and (hour<=4 or hour>=20):
+		choices.append("aurora")
+		if season==3: choices.append("aurora")
 	condition=choices.pick_random()
 	encounter_weather=""
+	aurora_phase=randf()*TAU if condition=="aurora" else 0.0
 	apply()
 
 func active_condition() -> String:
@@ -32,13 +38,26 @@ func active_condition() -> String:
 func daylight_amount() -> float:
 	return clampf(sin((hour-6)*PI/12.0)*1.5,0,1)
 
+func aurora_visible() -> bool:
+	return active_condition()=="aurora" and daylight_amount()<.1 and not blood_moon
+
+func _process(delta: float) -> void:
+	if not aurora_visible(): return
+	aurora_phase=fposmod(aurora_phase+maxf(delta,0)*AURORA_SPEED,TAU)
+	_update_aurora_phase()
+
+func _update_aurora_phase() -> void:
+	if not is_instance_valid(world) or not world.has_node("CoastalAtmosphere"): return
+	var env: Environment=world.get_node("CoastalAtmosphere").environment
+	env.sky.sky_material.set_shader_parameter("aurora_phase",aurora_phase)
+
 func visibility_multiplier() -> float:
 	# Hearing is unaffected: firing or sprinting still reveals a hunter in fog.
-	var weather_visibility: float={"clear":1.0,"overcast":.9,"rain":.76,"snow":.70,"fog":.48}.get(active_condition(),1.0)
+	var weather_visibility: float={"clear":1.0,"overcast":.9,"rain":.76,"snow":.70,"fog":.48,"aurora":1.08}.get(active_condition(),1.0)
 	return clampf(weather_visibility*lerpf(.55,1.0,daylight_amount()),.3,1.0)
 
 func description() -> String:
-	var label: String={"clear":"CLEAR","overcast":"OVERCAST","rain":"RAIN","snow":"LIGHT SNOW","fog":"FOG"}.get(active_condition(),"CLEAR")
+	var label: String={"clear":"CLEAR","overcast":"OVERCAST","rain":"RAIN","snow":"LIGHT SNOW","fog":"FOG","aurora":"NORTHERN LIGHTS"}.get(active_condition(),"CLEAR")
 	return "%s / %02d:00 / %s%s" % [SEASONS[season],hour,label," / BLOOD MOON" if blood_moon else ""]
 
 func set_encounter_weather(value: String) -> void:
@@ -47,7 +66,7 @@ func set_encounter_weather(value: String) -> void:
 	apply()
 
 func snapshot() -> Dictionary:
-	return {"season":season,"hour":hour,"blood_moon":blood_moon,"condition":condition,"encounter_weather":encounter_weather,"revision":revision}
+	return {"season":season,"hour":hour,"blood_moon":blood_moon,"condition":condition,"encounter_weather":encounter_weather,"revision":revision,"aurora_phase":aurora_phase}
 
 func apply_snapshot(data: Dictionary) -> void:
 	if data.is_empty(): return
@@ -62,7 +81,10 @@ func apply_snapshot(data: Dictionary) -> void:
 	season=next_season; hour=next_hour; blood_moon=next_blood
 	condition=next_condition; encounter_weather=next_encounter
 	revision=int(data.get("revision",revision))
+	var next_phase:=float(data.get("aurora_phase",0.0))
+	aurora_phase=fposmod(next_phase,TAU) if is_finite(next_phase) else 0.0
 	if changed: apply()
+	else: _update_aurora_phase()
 
 func apply() -> void:
 	if not is_instance_valid(world) or not world.has_node("CoastalAtmosphere"): return
@@ -73,8 +95,13 @@ func apply() -> void:
 	env.sky.sky_material.set_shader_parameter("daylight",daylight)
 	env.sky.sky_material.set_shader_parameter("blood_moon",blood_moon)
 	env.sky.sky_material.set_shader_parameter("cloud_cover",cloud)
+	env.sky.sky_material.set_shader_parameter("aurora_strength",1.0 if aurora_visible() else 0.0)
+	_update_aurora_phase()
 	env.ambient_light_color=Color("afcad5") if daylight>.2 else Color("798795")
 	env.ambient_light_energy=lerpf(.26,.8,daylight)*lerpf(1.0,.85,cloud)
+	if aurora_visible():
+		env.ambient_light_color=Color("8cbcae")
+		env.ambient_light_energy=.30
 	env.fog_enabled=true
 	env.fog_density=float(FOG_DENSITY[current])
 	env.fog_sky_affect=lerpf(.08,.42,cloud)

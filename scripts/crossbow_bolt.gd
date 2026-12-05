@@ -177,9 +177,7 @@ func detonate() -> void:
 		var d:=global_position.distance_to(center)
 		if d>radius or not blast_visible(center): continue
 		var amount: float=float(spec.damage)*(1-d/radius)+float(spec.get("flat_damage",0))
-		if hunter==game.player: game.damage_player(amount)
-		else:
-			game.coop.shooter=0; game.coop.friendly_hit(hunter.peer_id,amount); game.coop.shooter=1
+		game.coop.explosion_hit(1 if hunter==game.player else hunter.peer_id,amount)
 	var path := flight.report("DETONATED / BLAST RADIUS %.1f m"%radius)
 	path.blast={"center":global_position,"radius":radius,"damage":spec.damage,"targets":blast_targets}
 	game.coop.deliver_path(shooter_peer,review_serial,path)

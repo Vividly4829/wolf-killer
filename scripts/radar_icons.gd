@@ -41,6 +41,18 @@ static func species_icon(canvas: Control,species: String,p: Vector2,c: Color) ->
 		else:
 			ellipse(canvas,p+Vector2(0,-2),Vector2(5,2),c)
 			canvas.draw_line(p+Vector2(1,-3),p+Vector2(4,-7),c,2)
+	elif species=="creeper":
+		canvas.draw_rect(Rect2(p+Vector2(-5,-5),Vector2(10,10)),c)
+		var ink:=Color("19212a")
+		for side in [-1,1]: canvas.draw_rect(Rect2(p+Vector2(side*3-1,-3),Vector2(2,2)),ink)
+		canvas.draw_rect(Rect2(p+Vector2(-1,-1),Vector2(2,4)),ink)
+		canvas.draw_rect(Rect2(p+Vector2(-3,1),Vector2(6,2)),ink)
+	elif species=="pumpkin_man":
+		ellipse(canvas,p+Vector2(0,1),Vector2(6,5),c)
+		canvas.draw_line(p+Vector2(0,-4),p+Vector2(1,-7),c,2)
+		for side in [-1,1]:
+			canvas.draw_colored_polygon(PackedVector2Array([p+Vector2(side*1,-1),p+Vector2(side*4,-1),p+Vector2(side*2,-3)]),Color("19212a"))
+		canvas.draw_polyline(PackedVector2Array([p+Vector2(-4,2),p+Vector2(-2,4),p+Vector2(0,2),p+Vector2(2,4),p+Vector2(4,2)]),Color("19212a"),1.5)
 	elif species=="zombie":
 		skull(canvas,p,c)
 		canvas.draw_line(p+Vector2(-6,4),p+Vector2(6,-4),Color("bbdc81"),1.5)

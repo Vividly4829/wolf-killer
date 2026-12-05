@@ -2,6 +2,15 @@
 
 **[Download the Windows game](https://github.com/Vividly4829/wolf-killer/raw/refs/heads/main/releases/windows/WolfIsland-Windows-x64.zip)** — extract the ZIP and run **WolfIsland.exe**. No Godot installation is needed for this build. [Build details and checksums](releases/windows/README.md).
 
+## Northern lights, pumpkin men and creepers — version 0.2.3
+
+- Northern lights can appear on ordinary nights, with higher odds in winter. Animated green and violet curtains light the sky while nighttime visibility remains reduced.
+- From wave 3, a possible encounter brings two pumpkin men with 240 HP each. Their glowing jack-o-lantern heads warn of a committed rush that can be dodged.
+- Sacrifice an incapacitated pumpkin man to earn **Harvest Mending**: 25% shorter bandage application, with diminishing returns on later stacks.
+- From wave 4, pairs of blocky green creepers can appear. They approach, hiss and flash through a 1.5-second fuse, then explode. Retreat to interrupt the fuse or use solid cover to block the blast.
+- Sacrifice an incapacitated creeper to earn **Blast Ward**: 25% less explosion damage, including grenades, dynamite and mortar shells, with diminishing later stacks.
+- Weather and both new encounters synchronize in online co-op and local split screen.
+
 ## Tower access update — version 0.2.2
 
 - Climb the lighthouse ladder with **E / controller Y**, then **W/S / left stick** to move up or down.
