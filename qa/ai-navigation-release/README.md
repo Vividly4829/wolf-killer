@@ -36,4 +36,8 @@ The cache was regenerated twice with identical bytes. Focused tests verify rejec
 
 ## Package validation
 
-Package validation is recorded below when complete. Native Windows execution and public internet relay connectivity cannot be tested in this Linux environment.
+Windows release 0.2.4 was exported with Godot 4.6.2 from source commit `87ef451d840556732c47588162d05e4585fa3e5d`. Import, the full deterministic navigation-cache preflight and export passed without errors. ZIP CRC, version, executable PE header, packaged notices, sizes and archive/executable SHA-256 checksums passed.
+
+The executable’s embedded game pack started from `/tmp` with the matching Linux engine. A standalone probe instantiated the complete game, verified that both player/enemy navigation caches matched inside the exported pack, confirmed both discovery cues were included, and exited cleanly without script/runtime errors. This verifies the packaged resources and startup, not native Windows execution.
+
+The ZIP is 68,848,034 bytes with SHA-256 `fe0d60f4fc1d79daafdea1f2bca0e4dc2469bdcd2c083cb27b3ab5c4fce1d129`. Complete build metadata is in `releases/windows/build.json`. Native Windows execution and public internet relay connectivity cannot be tested in this Linux environment.
