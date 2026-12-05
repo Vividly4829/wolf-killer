@@ -13,7 +13,10 @@ func run() -> void:
 			wolf.size_scale=size; wolf.position=nav.point(nav.nearest(house.center[0],house.center[1],3))
 			var start: Vector3=wolf.position
 			var end: Vector3=Vector3(house.end[0],house.end[1],house.end[2])
-			var goal: Vector3=nav.point(nav.nearest(end.x,end.z,3))
+			# Preserve the authored doorstep end: rounding onto a nearby crossing
+			# can select an overlapping deck at a different elevation.
+			var goal: Vector3=end
+			goal.y=nav.height_at(end.x,end.z)
 			wolf.campaign_route.clear(); wolf.campaign_search=null; wolf.campaign_route_at=0
 			for i in 1800:
 				wolf._time+=1./60
