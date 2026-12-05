@@ -13,4 +13,6 @@ Completed checks:
 
 Rendered white-house, upper-room and balcony captures were inspected using OpenGL. The approved Blender source and the ground-mob exclusion footprint are unchanged.
 
+Windows release 0.2.2 was exported with Godot 4.6.2 from source commit `1823439ef0ba9eaf83d7853cc4c8399930306708`. Import/export completed without errors. ZIP CRC, version, PE executable header, archive/executable sizes and SHA-256 checksums passed; source Blender models and planning PDFs are excluded. The exported executable's embedded game pack started from `/tmp` using the matching Linux engine and exited cleanly after five frames, with no script/runtime errors. Build metadata and checksums are recorded in `releases/windows/build.json`.
+
 Generated screenshots and logs are not included in the release archive. Native Windows execution and the public internet relay are not tested in this Linux environment.
