@@ -49,6 +49,9 @@ func _ready() -> void:
 	if species in BEARS: build_bear()
 	else: build_raider()
 	reaction=preload("res://scripts/animal_reaction.gd").new(); reaction.animal=self; add_child(reaction)
+	build_hit_areas()
+
+func build_hit_areas() -> void:
 	var hit:=Area3D.new(); hit.collision_layer=2; hit.collision_mask=0
 	hit.set_meta("wolf",self); hit.set_meta("hit_zone","body"); add_child(hit)
 	var shape:=CollisionShape3D.new(); var body:=CapsuleShape3D.new()
@@ -332,7 +335,9 @@ func damage(amount: float,reward_hunter: bool=false) -> void:
 		if paid: game.coop.award(60 if species in BEARS else 35)
 		# Required threats count even when the player engineers an animal fight.
 		game.campaign.animal_killed(self,true)
-		game.gore.blood_pool(position,.4)
+		death_effect()
+func death_effect() -> void:
+	game.gore.blood_pool(position,.4)
 func get_identification() -> String: return species.to_upper()+" / "+("ALERTED" if alerted else "UNAWARE")
 
 func formation_goal(destination: Vector3) -> Vector3: return destination

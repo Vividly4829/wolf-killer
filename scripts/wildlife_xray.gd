@@ -17,6 +17,8 @@ func _ready() -> void:
 func review(reports: Array[Dictionary]) -> void:
 	if reports.is_empty(): return
 	var shot: Dictionary = reports.back()
+	if shot.get("species","")=="snowman":
+		review_snowman(shot); return
 	if shot.get("species","")=="headless_horseman":
 		review_horseman(shot); return
 	if shot.get("species","")=="creeper":
@@ -98,6 +100,21 @@ func review(reports: Array[Dictionary]) -> void:
 	camera.position=Vector3(0,middle,3) if front_view else Vector3(3,middle+.10,.2); camera.look_at(Vector3(0,middle,0))
 	get_child(0).render_target_update_mode=SubViewport.UPDATE_ONCE
 
+func review_snowman(shot: Dictionary) -> void:
+	species="snowman"
+	for child in scene.get_children():
+		if child!=camera: child.free()
+	rods.clear()
+	var snow:=material(Color(.38,.82,1,.28))
+	for section: Vector2 in preload("res://scripts/snowman.gd").SECTIONS:
+		ellipsoid(Vector3.UP*section.x,Vector3.ONE*section.y,snow)
+	for side in [-1,1]:
+		ellipsoid(Vector3(side*.092,1.61,.26),Vector3.ONE*.034,bone)
+	ellipsoid(Vector3(0,1.54,.33),Vector3(.045,.045,.125),material(Color("f18c32")))
+	for y in [.87,1.02,1.17]:
+		ellipsoid(Vector3(0,y,.34),Vector3.ONE*.034,bone)
+	_review_trace(shot)
+
 func review_creeper(shot: Dictionary) -> void:
 	# Four-legged block anatomy matches the enemy, not the humanoid overlay.
 	species="creeper"
@@ -115,6 +132,9 @@ func review_creeper(shot: Dictionary) -> void:
 			creeper_box(Vector3(side*.16,.23,front*.18),Vector3(.055,.36,.055),bone)
 	for organ in preload("res://scripts/wildlife_anatomy.gd").organs("creeper"):
 		ellipsoid(organ.center,organ.radii,material(Color(1,.1,.15,.8) if shot.organs.has(organ.id) else Color(.1,.4,.8,.25)))
+	_review_trace(shot)
+
+func _review_trace(shot: Dictionary) -> void:
 	var beam:=MeshInstance3D.new(); var shaft:=CylinderMesh.new()
 	shaft.top_radius=.016; shaft.bottom_radius=.016; shaft.height=shot.entry.distance_to(shot.end)
 	beam.mesh=shaft; beam.position=(shot.entry+shot.end)*.5

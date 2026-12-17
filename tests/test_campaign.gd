@@ -11,6 +11,7 @@ func start(number: int) -> void:
 	game.player.position=game.world.exterior_rally_point
 	game.health=100; game.world.weather.wake(number); game.begin_wave()
 func run() -> void:
+	create_timer(300).timeout.connect(func(): print("FAIL campaign timeout"); quit(2))
 	game=preload("res://scripts/main.gd").new()
 	game.progress.save_path="user://campaign_test_%d.cfg"%OS.get_process_id()
 	root.add_child(game); game.set_process(false); game.player.set_physics_process(false)
@@ -33,14 +34,23 @@ func run() -> void:
 			if wolf.get_meta("mission",false): wolf.damage(100000)
 		for actor in game.nodes_in_group("campaign_threats"):
 			if actor.get_meta("mission",false):
+				if actor.species in ["troll","headless_horseman"]:
+					# The finale includes high-HP enemies that survive a single vital hit.
+					actor.damage(actor.health,true)
+					check(actor.dead,"Defeated required "+actor.species)
+					continue
 				var organs=preload("res://scripts/human_xray.gd").ORGANS if actor.species=="raider" else preload("res://scripts/wildlife_anatomy.gd").organs("bear")
 				var report=actor.receive_ballistic_hit(.1,actor.to_global(organs[0].center-Vector3.RIGHT*.35),actor.global_basis*Vector3.RIGHT,"body",0,1,1.15)
 				check(actor.dead and report.instant_fatal,"Vital heart hit is fatal when penetration reaches it")
 		# Required hunts count at death without creating a retrieval item.
+		if not c.job.hunt.is_empty():
+			# This test freezes the director. Advance the regular population
+			# check, which supplies the fourth rabbit on Winter Provisions.
+			c._process(c.repair_timer+.01)
 		for key in c.job.hunt:
 			var animals=game.nodes_in_group("wildlife").filter(func(a): return not a.dead and c.species_key(a.species)==key)
 			check(animals.size()>=int(c.job.hunt[key]),"Enough animals for %d %s"%[number,key])
-			for i in int(c.job.hunt[key]):
+			for i in mini(animals.size(),int(c.job.hunt[key])):
 				animals[i].damage(1000)
 				check(game.level==number,"Finish is deferred until damage resolves")
 		check(c.items.size()==int(c.job.sites)+int(c.job.search),"Hunts create no retrieval items")
@@ -57,7 +67,7 @@ func run() -> void:
 		check(game.level==(30 if number==30 else number+1),"Correct next wave %d"%number)
 		print("WAVE ",number," checked")
 	# Optional encounters never enter quotas; every event dispatch path executes.
-	for event in ["wolves","carcass_pack","scent_pack","migration","crossfire","patrol","scout","pursuit","bear","bear_claim","fog","rain","wind","fever"]:
+	for event in ["snowmen","wolves","carcass_pack","scent_pack","migration","crossfire","patrol","scout","pursuit","bear","bear_claim","fog","rain","wind","fever"]:
 		start(17); await process_frame
 		var total: int=game.wave_total
 		c.event=event; c.warn_event(); c.launch_event()
@@ -113,8 +123,10 @@ func run() -> void:
 	game.nodes_in_group("wildlife").filter(func(a): return a.species=="deer")[0].damage(1000)
 	game.progress.money=1234; game.progress.owned.assign([0,1]); game.damage_player(10000)
 	await process_frame
-	check(game.level==1 and game.progress.money==1234 and game.progress.owned==[0],"Death resets wave and weapons, keeps wallet")
+	check(game.level==1 and game.progress.money==1234 and game.progress.owned==[0,1],"Last inventory remains until the new run starts")
 	check(game.mode=="dead" and game.health==0,"Queued completion cannot revive a same-frame death")
+	game.start_run()
+	check(game.progress.money==0 and game.progress.owned==[0] and game.rituals.boons.is_empty(),"Next run resets wallet, inventory and powers after wipe")
 	for suffix in ["",".bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(game.progress.save_path+suffix))
 	print("CAMPAIGN / ",checks," checks / ",failures," failures")
 	game.queue_free(); await process_frame; quit(1 if failures else 0)

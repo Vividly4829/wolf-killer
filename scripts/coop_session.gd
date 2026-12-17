@@ -516,6 +516,9 @@ func _process(delta: float) -> void:
 	for actor in game.nodes_in_group("campaign_threats"):
 		var record: Dictionary={"id":actor.get_instance_id(),"limbs":actor.limbs.snapshot() if actor.limbs else {},"p":actor.position,"yaw":actor.rotation.y,"health":actor.health,"max_health":actor.max_health,"appearance":actor.appearance_seed,"type":actor.species,"weapon":actor.raider_weapon,"dead":actor.dead,"mission":actor.get_meta("mission",false),"down":actor.reaction.down,"flinch":actor.reaction.flinch,"side":actor.reaction.side,"move":2.8 if not actor.route.is_empty() else 0.0,"alerted":actor.alerted,"reload":actor.cooldown>1.0,"attack":(actor.get("attack_windup")!=null and float(actor.get("attack_windup"))>0) or (actor.species=="legionary" and actor.cooldown>.85)}
 		if actor.get("ground_motion_speed")!=null: record.move=actor.ground_motion_speed
+		if actor.species=="snowman":
+			record.windup=actor.attack_windup
+			record.release=actor.release_left
 		if actor.species in ["santa","angel"]:
 			record.move=actor.flight_motion_speed
 			record.flight_state=actor.flight_state
@@ -667,6 +670,8 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 				node=preload("res://scripts/creeper_enemy.gd").new(); node.game=game
 			elif animal.type=="crow":
 				node=preload("res://scripts/crow_enemy.gd").new(); node.game=game
+			elif animal.type=="snowman":
+				node=preload("res://scripts/snowman.gd").new(); node.game=game
 			elif animal.type in ["armoured_polar_bear","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"]:
 				node=preload("res://scripts/armoured_polar_bear.gd").new() if animal.type=="armoured_polar_bear" else preload("res://scripts/headless_horseman.gd").new() if animal.type=="headless_horseman" else preload("res://scripts/gringe.gd").new() if animal.type=="gringe" else preload("res://scripts/pumpkin_man.gd").new() if animal.type=="pumpkin_man" else preload("res://scripts/seasonal_enemy.gd").new() if animal.type in ["sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"] else preload("res://scripts/supernatural_actor.gd").new() if animal.type in ["angel","devil"] else preload("res://scripts/period_soldier.gd").new() if animal.type in ["confederate","nazi"] else preload("res://scripts/musketeer.gd").new() if animal.type=="musketeer" else preload("res://scripts/legionary.gd").new() if animal.type=="legionary" else preload("res://scripts/campaign_threat.gd").new()
 				node.game=game; node.species=animal.type
@@ -687,6 +692,11 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			node.position = animal.p
 			node.rotation.y = animal.yaw
 		apply_animal_life(node,animal)
+		if animal.type=="snowman":
+			node.ground_motion_speed=float(animal.move)
+			node.attack_windup=float(animal.get("windup",0))
+			node.release_left=float(animal.get("release",0))
+			node.update_motion()
 		if animal.type=="armoured_polar_bear": node.apply_network_motion(float(animal.get("move",0)))
 		if animal.type=="creeper":
 			node.apply_network_fuse(str(animal.get("creeper_state","idle")),float(animal.get("fuse_progress",0)))
@@ -701,7 +711,7 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			node.model.get_child(0).set_process(not node.dead)
 		if animal.type=="musketeer": node.model.get_child(0).reloading=animal.get("reload",false)
 		if animal.type=="wolf" and node.werewolf: node.model.set_process(not node.dead)
-		if animal.type not in ["creeper","crow","wolf","armoured_polar_bear","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"]:
+		if animal.type not in ["creeper","crow","snowman","wolf","armoured_polar_bear","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"]:
 			node.aquatic = animal.get("aquatic",false)
 			if animal.get("bleed",0)>0 and not node.aquatic and clock-float(node.get_meta("last_trail",-10))>.55:
 				game.gore.blood_pool(node.position,.13)
@@ -726,7 +736,10 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			game.add_child(visual)
 			var catalog = preload("res://scripts/weapon_catalog.gd")
 			var field_id: int={"throwing_knife":18,"throwing_axe":19,"hunting_spear":20,"iron_grenade":24,"dynamite":25}.get(projectile.type,-1)
-			if projectile.type=="enemy_present":
+			if projectile.type=="enemy_snowball":
+				visual.set_meta("snowball",true)
+				visual.add_child(preload("res://scripts/snowball_projectile.gd").make_visual())
+			elif projectile.type=="enemy_present":
 				visual.add_child(preload("res://scripts/present_projectile.gd").make_visual())
 			elif field_id>=0:
 				var model: Dictionary = preload("res://scripts/weapon_model_builder.gd").new().build(field_id)
@@ -751,7 +764,12 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			var up:=Vector3.FORWARD if absf(projectile.v.normalized().dot(Vector3.UP))>.98 else Vector3.UP
 			bolt_replicas[id].look_at(projectile.p+projectile.v,up)
 	for id in bolt_replicas.keys():
-		if not seen.has(id): bolt_replicas[id].queue_free(); bolt_replicas.erase(id)
+		if seen.has(id): continue
+		var bolt: Node3D=bolt_replicas[id]
+		if bolt.has_meta("snowball") and game.is_playing():
+			preload("res://scripts/snowball_projectile.gd").puff(game,bolt.global_position)
+		bolt.queue_free()
+		bolt_replicas.erase(id)
 func submit_shot(origin: Vector3,direction: Vector3,weapon: int,serial: int,secondary: bool = false) -> void:
 	send_to(1,"shoot",[origin,direction,weapon,serial,secondary])
 @rpc("any_peer","reliable")
@@ -791,7 +809,12 @@ func shoot(origin: Vector3,direction: Vector3,weapon: int,serial: int,secondary:
 	current_serial = -1
 func explosion_hit(id: int,amount: float) -> float:
 	if client() or not game.is_playing() or not is_finite(amount) or amount<=0: return 0.0
-	amount*=game.rituals.factor("blast_resistance",id)
+	return impact_hit(id,amount*game.rituals.factor("blast_resistance",id))
+
+# The existing blast_hurt message applies ordinary health damage without
+# causing bleeding. Apply source-specific resistance only on the host.
+func impact_hit(id: int,amount: float) -> float:
+	if client() or not game.is_playing() or not is_finite(amount) or amount<=0: return 0.0
 	if id==1:
 		var before: float=game.health
 		game.damage_player(amount)

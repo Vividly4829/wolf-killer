@@ -129,7 +129,7 @@ func record(report: Dictionary, shot_serial: int = -1) -> void:
 	if entry.is_empty(): return
 	# Play on newly received hits only, never while browsing or replaying history.
 	# One wet impact per animal per shot keeps shotgun pellets from clipping.
-	if report.get("species","wolf")!="target" and float(report.get("damage",0))>0:
+	if report.get("species","wolf") not in ["target","snowman"] and float(report.get("damage",0))>0:
 		var sounded: Array = entry.get("impact_sound_targets",[])
 		var target_id: int = int(report.get("target_uid",0))
 		if not sounded.has(target_id):
@@ -165,7 +165,7 @@ func _process(delta: float) -> void:
 	replay.tick(delta,visible)
 	var shown: Array[Dictionary]=target_reports(displayed().reports)
 	var blast: bool=displayed().trajectories.any(func(path): return path.has("blast"))
-	wildlife.visible=not blast and not shown.is_empty() and str(shown.back().get("species","")) in ["deer","moose","duck","goose","mink","bear","armoured_polar_bear","rabbit","wererabbit","crow","creeper","headless_horseman"]
+	wildlife.visible=not blast and not shown.is_empty() and str(shown.back().get("species","")) in ["deer","moose","duck","goose","mink","bear","armoured_polar_bear","rabbit","wererabbit","crow","creeper","snowman","headless_horseman"]
 	human.visible=not blast and not shown.is_empty() and str(shown.back().get("species","")) in ["hunter","raider","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe"]
 	xray.visible=not blast and not shown.is_empty() and str(shown.back().get("species","wolf"))in ["wolf","werewolf"]
 	front_views[0].visible=xray.visible; front_views[1].visible=human.visible; front_views[2].visible=wildlife.visible
@@ -203,7 +203,9 @@ func _draw() -> void:
 	box.set_corner_radius_all(5)
 	draw_style_box(box,Rect2(Vector2.ZERO,size))
 	var target_review: bool = not hits.is_empty() and hits.back().get("species","")=="target"
-	label_at(24,("SHOT %03d / FLIGHT REVIEW" if hits.is_empty() else "SHOT %03d / RANGE REVIEW" if target_review else "SHOT %03d / BONE X-RAY") % int(shown.serial),Color("eac28b"),16)
+	var snow: bool = not hits.is_empty() and hits.back().get("species","")=="snowman"
+	var title := "FLIGHT REVIEW" if hits.is_empty() else "RANGE REVIEW" if target_review else "SNOWMAN" if snow else "BONE X-RAY"
+	label_at(24,"SHOT %03d / %s" % [int(shown.serial),title],Color("eac28b"),16)
 	label_at(45,str(shown.caption),Color("e9e5dd"),12)
 	if target_review:
 		var center:=Vector2(205,115)
@@ -222,7 +224,8 @@ func _draw() -> void:
 		label_at(272,"%s  /  %.1f m to hit" % [shot.get("weapon","SHOT"),shot.get("distance",0.0)])
 		label_at(295,("%.1f ESTIMATED DAMAGE" % calculated) if target_review else damage_text(hits),Color("ff4545"),24)
 		if not target_review:
-			draw_string(font,Vector2(266,293),"%.0f cm tissue"%(float(shot.get("body_depth_m",shot.entry.distance_to(shot.end)))*100),HORIZONTAL_ALIGNMENT_LEFT,132,10,Color("ffb3a8"))
+			var depth := float(shot.get("body_depth_m",shot.entry.distance_to(shot.end)))*100
+			draw_string(font,Vector2(266,293),"%.0f cm %s"%[depth,"snow" if snow else "tissue"],HORIZONTAL_ALIGNMENT_LEFT,132,10,Color("ffb3a8"))
 		if shot.has("vital_cap"):
 			label_at(315,"VITAL IMPACT / %d HP cap / %.1f calculated"%[shot.vital_cap,calculated],Color("ffb3a8"),11)
 		else:

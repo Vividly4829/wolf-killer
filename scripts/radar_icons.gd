@@ -36,6 +36,12 @@ static func species_icon(canvas: Control,species: String,p: Vector2,c: Color) ->
 		canvas.draw_line(p+Vector2(4,-3),p+Vector2(7,-2),c,2)
 		canvas.draw_line(p+Vector2(-1,0),p+Vector2(-1,-5),c,3)
 		for side in [-1,1]: canvas.draw_line(p+Vector2(side*3,3),p+Vector2(side*4,6),c,1.5)
+	elif species=="snowman":
+		canvas.draw_circle(p+Vector2(0,3),4,c)
+		canvas.draw_circle(p+Vector2(0,-3),3,c)
+		canvas.draw_line(p+Vector2(-4,0),p+Vector2(4,0),Color("96eeff"),1.5)
+		canvas.draw_line(p+Vector2(0,-3),p+Vector2(5,-3),Color("ffad38"),1.6)
+		for y in [2,4]: canvas.draw_circle(p+Vector2(0,y),.9,Color("19212a"))
 	elif species=="gringe":
 		ellipse(canvas,p+Vector2(0,2),Vector2(4,4),c)
 		canvas.draw_colored_polygon(PackedVector2Array([p+Vector2(-5,-1),p+Vector2(0,-7),p+Vector2(5,-2)]),c)

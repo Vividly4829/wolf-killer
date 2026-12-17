@@ -1,5 +1,6 @@
 extends Node
 const BOONS := {
+	"snowman":{"name":"SNOW GUARD","effect":"snow_resistance","factor":.65,"description":"35% less snowball damage on the first stack"},
 	"gringe":{"name":"STOLEN MOMENTUM","effect":"sprint_speed","factor":1.1,"description":"10% faster sprinting; later stacks diminish"},
 	"creeper":{"name":"BLAST WARD","effect":"blast_resistance","factor":.75,"description":"25% less explosion damage; later stacks diminish"},
 	"pumpkin_man":{"name":"HARVEST MENDING","effect":"bandage","factor":.75,"description":"25% shorter bandaging; later stacks diminish"},
@@ -203,7 +204,7 @@ func _process(delta: float) -> void:
 		else:
 			var entries: Dictionary=hunter.get_meta("ritual_boons",{}); entries[species]=int(entries.get(species,0))+1; hunter.set_meta("ritual_boons",entries)
 			game.coop.send_to(peer,"ritual_boon",[species,expiry])
-		game.gore.blood_pool(target.position,.7)
+		if species!="snowman": game.gore.blood_pool(target.position,.7)
 		if target is IslandWolf: target.damage(target.health+1)
 		else: target.damage(target.health+1,true)
 
@@ -263,6 +264,7 @@ func status_entries() -> Array[Dictionary]:
 			"reload":"%d%% shorter reloads"%bonus,
 			"bandage":"%d%% shorter bandaging"%bonus,
 			"blast_resistance":"%d%% less explosion damage"%bonus,
+			"snow_resistance":"%d%% less snowball damage"%bonus,
 			"struggle":"+%d%% struggle escape speed"%bonus,
 			"accuracy":"%d%% less weapon spread"%bonus
 		}[effect]

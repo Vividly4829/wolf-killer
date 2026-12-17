@@ -124,6 +124,7 @@ func begin() -> void:
 
 static func encounter_choices(level: int) -> Array:
 	var choices: Array=["wolves","wolves","patrol","bear","sinterklaas","santa","zombies","crows"]
+	if level>=2 and level<30: choices.append("snowmen")
 	if level>=3: choices.append("pumpkins")
 	if level>=4: choices.append("creepers")
 	if level>=5: choices.append("gringes")
@@ -135,6 +136,9 @@ static func encounter_choices(level: int) -> Array:
 
 static func gringe_army_size(level: int,players: int) -> int:
 	return mini(12,6+maxi(0,level-5)/6+maxi(0,players-1))
+
+static func snowman_army_size(level: int,players: int) -> int:
+	return mini(10,5+maxi(0,level-2)/8+maxi(0,players-1))
 
 static func polar_bear_patrol_size(level: int,players: int) -> int:
 	return mini(3,1+(1 if level>=24 else 0)+(1 if players>=3 else 0))
@@ -200,7 +204,18 @@ func spawn_pack(count: int,center: Vector3,mission: bool) -> void:
 		spawn_wolf(center+Vector3(rng.randf_range(-6,6),0,rng.randf_range(-6,6)),false,mission,pack_serial)
 		round_wolves_spawned+=1
 func spawn_threat(species: String,p: Vector3,mission: bool) -> Node3D:
-	var actor=preload("res://scripts/armoured_polar_bear.gd").new() if species=="armoured_polar_bear" else preload("res://scripts/headless_horseman.gd").new() if species=="headless_horseman" else preload("res://scripts/gringe.gd").new() if species=="gringe" else preload("res://scripts/creeper_enemy.gd").new() if species=="creeper" else preload("res://scripts/pumpkin_man.gd").new() if species=="pumpkin_man" else preload("res://scripts/crow_enemy.gd").new() if species=="crow" else preload("res://scripts/seasonal_enemy.gd").new() if species in preload("res://scripts/seasonal_enemy.gd").SPECIES else Threat.new()
+	var actor: Node3D
+	match species:
+		"snowman": actor=preload("res://scripts/snowman.gd").new()
+		"armoured_polar_bear": actor=preload("res://scripts/armoured_polar_bear.gd").new()
+		"headless_horseman": actor=preload("res://scripts/headless_horseman.gd").new()
+		"gringe": actor=preload("res://scripts/gringe.gd").new()
+		"creeper": actor=preload("res://scripts/creeper_enemy.gd").new()
+		"pumpkin_man": actor=preload("res://scripts/pumpkin_man.gd").new()
+		"crow": actor=preload("res://scripts/crow_enemy.gd").new()
+		_:
+			const Seasonal = preload("res://scripts/seasonal_enemy.gd")
+			actor=Seasonal.new() if species in Seasonal.SPECIES else Threat.new()
 	actor.game=game; actor.species=species; actor.set_meta("mission",mission)
 	game.add_child(actor); actor.position=reachable(p); actor.home=actor.position
 	if species=="santa" and not actor.place_in_clear_air(actor.position+Vector3.UP*13.0):
@@ -315,6 +330,7 @@ func warn_event() -> void:
 	warned=true; event_at=elapsed; event_origin=encounter_point()
 	var cues={"creepers":"Green shapes creep through the trees. When they hiss, run or find solid cover.","pumpkins":"Lantern faces glow between the trees. Two pumpkin men approach; sidestep their charge.","crows":"A chorus of caws! Red-eyed crows circle overhead. Watch their wings before each dive.","sinterklaas":"Bells and boots! Sinterklaas and his Piet helpers are approaching.","santa":"Ho ho ho! A flying sleigh approaches. Watch for slow falling presents.","zombies":"Groans drift through the trees. A wave of zombies is approaching.","confederates":"Four grey-coated soldiers are moving through the woods.","nazis":"An enemy patrol is approaching. Four soldiers; find cover.","wererabbit":"Something heavy bounds through the undergrowth. Those are not ordinary rabbits.","musketeers":"Boots march in time. A line of shakos and musket barrels emerges from the trees.","legionaries":"Metal rattles beyond the trees. A line of red shields approaches.","werewolf":"A harsh, unnatural roar echoes through the trees.","wolves":"A distant howl. Something is moving beyond the trees.","carcass_pack":"Wolves are calling near the hunting grounds.","scent_pack":"Howls drift along your trail. Wolves are following the hunt.","migration":"Answering howls: the packs are moving.","crossfire":"Gunfire has drawn distant howls.","patrol":"Bootsteps and voices carry from another shore.","scout":"A returning scout whistles in the distance.","pursuit":"Shouts behind you. The camp has noticed the theft.","bear":"Heavy tracks and disturbed brush near the cabins.","bear_claim":"A low bellow carries from the carcass trail.","fog":"Mist is rolling in from the water.","rain":"Dark clouds gather. Rain is coming.","wind":"The wind is rising across the water.","fever":"A chill and a cough. You may be developing a fever."}
 	cues["gringes"]="Crooked bells and marching boots! A Gringe army approaches with stolen gifts. Watch for raised arms, then dodge their swings."
+	cues["snowmen"]="Snowman army incoming! When they raise their mittens, sidestep the snowballs or duck behind cover."
 	cues["armoured_polar_bears"]="Heavy steel rattles in the trees. Armoured polar bears approach! Aim for their exposed heads, legs or rear; heavy penetrating rounds weaken the plates."
 	announce(cues.get(event,"Something moves in the distance."))
 	if event in ["wolves","carcass_pack","scent_pack","migration","crossfire"]:
@@ -332,6 +348,13 @@ func launch_event() -> void:
 	# Recheck distance after the warning in case a player approached the clue.
 	if not distant_from_hunters(event_origin,30): event_origin=encounter_point()
 	match event:
+		"snowmen":
+			if game.level<2 or game.level>=30: return
+			for i in snowman_army_size(game.level,1+game.coop.avatars.size()):
+				var offset:=Vector3((i%3-1)*3.2,0,(i/3)*2.8)
+				var snowman=spawn_threat("snowman",event_origin+offset,false)
+				snowman.army_slot=i
+				snowman.march()
 		"armoured_polar_bears":
 			if game.level<18 or game.level==30: return
 			for i in polar_bear_patrol_size(game.level,1+game.coop.avatars.size()):

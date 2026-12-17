@@ -21,6 +21,7 @@ func species_name() -> String:
 	return "werewolf" if animal is IslandWolf and animal.werewolf else "wolf" if animal is IslandWolf else str(animal.get("species"))
 func pain_voice() -> void:
 	var species:=species_name()
+	if species=="snowman": return
 	var sound:= "wolf_hurt" if species in ["wolf","werewolf"] else "bear_growl" if species in ["bear","armoured_polar_bear"] else "hurt" if species=="creeper" else "gun_pain_1" if species in ["raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"] else species+"_hurt"
 	animal.game.sounds.play_at(sound,animal.position,-7,randf_range(.92,1.08))
 	if animal.game.coop.active and not animal.game.coop.client(): animal.game.coop.broadcast_voice(sound,animal.position,-7,1.0)
@@ -79,6 +80,7 @@ func _process(delta: float) -> void:
 		"crow": height=.30; width=.18
 		"moose": height=1.5; width=.55
 		"armoured_polar_bear": height=.9; width=.55
+		"snowman": height=.9; width=.45
 		"rabbit": height=.40; width=.36
 		"wererabbit": height=.88; width=.79
 		"werewolf": height=1.3; width=.45

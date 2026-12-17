@@ -1,5 +1,11 @@
 # Wolf Island release notes
 
+## 0.2.9 — Snowman army
+
+- Added an optional encounter on levels 2–29. A six-second warning precedes a group of five to ten snowmen, scaled to the level and party size.
+- Snowmen raise a mitten for 0.8 seconds, then lob snowballs at a fixed spot. A direct hit deals 8 damage before resistance and causes no bleeding. Snow Guard cuts that damage by 35% on the first stack.
+- Added six outfits, a radar icon, snow impact effects and a snowman silhouette in shot review. The host decides hits for local and online hunters.
+
 ## 0.2.8 — Christmas at the lighthouse
 
 - Added trees and presents to the terrace and living room, stockings by the stove, wreaths by the bed and doors, and strings of lights along the rooflines.

@@ -1,8 +1,8 @@
-# Windows build — 0.2.8
+# Windows build — 0.2.9
 
 [WolfIsland-Windows-x64.zip](WolfIsland-Windows-x64.zip)
 
-This build adds Christmas decorations inside and outside the main house and lighthouse. The trees, presents and stockings are decorative and leave your inventory and progress unchanged.
+A snowman army can turn up during levels 2–29. Sidestep when a mitten goes up or move behind solid cover. Everyone should use the same build to see the new enemies and their snowballs.
 
 For two players on one PC and a friend online, install this version on both PCs. Connect a controller and choose **2 LOCAL + ONLINE FRIENDS**. Press **RESUME** to play while hosting starts. Share **COPY INTERNET INVITE** from Player 1’s pause menu. Your friend pastes the complete link into **JOIN**.
 

@@ -2,6 +2,12 @@
 
 **[Download the Windows game](https://github.com/Vividly4829/wolf-killer/raw/refs/heads/main/releases/windows/WolfIsland-Windows-x64.zip)** — extract the ZIP and run **WolfIsland.exe**. No Godot installation is needed for this build. [Build details and checksums](releases/windows/README.md).
 
+## Snowman army — version 0.2.9
+
+Five to ten snowmen can join a hunt on levels 2–29. Their raised mittens tell you when to move. Each snowball flies toward the spot where you stood at the start of the throw. Sidestep or use cover to avoid the hit. The army is optional and leaves the mission quota unchanged.
+
+An incapacitated snowman can grant **Snow Guard**. The first stack cuts snowball damage by 35%. Further stacks have diminishing returns.
+
 ## Christmas at the lighthouse — version 0.2.8
 
 Look for the two Christmas trees on the terrace and in the living room. Four stockings hang by the stove, and paper stars light the tower windows. The decorations appear in every season, including in split screen and online play.
