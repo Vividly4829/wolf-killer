@@ -31,3 +31,7 @@ Tests use isolated profiles and separate processes on the same Windows PC. Live 
 Run the real routes with `python tools/run_mixed_websocket.py --transport backup`, `--transport auto --smoke`, `--transport public --smoke` or `--transport enet`. The public tests start temporary sessions and use a host and guest on this PC. Test connections, temporary invite files and markers are released on exit. Local test images and logs are ignored by Git.
 
 The public test host logged an mbedTLS `-0x6c00` diagnostic when remote guests deliberately closed their connections. The host removed those players, accepted a replacement and completed the remaining checks. All five processes exited 0. Public servers can also refuse an allocation temporarily. The game retries transient failures up to three times and keeps the pending Cloudflare route alive when available.
+
+## Windows release
+
+Godot 4.6.2 exported the Windows x64 build from source commit `ca94afa`. Import, deterministic navigation validation, release export, archive CRCs, SHA-256 checks against the ZIP and embedded executable, and the packaged relay-script inventory all passed. The packaged executable reports `0.2.7.0`. Its 120-frame headless QA startup exited 0 without script errors, with the existing ObjectDB cleanup warning on forced exit. The [build manifest](../../releases/windows/build.json) contains the full source commit and checksums.
