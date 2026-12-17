@@ -4,6 +4,8 @@
 
 Includes split-screen hosting with online friends, four Christmas hat colors and late-level armoured polar bears, plus the 0.2.5 run resets, Gringe armies, Horseman boss and flying-enemy optimizations. See [validation and co-op instructions](../../qa/holiday-coop/README.md).
 
+**Split screen + a friend:** choose **2 LOCAL + ONLINE FRIENDS**, then share P1's pause-menu invite. Public hosting waits up to three minutes for the relay address. Public-internet validation hit relay DNS failures; mixed networking passed local WebSocket/LAN checks. Details are in the validation report above.
+
 1. Download and extract the ZIP.
 2. Double-click **WolfIsland.exe**.
 

@@ -120,6 +120,13 @@ func run() -> void:
 	check(guest.health==70,"controller coffee refill cooldown prevents repeated healing")
 	await create_timer(.25).timeout
 	check(guest.health==70 and host.coop.avatars[guest_id].health==70,"coffee healing survives position and health replication")
+	check(guest.player.position.distance_to(coffee_spot)<.01 and guest.near_shop(),"coffee replication preserves position inside the supply store")
+	# Nearby random loot intentionally takes priority over opening the store.
+	var cabin_loot: int=guest.world.houses.nearby(guest.player.position)
+	if cabin_loot>=0:
+		var cabin_drops: Array=host.world.houses.drops.duplicate()
+		cabin_drops[cabin_loot]=-1
+		host.world.houses.apply_drops(cabin_drops); guest.world.houses.apply_drops(cabin_drops)
 	tap(JOY_BUTTON_Y)
 	check(guest.mode=="shop" and host.mode=="playing","controller opens store inside a neighboring cabin")
 	tap(JOY_BUTTON_B)
@@ -178,9 +185,27 @@ func run() -> void:
 	check(guest.player.position.distance_to(guest.fast_travel.points[1])<.5,"pose validation preserves fast travel arrival")
 	tap(JOY_BUTTON_Y); check(guest.fast_travel.opened,"controller travel can reopen after released Y")
 	tap(JOY_BUTTON_B)
-	# Local mode cannot turn into an online host or client, even via direct calls.
-	host.coop.host_session(); guest.coop.join_session("127.0.0.1")
-	check(host.coop.peer_id()==1 and guest.coop.peer_id()==2 and host.mode=="playing" and guest.mode=="playing","online host/join requests cannot replace the local session")
+	# P1 can add online hosting to this running keyboard/controller session.
+	var port_probe:=ENetMultiplayerPeer.new()
+	for attempt in 20:
+		host.coop.port=randi_range(33000,55000)
+		if port_probe.create_server(host.coop.port,1)==OK: break
+	check(port_probe.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED,"hybrid input test reserves an available UDP port")
+	port_probe.close()
+	var before_hosting: Dictionary={"generation":host.coop.generation,"level":host.level,"host_money":host.progress.money,"guest_money":guest.progress.money,"host_powers":host.rituals.boons.duplicate(true),"guest_powers":guest.rituals.boons.duplicate(true)}
+	var local_avatar=host.coop.avatars[2]
+	host.coop.host_session()
+	check(host.coop.network_hosting() and host.multiplayer.multiplayer_peer is ENetMultiplayerPeer,"P1 opens a real online listener beside the existing local seat")
+	check(host.coop.peer_id()==1 and guest.coop.peer_id()==2 and host.coop.avatars[2]==local_avatar and host.mode=="playing" and guest.mode=="playing","opening hosting preserves both local identities, avatar and gameplay modes")
+	check(host.coop.generation==before_hosting.generation and host.level==before_hosting.level and host.progress.money==before_hosting.host_money and guest.progress.money==before_hosting.guest_money and host.rituals.boons==before_hosting.host_powers and guest.rituals.boons==before_hosting.guest_powers,"opening hosting preserves current run and both personal profiles")
+	guest.coop.join_session("127.0.0.1")
+	check(guest.multiplayer.multiplayer_peer is OfflineMultiplayerPeer and guest.coop.peer_id()==2 and guest.coop.local_partners.get(1)==host.coop and guest.mode=="playing","P2 cannot leave the split session to join a different host")
+	keyboard.pressed=true; Input.parse_input_event(keyboard.duplicate())
+	axis.axis=JOY_AXIS_LEFT_X; axis.axis_value=1; Input.parse_input_event(axis.duplicate()); Input.flush_buffered_events()
+	check(host.player.key_held(KEY_W) and not guest.player.key_held(KEY_W) and guest.player.pad_move().x>.9 and host.player.controller_device==-1,"keyboard and controller remain independent while online hosting is open")
+	keyboard.pressed=false; axis.axis_value=0; Input.parse_input_event(keyboard.duplicate()); Input.parse_input_event(axis.duplicate()); Input.flush_buffered_events()
+	host.coop.stop_network_host()
+	check(host.multiplayer.multiplayer_peer is OfflineMultiplayerPeer and host.coop.active and guest.coop.active and host.coop.avatars[2]==local_avatar and host.coop.generation==before_hosting.generation,"closing online access keeps the existing local session running")
 	# A fallen teammate revives when the survivor completes the shared hunt.
 	host.set_process(false); guest.set_process(false)
 	host.campaign.set_process(false)

@@ -96,7 +96,10 @@ func run_host() -> void:
 	if transport=="enet": game.coop.port=port; game.coop.host_session()
 	elif transport=="public":
 		game.coop.internet.host()
-		if not check(await wait_for(func(): return not game.coop.internet.invite.is_empty(),240),"production public relay invite opens for split host"): return
+		var ready:=await wait_for(func(): return not game.coop.internet.invite.is_empty() or not game.coop.connection_error.is_empty(),240)
+		if not check(ready and not game.coop.internet.invite.is_empty(),"production public relay invite opens for split host"):
+			print("TRANSPORT_DIAGNOSTIC ",game.coop.connection_error)
+			return
 		var invite_file:=FileAccess.open(marker_root+"/invite.txt",FileAccess.WRITE)
 		invite_file.store_string(game.coop.internet.invite); invite_file.close()
 		game.set_mode("playing") # The host's normal Resume action after copying its invite.
