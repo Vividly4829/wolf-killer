@@ -49,15 +49,10 @@ func build_raider() -> void:
 		for i in 7:
 			character.segment(character.torso,Vector3(-.2+i*.065,.05,-.151),Vector3(-.2+i*.065,.55,-.151),.002,.002,character.materials.trim)
 	else:
-		var ivory: Material=character.materials.coat
-		character.segment(character.torso,Vector3(0,.20,0),Vector3(0,-.45,0),.23,.34,ivory)
-		character.panel(character.torso,Vector3(0,.09,-.21),Vector3(.48,.05,.035),character.materials.trim)
+		preload("res://scripts/festival_art.gd").attach(character.torso,"Linen")
 		for side in [-1,1]:
 			var wing:=Node3D.new(); wing.position=Vector3(side*.20,1.35,-.12); model.add_child(wing); wings.append(wing)
-			for feather in 10:
-				var end:=Vector3(side*(.5+feather*.095),.45-feather*.11,-.08)
-				var feather_mesh:=character.oval(wing,end*.60,Vector3(.10,end.length()*.56,.035),ivory)
-				feather_mesh.quaternion=Quaternion(Vector3.UP,end.normalized())
+			preload("res://scripts/festival_art.gd").attach(wing,"FlightL" if side<0 else "FlightR")
 		var gold:=character.mat("gold",Color("ecbe54"))
 		for i in 24:
 			character.segment(model,Vector3(cos(i*TAU/24)*.23,2.08,sin(i*TAU/24)*.23),Vector3(cos((i+1)*TAU/24)*.23,2.08,sin((i+1)*TAU/24)*.23),.016,.016,gold)

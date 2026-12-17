@@ -26,43 +26,13 @@ func _ready() -> void:
 	# CabinServices places coffee on the tower armory shelf.
 
 func add_coffee(tea: Vector3) -> void:
-	var cup := MeshInstance3D.new()
-	cup.name = "CoffeeCup%d"%get_child_count()
-	var ceramic := CylinderMesh.new()
-	ceramic.top_radius = .066
-	ceramic.bottom_radius = .045
-	ceramic.height = .11
-	cup.mesh = ceramic
-	cup.position = tea
-	cup.material_override = world._solid_material(Color("e4d9bc"))
+	var cup: Node3D=preload("res://assets/models/props/coffee_set.glb").instantiate()
+	cup.name="CoffeeSet%d"%get_child_count()
+	cup.position=tea
+	# Keep the existing visible-cup marker at the exact interaction coordinate.
+	var body: MeshInstance3D=cup.find_children("*","MeshInstance3D",true,false)[0]
+	body.name="CoffeeCup%d"%get_child_count()
 	add_child(cup)
-	var handle := MeshInstance3D.new()
-	var ring := TorusMesh.new()
-	ring.inner_radius = .023
-	ring.outer_radius = .039
-	handle.mesh = ring
-	handle.position = tea+Vector3(.068,0,0)
-	handle.rotation.x = PI/2
-	handle.material_override = cup.material_override
-	add_child(handle)
-	var saucer := MeshInstance3D.new()
-	var disk := CylinderMesh.new()
-	disk.top_radius = .10
-	disk.bottom_radius = .085
-	disk.height = .01
-	saucer.mesh = disk
-	saucer.position = tea+Vector3.DOWN*.054
-	saucer.material_override = cup.material_override
-	add_child(saucer)
-	var drink := MeshInstance3D.new()
-	var surface := CylinderMesh.new()
-	surface.top_radius = .057
-	surface.bottom_radius = .057
-	surface.height = .005
-	drink.mesh = surface
-	drink.position = tea+Vector3.UP*.056
-	drink.material_override = world._solid_material(Color("633017"))
-	add_child(drink)
 	var steam := GPUParticles3D.new()
 	steam.name = "CoffeeSteam%d"%get_child_count()
 	steam.position = tea+Vector3.UP*.08

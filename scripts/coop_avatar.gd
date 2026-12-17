@@ -17,6 +17,10 @@ var character: Node3D
 var previous_position:=Vector3.INF
 var rendered_speed:=0.0
 var jump_height:=0.0
+var label_slot:=-1
+var label_seconds:=-2
+var fall: RefCounted
+var step_travel:=0.0
 func equip(index: int) -> void:
 	if index<0:
 		weapon_index=-1
@@ -63,28 +67,50 @@ static func hitbox(parent: Node3D,id: int) -> Area3D:
 
 func _process(delta: float) -> void:
 	var remaining: float=get_parent().coop.revive_seconds_left(peer_id) if health<=0 else 0.0
-	status_label.text="P%d / "%player_slot+(("DOWN / REVIVE %ds"%ceili(remaining) if remaining>0 else "DOWN / PAID REVIVE") if health<=0 else "HUNTER")
-	status_label.modulate=Color("ffbb77") if health<=0 else preload("res://scripts/christmas_hat.gd").color_for(player_slot)
+	var seconds:=ceili(remaining) if health<=0 else -1
+	if seconds!=label_seconds or label_slot!=player_slot:
+		label_seconds=seconds
+		label_slot=player_slot
+		status_label.text="P%d / "%player_slot+(("DOWN / REVIVE %ds"%seconds if seconds>0 else "DOWN / PAID REVIVE") if health<=0 else "HUNTER")
+		status_label.modulate=Color("ffbb77") if health<=0 else preload("res://scripts/christmas_hat.gd").color_for(player_slot)
 	if is_instance_valid(weapon): weapon.visible=health>0 and not is_climbing
 	if not previous_position.is_finite(): previous_position=position
-	var moved:=Vector2(position.x-previous_position.x,position.z-previous_position.z).length()/maxf(delta,.001)
+	if health<=0:
+		if not fall:
+			settle_downed()
+			step_travel = 0
+			fall = preload("res://scripts/ragdoll_pose.gd").new()
+			fall.start(character,get_parent(),Transform3D.IDENTITY,.89,.26,-1.0 if peer_id%2 else 1.0)
+		fall.advance(delta)
+		previous_position=position
+		return
+	if fall:
+		fall.restore()
+		fall=null
+	var distance:=Vector2(position.x-previous_position.x,position.z-previous_position.z).length()
+	if distance>0 and distance<3.0 and not is_climbing and jump_height<.04 and not get_meta("cat_riding",false):
+		step_travel+=distance
+		if step_travel >= (1.22 if is_crouching else 1.78):
+			step_travel=0
+			var game=get_parent()
+			if game.get("sounds") and game.sounds.has_method("surface_at") and not game.coop.local_partners.has(peer_id) and (not game.get("boats") or game.boats.occupied(peer_id)<0) and game.player.position.distance_squared_to(position)<400:
+				game.sounds.footstep_at(position,game.sounds.surface_at(game.world,position),.39 if is_crouching else 1.0)
+	elif distance>=3: step_travel=0
+	var moved:=distance/maxf(delta,.001)
 	rendered_speed=lerpf(rendered_speed,minf(10,moved),1-exp(-delta*8))
 	previous_position=position
 	character.seated=bool(get_meta("cat_riding",false))
 	character.airborne=jump_height>.06 and not is_climbing
 	character.climbing=is_climbing and health>0
 	character.set_motion(maxf(rendered_speed,_actual_speed) if health>0 else 0,is_crouching,true,mauling!=0)
-	if health<=0: settle_downed()
 	character.position.x=lerpf(character.position.x,0,1-exp(-delta*16))
 	character.position.z=lerpf(character.position.z,0,1-exp(-delta*16))
-	character.position.y=lerpf(character.position.y,.32 if health<=0 else 0.0,1-exp(-delta*12))
+	character.position.y=lerpf(character.position.y,0.0,1-exp(-delta*12))
 	area.position.y=0.0
 	area.scale.y=.75 if is_crouching else 1.0
 	if is_instance_valid(weapon):
 		weapon.position.x=.16+character.position.x; weapon.position.z=-.27+character.position.z
 		weapon.position.y=lerpf(weapon.position.y,(.78 if is_crouching else 1.15)+character.position.y,1-exp(-delta*12))
-	character.set_process(health>0)
-	character.rotation.z=lerp_angle(character.rotation.z,1.4 if health<=0 else 0,1-exp(-delta*6))
 
 func settle_downed() -> void:
 	var game=get_parent()
@@ -102,6 +128,7 @@ func settle_downed() -> void:
 
 func set_beast(value: bool) -> void:
 	if not is_instance_valid(character) or character.beast == value: return
+	fall=null
 	character.queue_free()
 	character=preload("res://scripts/field_character.gd").new(); character.beast=value
 	character.player_slot=player_slot
@@ -115,6 +142,7 @@ func set_player_slot(slot: int) -> void:
 	# Used when an authoritative roster first assigns a slot. Rebuild once so
 	# old baked hat colours cannot linger after a disconnect/rejoin.
 	var beast_value: bool=character.beast
+	fall=null
 	character.queue_free()
 	character=preload("res://scripts/field_character.gd").new()
 	character.beast=beast_value; character.player_slot=player_slot
@@ -125,4 +153,4 @@ func set_network_pose(point: Vector3,heading: float) -> void:
 	# Root stays authoritative for hits; smooth only the visible model.
 	var old:=character.global_position
 	position=point; rotation.y=heading
-	if old.distance_to(character.global_position)<4: character.global_position=old
+	if health>0 and not fall and old.distance_to(character.global_position)<4: character.global_position=old

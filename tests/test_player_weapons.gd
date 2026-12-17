@@ -3,11 +3,37 @@ extends SceneTree
 const PlayerScript = preload("res://scripts/player.gd")
 const Catalog = preload("res://scripts/weapon_catalog.gd")
 
+class GuardianStub extends Node:
+	func local_id() -> int: return 1
+	func occupied(_peer: int) -> int: return -1
+	func defend_against(_wolf: Node3D,_delta: float) -> bool: return false
+class RitualStub extends RefCounted:
+	func factor(_key: String) -> float: return 1.0
+	func channeling() -> bool: return false
+class WorldStub extends Node3D:
+	func is_safe_position(_p: Vector3) -> bool: return false
+class CoopStub extends Node:
+	var active:=false
+	func client() -> bool: return false
+
 class FlatNavigation extends RefCounted:
 	func move_position(point: Vector3, dx: float, dz: float) -> Vector3:
 		return Vector3(point.x + dx, 0.0, point.z + dz)
 
 class ControlGame extends Node3D:
+	var fast_travel: Node
+	var rituals:=RitualStub.new()
+	var world:=WorldStub.new()
+	var coop:=CoopStub.new()
+	var health:=100.0
+	var campaign: Node
+	var guardians:=GuardianStub.new()
+	var boats: Node
+	var split_session: Node
+	var hud: Node
+	var sounds: Node
+	var controller_device:=-1
+	func _ready() -> void: add_child(world); add_child(coop);add_child(guardians)
 	var mode := "playing"
 	var playing := true
 	var struggling := false
@@ -45,7 +71,7 @@ func run_checks() -> void:
 	player.configure(game, FlatNavigation.new())
 	player.set_physics_process(false)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	check(Catalog.WEAPONS.size() == 27, "All twenty-seven weapons are available to the controller")
+	check(Catalog.WEAPONS.size() == 38, "All thirty-eight weapons are available to the controller")
 	for index in Catalog.WEAPONS.size():
 		var data: Dictionary = Catalog.weapon(index)
 		game.weapon_index = index
@@ -53,7 +79,7 @@ func run_checks() -> void:
 		player.set_weapon(index)
 		player.pitch = -0.04
 		player.play_shot()
-		check(is_equal_approx(player._recoil, float(data.recoil)) and is_equal_approx(player.pitch, -0.04 - float(data.kick)), "Weapon %d uses its catalog recoil and camera kick" % index)
+		check(is_equal_approx(player._recoil_speed, minf(130,float(data.recoil)*73.0)) and is_equal_approx(player.pitch, -0.04 - float(data.kick)), "Weapon %d uses its catalog recoil spring impulse and unchanged camera kick" % index)
 		check(is_equal_approx(player.get_noise_level(), 0.16 if float(data.projectile_speed)>0 else 1.0), "Weapon %d has its intended crossbow/firearm noise level" % index)
 		var duration: float = data.reload
 		player.play_reload(duration)
@@ -81,7 +107,7 @@ func run_checks() -> void:
 	player.pitch = -0.04
 	player.play_shot()
 	var secondary_spec: Dictionary = Catalog.secondary_weapon()
-	check(is_equal_approx(player._recoil, float(secondary_spec.recoil)) and is_equal_approx(player.pitch, -0.04 - float(secondary_spec.kick)), "The LeMat shot barrel uses the main-owned secondary recoil and kick")
+	check(is_equal_approx(player._recoil_speed, minf(130,float(secondary_spec.recoil)*73.0)) and is_equal_approx(player.pitch, -0.04 - float(secondary_spec.kick)), "The LeMat shot barrel uses the main-owned secondary recoil impulse and kick")
 	game.reload_left = float(secondary_spec.reload)
 	player.play_reload(game.reload_left)
 	check(player.get_reload_stage() == str(secondary_spec.reload_stages[0]), "The LeMat secondary mode exposes its separate muzzle-loading stages")

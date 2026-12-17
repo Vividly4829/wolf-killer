@@ -42,10 +42,13 @@ func points(data: Dictionary) -> Array[Vector3]:
 	if data.has("skeleton"):
 		var skeleton: Skeleton3D=data.skeleton; var bone: int=data.bone
 		var start: Vector3=skeleton.global_transform*skeleton.get_bone_global_pose(bone).origin
-		var children:=skeleton.get_bone_children(bone)
-		var last:=bone
-		while not children.is_empty():
-			last=children[0]; children=skeleton.get_bone_children(last)
+		if not data.has("tip"):
+			var tip:=bone
+			var children:=skeleton.get_bone_children(tip)
+			while not children.is_empty():
+				tip=children[0]; children=skeleton.get_bone_children(tip)
+			data.tip=tip
+		var last: int=data.tip
 		var end: Vector3=skeleton.global_transform*skeleton.get_bone_global_pose(last).origin if last!=bone else start+Vector3.DOWN*.1
 		return [start,end]
 	var node: Node3D=data.nodes[0]
@@ -53,6 +56,9 @@ func points(data: Dictionary) -> Array[Vector3]:
 	var axis: Vector3=node.global_basis.z if node.scale.z>node.scale.y else node.global_basis.y
 	return [node.global_position+axis*.75,node.global_position-axis*.75]
 func _process(_delta: float) -> void:
+	# Replica hit shapes are absent. A network severing update still calls
+	# this explicitly, so idle clients do not visit every limb each frame.
+	if areas.is_empty() and severed.is_empty(): return
 	for zone in parts:
 		var data: Dictionary=parts[zone]
 		if severed.has(zone):
@@ -66,9 +72,11 @@ func _process(_delta: float) -> void:
 		var endpoints:=points(data); var a: Vector3=endpoints[0]; var b: Vector3=endpoints[1]
 		var area: Area3D=areas[zone]; area.global_position=(a+b)*.5
 		var capsule: CapsuleShape3D=area.get_child(0).shape
-		var height:=maxf(capsule.radius*2,a.distance_to(b)+capsule.radius*2)
+		var length:=a.distance_to(b)
+		var height:=length+capsule.radius*2
 		if absf(capsule.height-height)>.003: capsule.height=height
-		if a.distance_to(b)>.001: area.global_basis=Basis(Quaternion(Vector3.UP,(b-a).normalized()))
+		if length>.001: area.global_basis=Basis(Quaternion(Vector3.UP,(b-a)/length))
+	if animal.dead: set_process(false)
 func speed_factor() -> float:
 	return maxf(.12,1.0-severed.size()*.34-float(injuries.size())*.04)
 func hit(zone: String,amount: float,force: float,point: Vector3,direction: Vector3) -> Dictionary:

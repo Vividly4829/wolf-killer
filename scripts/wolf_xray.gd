@@ -23,7 +23,7 @@ func _ready() -> void:
 	camera.position = Vector3(0,.60,3) if front_view else Vector3(3,.87,.2)
 	camera.look_at(Vector3(0,.52,0))
 	bone = material(Color(.55,.89,1,.78))
-	var skin := preload("res://assets/wolf.glb").instantiate()
+	var skin := preload("res://assets/models/wolf_detailed.glb").instantiate()
 	skin.scale = Vector3.ONE*.27931
 	skin.position = Vector3(0,.00036,.06887)
 	scene.add_child(skin)

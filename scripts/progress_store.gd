@@ -97,6 +97,27 @@ func seal_progress() -> bool:
 	var absolute := ProjectSettings.globalize_path(save_path)
 	return DirAccess.copy_absolute(absolute, absolute + ".bak") == OK
 
+static func surviving_weapon_slots(inventory: Array) -> Array[int]:
+	# Copies and stored weapons count separately. Round losses up, preserving
+	# one starter and then the oldest acquisitions. -1 supplies a missing starter.
+	var kept: Array[int]=[inventory.find(0)]
+	var count:=maxi(1,floori(inventory.size()/2.0))
+	for slot in inventory.size():
+		if kept.size()>=count: break
+		if not kept.has(slot): kept.append(slot)
+	return kept
+
+func lose_half_weapons() -> Array[int]:
+	var kept:=surviving_weapon_slots(owned)
+	var survivors: Array[int]=[]
+	for slot in kept: survivors.append(owned[slot] if slot>=0 else 0)
+	owned=survivors
+	stowed.assign(stowed.filter(func(index):return owned.has(index)))
+	stowed.erase(0)
+	# Corrupt-primary recovery must not bring lost equipment back.
+	seal_progress()
+	return kept
+
 func earn(amount: int) -> void:
 	money = mini(2000000000, money + maxi(0, amount))
 	total_kills += 1

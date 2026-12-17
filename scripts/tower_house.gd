@@ -2,6 +2,7 @@ extends RefCounted
 ## Approved house geometry, with a separate game-only ground-floor navigation patch.
 const HOUSE: PackedScene = preload("res://assets/tower-house.glb")
 const METADATA_PATH := "res://assets/tower-house.json"
+static var _timber: ShaderMaterial
 static var _data: Dictionary = {}
 static var _architecture_mesh_cache: Dictionary = {}
 
@@ -109,6 +110,8 @@ static func add_to(world: Node3D) -> Node3D:
 	house.name = "ApprovedTowerHouse"
 	world.add_child(house)
 	_prepare(house)
+	# Trim is visual only. Keep the original openings and collision surfaces.
+	preload("res://scripts/festival_art.gd").attach(house,"ClapboardLips")
 	_add_access_floors(house)
 	preload("res://scripts/christmas_decor.gd").new().build(house, _cabin_transform())
 	return house
@@ -169,6 +172,12 @@ static func _prepare(node: Node) -> void:
 		# Authored vertex colors preserve white timber, dark slate, clear windows
 		# and the retained house. Do not apply the old red-cabin surface shader.
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if str(node.name).begins_with("TowerHouse_solid"):
+			if not _timber:
+				_timber = ShaderMaterial.new()
+				_timber.shader = preload("res://assets/models/weatherboards.gdshader")
+			node.material_override = _timber
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 		if not str(node.name).contains("foliage"):
 			node.create_trimesh_collision()
 	for child in node.get_children(): _prepare(child)

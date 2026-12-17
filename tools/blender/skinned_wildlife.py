@@ -1,0 +1,115 @@
+"""Refine the existing deer, mink and wolf skins without replacing their rigs.
+
+Preserves every named bone and animation track. Subdivision smooths the original
+anatomical silhouette; weighted, texture-coloured coat fibres add actual fur
+volume, deforming with the original skin. No runtime fur emitter is required.
+"""
+from pathlib import Path
+from random import Random
+from math import sin,cos,pi
+from mathutils import Vector
+import bpy
+ROOT=Path(__file__).resolve().parents[2]
+OUT=ROOT/'assets/models'; SOURCE=ROOT/'build/blender'
+OUT.mkdir(parents=True,exist_ok=True);SOURCE.mkdir(parents=True,exist_ok=True)
+R=Random(48193)
+
+def animate_mink():
+    arm=next(obj for obj in bpy.context.scene.objects if obj.type=='ARMATURE')
+    arm.animation_data_create();bpy.context.scene.render.fps=30
+    for name,frames,moving in [('Idle.001',60,False),('Run',24,True)]:
+        action=bpy.data.actions.new(name);arm.animation_data.action=action
+        for frame in range(0,frames+1,2):
+            phase=frame/frames*2*pi
+            for bone in arm.pose.bones:
+                bone.rotation_mode='XYZ';bone.rotation_euler=(0,0,0);bone.location=(0,0,0)
+                if bone.name.startswith(('Front','Back')) and moving:
+                    offset=0 if bone.name.endswith('_L')==bone.name.startswith('Front') else pi
+                    cycle=sin(phase+offset)
+                    bone.rotation_euler.x=cycle*(.46 if 'Paw' not in bone.name else -.25)
+                if bone.name=='Body':bone.location.z=abs(sin(phase))*(.014 if moving else .002)
+                if bone.name=='Head':bone.rotation_euler.x=sin(phase)*(.035 if moving else .016)
+                if bone.name.startswith('Tail'):bone.rotation_euler.z=sin(phase+int(bone.name[-1])*.7)*(.14 if moving else .07)
+                bone.keyframe_insert(data_path='rotation_euler',frame=frame,group=bone.name)
+                bone.keyframe_insert(data_path='location',frame=frame,group=bone.name)
+        track=arm.animation_data.nla_tracks.new();track.name=name;track.strips.new(name,0,action);track.mute=True
+        arm.animation_data.action=None
+    for bone in arm.pose.bones:bone.rotation_euler=(0,0,0);bone.location=(0,0,0)
+
+def vertex_colors(obj):
+    uv=obj.data.uv_layers.active
+    coords={}
+    for loop in obj.data.loops:
+        if loop.vertex_index not in coords:coords[loop.vertex_index]=uv.data[loop.index].uv.copy() if uv else Vector((0,0))
+    image=None
+    for material in obj.data.materials:
+        if not material or not material.use_nodes:continue
+        bsdf=next((n for n in material.node_tree.nodes if n.type=='BSDF_PRINCIPLED'),None)
+        if not bsdf:continue
+        for link in bsdf.inputs['Base Color'].links:
+            if link.from_node.type=='TEX_IMAGE':image=link.from_node.image;break
+        if image:break
+    if not image:return lambda index:(.3,.25,.19,1)
+    small=image.copy();small.scale(256,256);pixels=list(small.pixels)
+    def sample(index):
+        uv=coords[index];x=int((uv.x%1)*255);y=int((uv.y%1)*255);at=(y*256+x)*4
+        return tuple(pixels[at+i] for i in range(3))+(1,)
+    return sample
+
+def coat(obj,species):
+    if not obj.vertex_groups:return
+    count=1800 if species=='wolf' else 1200 if species=='deer' else 1000
+    length=max(obj.dimensions)*(.005 if species=='wolf' else .0025 if species=='deer' else .006)
+    sample=vertex_colors(obj);verts=[];faces=[];colors=[];weights=[];normals=[]
+    for i in range(count):
+        v=R.choice(obj.data.vertices)
+        if not v.groups:continue
+        color=sample(v.index)
+        if max(color[:3])<.035:continue # Wet eyes/nose retain a smooth surface.
+        normal=v.normal.normalized();flow=Vector((0,1,-.25));flow=(flow-normal*flow.dot(normal)).normalized()
+        if flow.length<.1:flow=normal.orthogonal().normalized()
+        side=normal.cross(flow).normalized();hair=length*R.uniform(.65,1.45);p=v.co+normal*length*.05
+        at=len(verts);verts.extend([p+side*hair*.17,p-side*hair*.17,p+flow*hair+normal*hair*.16])
+        faces.append((at,at+1,at+2));normals.extend([normal]*3)
+        for j in range(3):colors.append(tuple(min(1,c*(1.01 if j==2 else .99)) for c in color[:3])+(1,));weights.append([(g.group,g.weight) for g in v.groups])
+    mesh=bpy.data.meshes.new(obj.name+'Coat');mesh.from_pydata(verts,[],faces);mesh.update()
+    mesh.normals_split_custom_set_from_vertices(normals)
+    attr=mesh.color_attributes.new(name='Coat',type='FLOAT_COLOR',domain='POINT')
+    for dest,color in zip(attr.data,colors):dest.color=color
+    mesh.color_attributes.active_color=attr
+    fur=bpy.data.objects.new(obj.name+'FurSilhouette',mesh);bpy.context.scene.collection.objects.link(fur)
+    fur.parent=obj.parent;fur.matrix_local=obj.matrix_local.copy()
+    for group in obj.vertex_groups:fur.vertex_groups.new(name=group.name)
+    for index,groups in enumerate(weights):
+        for group,weight in groups:fur.vertex_groups[group].add([index],weight,'REPLACE')
+    arm=next((m for m in obj.modifiers if m.type=='ARMATURE'),None)
+    if arm:
+        modifier=fur.modifiers.new('Original skeleton skinning','ARMATURE');modifier.object=arm.object
+    material=bpy.data.materials.new(species+' soft coat');material.use_nodes=True
+    bsdf=material.node_tree.nodes.get('Principled BSDF');bsdf.inputs['Roughness'].default_value=.96
+    color=material.node_tree.nodes.new('ShaderNodeVertexColor');color.layer_name='Coat';material.node_tree.links.new(color.outputs['Color'],bsdf.inputs['Base Color'])
+    mesh.materials.append(material)
+
+for species,path in [('wolf','assets/wolf.glb'),('deer','assets/wildlife/deer.glb'),('mink','assets/wildlife/mink.glb')]:
+    bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
+    for action in list(bpy.data.actions):bpy.data.actions.remove(action)
+    bpy.ops.import_scene.gltf(filepath=str(ROOT/path))
+    if species=='mink':animate_mink()
+    for obj in list(bpy.data.objects):
+        if obj.type=='MESH' and obj.name.startswith('Icosphere') and not obj.vertex_groups:bpy.data.objects.remove(obj,do_unlink=True)
+    for obj in list(bpy.context.scene.objects):
+        if obj.type!='MESH' or not obj.vertex_groups:continue
+        bpy.context.view_layer.objects.active=obj
+        bpy.ops.object.select_all(action='DESELECT');obj.select_set(True)
+        # The modifier is applied in rest-space before the untouched armature.
+        sub=obj.modifiers.new('Anatomical silhouette refinement','SUBSURF');sub.levels=1;sub.render_levels=1
+        while obj.modifiers.find(sub.name)>0:bpy.ops.object.modifier_move_up(modifier=sub.name)
+        bpy.ops.object.modifier_apply(modifier=sub.name)
+        for face in obj.data.polygons:face.use_smooth=True
+        if obj.name.lower() not in ['eyes','horns']:coat(obj,species)
+    print('PRESERVED',species,[(obj.name,[bone.name for bone in obj.data.bones]) for obj in bpy.context.scene.objects if obj.type=='ARMATURE'])
+    print('ANIMATIONS',species,[action.name for action in bpy.data.actions])
+    bpy.context.preferences.filepaths.save_version=0
+    bpy.ops.wm.save_as_mainfile(filepath=str(SOURCE/(species+'_detailed.blend')),compress=True)
+    bpy.ops.export_scene.gltf(filepath=str(OUT/(species+'_detailed.glb')),export_format='GLB',export_animations=True,export_animation_mode='NLA_TRACKS',export_force_sampling=True,export_vertex_color='ACTIVE',export_yup=True,export_cameras=False,export_lights=False)
+    print('EXPORTED SKIN',species,sum(len(obj.data.polygons) for obj in bpy.context.scene.objects if obj.type=='MESH'))

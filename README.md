@@ -2,6 +2,14 @@
 
 **[Download the Windows game](https://github.com/Vividly4829/wolf-killer/raw/refs/heads/main/releases/windows/WolfIsland-Windows-x64.zip)** — extract the ZIP and run **WolfIsland.exe**. No Godot installation is needed for this build. [Build details and checksums](releases/windows/README.md).
 
+## Winter field update — version 0.3.0
+
+**Install the same version on every PC.** The host now compresses snapshots, skips stale updates on slow connections and keeps local split-screen play independent of the internet queue. [Network measurements](docs/network_performance.md) describe the simulated link.
+
+Hunters, wildlife, flying enemies, holiday costumes, all 38 equipment models and island scenery have new Blender artwork. Footsteps change with the ground beneath you. Characters move with a keyed stride and fall with articulated limbs. Flyers can pass through trees while roofs, walls and terrain still block them.
+
+The flamethrower now holds **8 charges with 25 in reserve**. A death costs half your weapon copies, including stored ones. Odd losses round up. Your starter is protected, and the oldest remaining copies survive. For example, six weapons leave three and five leave two. Revival never charges a second time. Powers still lose half their total stacks.
+
 ## Snowman army — version 0.2.9
 
 Five to ten snowmen can join a hunt on levels 2–29. Their raised mittens tell you when to move. Each snowball flies toward the spot where you stood at the start of the throw. Sidestep or use cover to avoid the hit. The army is optional and leaves the mission quota unchanged.
@@ -135,7 +143,7 @@ The southern rock stub now crosses onto the mainland, creating a loop. The longe
 
 - Wake safely inside the cabin with a single-shot Frontier Musket. The opening line remains a text-only subtitle. Leave shelter to begin the mission. Starting enemies occupy reachable areas away from hunters; surprise encounters provide a warning before entering at a distance.
 
-- The musket fires one powerful shot, then needs a **1.08-second reload**: pour powder, load a ball, ram it home, and cock the hammer. **Only reloading the musket stops walking, sprinting and new jumps**, while you can still look around. Other weapons allow movement during reloads. Switching weapons cancels an unfinished reload and restores movement. Every shot requires a fresh trigger press. Purchased weapons remain available until death; every new attempt begins with the musket.
+- The musket fires one powerful shot, then needs a **1.08-second reload**: pour powder, load a ball, ram it home, and cock the hammer. **Only reloading the musket stops walking, sprinting and new jumps**, while you can still look around. Other weapons allow movement during reloads. Switching weapons cancels an unfinished reload and restores movement. Every shot requires a fresh trigger press. Carried and stored copies both count toward the death penalty. Every new attempt begins with the musket.
 
 - Levels 1–3 require hunting one deer, two deer, then a water goose. Optional danger can now occur even in these opening hunts. Level 4 asks you to kill any two wolves, with at least six available across three independent groups. All eligible wolves are marked on the map; you choose which group to hunt. Co-op retains its extra-player quota scaling and also adds spare targets. Later missions follow the authored [30-wave campaign](CAMPAIGN.md), with a dangerous surprise chance rising from 25% on wave 1 to 85% on wave 30, including blood moons. Background packs are rolled separately. Wave 30 is the finale; there is a victory screen instead of endless automatic escalation.
 
@@ -147,7 +155,7 @@ The southern rock stub now crosses onto the mainland, creating a loop. The longe
 
 - The **tower armory** and outlying supply rooms are marked gold on the minimap. Press **E / controller Y** inside the tower room or an outlying supply room. Browse **38 period and experimental weapons** in a scrollable catalog, filter by family, and drag the selected weapon's lit 3D preview to inspect it. The store shows prices, period, capacity, damage, reload duration and ammunition. Buy or equip the selected weapon, refill carried reserves, or purchase full first aid for **40 credits** between missions. Solo play pauses while shopping; multiplayer continues.
 
-- Death loses purchased weapons and **half the total power stacks (loss rounded up)** immediately. Resurrection retains only the remaining powers. Money stays available for revival within the current run; **Try Again/new expedition resets every hunter to 0 credits and no powers**. Best-level and kill records remain.
+- Death removes **half your weapon copies and half your total power stacks** immediately. Each loss rounds up and your starter is protected. Resurrection retains only the remaining powers. Money stays available for revival within the current run; **Try Again/new expedition resets every hunter to 0 credits and no powers**. Best-level and kill records remain.
 
 - Carry **three throwing knives** (0.22-second release interval, 32 m/s) or **one hunting spear** (30 m/s, 160 base damage). These have no hidden reserves. Store ammunition refills restore the carry limit; bed recovery also replenishes them.
 
@@ -323,7 +331,7 @@ Choose **HOST INTERNET** for one local hunter, or **2 LOCAL + ONLINE FRIENDS** f
 
 
 
-The host runs the animals and resolves shots. Friendly fire is enabled outdoors. Rewards are shared. The host starts in the original cabin; the second and third hunters spawn in two different neighboring buildings. Each hunter returns to their assigned building on every round. A fallen hunter waits while surviving teammates continue the objective. Completing the main objective revives and heals everyone for the next round. Only a total team wipe resets the shared run to level 1. Death removes that hunter’s purchased weapons but preserves their saved wallet; survivors keep their weapons. Neighboring buildings remain accessible to wolves. Friendly-fire hits show a human bone X-ray with the bullet path, injured organs, placement multiplier and actual health lost. Host/join is intended for friends, not competitive anti-cheat play.
+The host runs the animals and resolves shots. Friendly fire is enabled outdoors. Rewards are shared. The host starts in the original cabin; the second and third hunters spawn in two different neighboring buildings. Each hunter returns to their assigned building on every round. A fallen hunter waits while surviving teammates continue the objective. Completing the main objective revives and heals everyone for the next round. Only a total team wipe resets the shared run to level 1. Death removes half of that hunter’s weapon copies, preserving the starter. Survivors keep their weapons. Neighboring buildings remain accessible to wolves. Friendly-fire hits show a human bone X-ray with the bullet path, injured organs, placement multiplier and actual health lost. Host/join is intended for friends, not competitive anti-cheat play.
 
 
 
@@ -579,7 +587,7 @@ The armory now has 31 designs. New entries: Lancaster four-barrel pistol (130 cr
 
 The aether musket fires a thick red beam with a bright core and a fading outer glow, from its visible muzzle. Its reload is four seconds.
 
-At any store, **Unequip / Re-equip** stores or carries every copy of the selected design without selling it or losing its loaded ammunition. Stored designs are skipped by weapon cycling and quick selection. Keep at least one design carried. On Xbox controller press **L3** to toggle the selected design; **R3** buys another copy. Death still removes purchased weapons, including stored ones.
+At any store, **Unequip / Re-equip** stores or carries every copy of the selected design without selling it or losing its loaded ammunition. Stored designs are skipped by weapon cycling and quick selection. Keep at least one design carried. On Xbox controller press **L3** to toggle the selected design; **R3** buys another copy. Stored copies count toward the half-inventory loss on death.
 
 The host now releases stale wolf struggles when the victim reaches safety or the attacker dies/disappears. Wolves also invalidate stalled routes and attempt a sidestep when navigation yields no direction. Small and large wolves were checked leaving all six neighboring buildings.
 

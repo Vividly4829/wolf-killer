@@ -1,8 +1,8 @@
-# Windows build — 0.2.9
+# Windows build — 0.3.0
 
 [WolfIsland-Windows-x64.zip](WolfIsland-Windows-x64.zip)
 
-A snowman army can turn up during levels 2–29. Sidestep when a mitten goes up or move behind solid cover. Everyone should use the same build to see the new enemies and their snowballs.
+This version adds Blender character and equipment art, improved terrain and flight movement, local fall physics, surface-specific audio and smaller multiplayer updates. Death removes half the weapon copies, rounded up, with the starter protected. The flamethrower holds 8 charges plus 25 in reserve.
 
 For two players on one PC and a friend online, install this version on both PCs. Connect a controller and choose **2 LOCAL + ONLINE FRIENDS**. Press **RESUME** to play while hosting starts. Share **COPY INTERNET INVITE** from Player 1’s pause menu. Your friend pastes the complete link into **JOIN**.
 

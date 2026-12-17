@@ -16,6 +16,9 @@ var _reload_active: bool = false
 var _flash_mesh: MeshInstance3D
 var _flash_light: OmniLight3D
 var _flash_time: float = 0.0
+static var _mist: QuadMesh
+static var _expansion: Curve
+static var _dissolve: Gradient
 var _cycle_left: float = 0.0
 var _primary_muzzle := Vector3.ZERO
 var _secondary_muzzle := Vector3.ZERO
@@ -117,18 +120,15 @@ func _hand(point: Vector3, left: bool) -> Node3D:
 	var hand := Node3D.new()
 	hand.position=point
 	_hands.add_child(hand)
-	var sculpt: Node3D=load("res://assets/adult_hand.glb").instantiate()
+	var sculpt: Node3D=load("res://assets/models/armory/field_hand.glb").instantiate()
 	hand.add_child(sculpt)
 	for mesh in sculpt.find_children("*","MeshInstance3D",true,false):
-		mesh.material_override=mesh.get_active_material(0)
+		var material: Material=mesh.get_active_material(0)
+		mesh.material_override=Builder._finished_material(material) if material is StandardMaterial3D else material
 		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mirror := -1.0 if left else 1.0
 	sculpt.scale.x=mirror
 	if left: hand.rotation.z=PI/2
-	var sleeve:=_skin("525a42")
-	var cuff:=_skin("333c2e")
-	_hand_piece(hand,Vector3(.032*mirror,-.082,.115),Vector3(.075*mirror,-.24,.29),.031,sleeve,.055)
-	_hand_piece(hand,Vector3(.032*mirror,-.082,.105),Vector3(.038*mirror,-.100,.13),.034,cuff)
 	return hand
 
 func _create_hands() -> void:
@@ -365,26 +365,47 @@ func _spawn_smoke() -> void:
 		var mat:=preload("res://scripts/combat_fx.gd").material(Color(1,.3+tongue*.24,.03+tongue*.23,.9),true)
 		flame.material_override=mat; flame.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cloud.add_child(flame)
 		var fade:=flame.create_tween(); fade.tween_property(mat,"albedo_color:a",0,.16); fade.tween_callback(flame.queue_free)
-	var puffs:=10 if _action=="muzzle" else 5
-	for i: int in puffs:
-		var puff:=MeshInstance3D.new()
-		var sphere:=SphereMesh.new()
-		sphere.radius=.075
-		sphere.height=.15
-		sphere.radial_segments=10
-		sphere.rings=5
-		puff.mesh=sphere
-		var material:=StandardMaterial3D.new()
-		material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.albedo_color=Color(.74,.75,.69,.25)
-		material.roughness=1.
-		puff.material_override=material
-		puff.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		cloud.add_child(puff)
-		var tween:=puff.create_tween().set_parallel(true)
-		tween.tween_property(puff,"position",Vector3(randf_range(-.2,.2),randf_range(.15,.65),-randf_range(.2,1.0)),1.3)
-		tween.tween_property(puff,"scale",Vector3.ONE*randf_range(2.,4.),1.3)
-		tween.tween_property(material,"albedo_color:a",0.,1.3)
+	# One shared instanced particle draw replaces per-puff geometry, materials
+	# and three tween tracks per puff. The top-level plume stays in the world.
+	if not _mist:
+		var grain:=FastNoiseLite.new()
+		grain.seed=807
+		grain.frequency=.043
+		grain.fractal_octaves=4
+		var noise:=NoiseTexture2D.new()
+		noise.width=128; noise.height=128
+		noise.seamless=true; noise.noise=grain
+		var material:=ShaderMaterial.new()
+		material.shader=preload("res://assets/models/powder_mist.gdshader")
+		material.set_shader_parameter("smoke_noise",noise)
+		_mist=QuadMesh.new()
+		_mist.material=material
+		_expansion=Curve.new()
+		_expansion.add_point(Vector2(0,.14))
+		_expansion.add_point(Vector2(.24,.65))
+		_expansion.add_point(Vector2(1,1))
+		_dissolve=Gradient.new()
+		_dissolve.set_color(0,Color(1,1,1,.6))
+		_dissolve.add_point(.33,Color(1,1,1,.37))
+		_dissolve.set_color(2,Color(1,1,1,0))
+	var mist:=CPUParticles3D.new()
+	mist.name="PowderMist"
+	mist.amount=10 if _action=="muzzle" else 5
+	mist.lifetime=1.12
+	mist.one_shot=true
+	mist.explosiveness=.92
+	mist.direction=Vector3.FORWARD
+	mist.spread=18
+	mist.gravity=Vector3(.08,.67,.025)
+	mist.initial_velocity_min=.45; mist.initial_velocity_max=1.5
+	mist.damping_min=.35; mist.damping_max=.89
+	mist.scale_amount_min=.55; mist.scale_amount_max=1.05
+	mist.scale_amount_curve=_expansion
+	mist.color_ramp=_dissolve
+	mist.mesh=_mist
+	mist.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cloud.add_child(mist)
+	mist.emitting=true
 	var cleanup:=cloud.create_tween()
 	cleanup.tween_interval(1.4)
 	cleanup.tween_callback(cloud.queue_free)
@@ -392,6 +413,8 @@ func _spawn_smoke() -> void:
 func _process(delta: float) -> void:
 	if _flash_time>0.0:
 		_flash_time-=delta
+		if not _inspection:
+			_flash_light.light_energy=3.0*pow(maxf(0,_flash_time)/(.075 if _action=="muzzle" else .05),2)
 		if _flash_time<=0.0:
 			_flash_mesh.visible=false
 			_flash_light.light_energy=0.0

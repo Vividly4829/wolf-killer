@@ -23,6 +23,7 @@ var recovery_retry: Dictionary = {}
 func region_clear(a: Vector3, b: Vector3) -> bool:
 	if not excluded_region.is_valid(): return true
 	var steps := maxi(1, ceili(Vector2(b.x-a.x,b.z-a.z).length() / maxf(.2,cell_size)))
+	if steps==1: return not excluded_region.call(a) and not excluded_region.call(b)
 	for step in range(steps+1):
 		if excluded_region.call(a.lerp(b,float(step)/steps)): return false
 	return true
@@ -190,17 +191,44 @@ func move_position(pos: Vector3, dx: float, dz: float) -> Vector3:
 			# Follow the nearest clear tangent around roots and trunk corners.
 			for angle in [.30,-.30,.60,-.60,.95,-.95,1.25,-1.25]:
 				var slide:=wanted.rotated(angle)
-				if can_move(pos.x,pos.z,pos.x+slide.x,pos.z+slide.y) and slide.dot(wanted)>score:
-					best=slide; score=slide.dot(wanted)
+				var progress: float=slide.dot(wanted)
+				if progress>score and can_move(pos.x,pos.z,pos.x+slide.x,pos.z+slide.y):
+					best=slide; score=progress
 			for slide in [Vector2(sx,0),Vector2(0,sz)]:
-				if can_move(pos.x,pos.z,pos.x+slide.x,pos.z+slide.y) and slide.dot(wanted)>score:
-					best=slide; score=slide.dot(wanted)
+				var progress: float=slide.dot(wanted)
+				if progress>score and can_move(pos.x,pos.z,pos.x+slide.x,pos.z+slide.y):
+					best=slide; score=progress
+			# A rounded turn still has a forward component, so every old option
+			# eventually stopped exactly against a cell edge. A short, verified
+			# tangent can clear a narrow root/corner without crossing blocked cells.
+			# Require a clear forward continuation; do not drift along long walls.
+			if score<wanted.length_squared()*.35:
+				var tangent:=_corner_slide(pos,wanted)
+				if tangent!=Vector2.ZERO: best=tangent
 			pos.x+=best.x; pos.z+=best.y
 
 	var ground := height_at(pos.x, pos.z)
 	if not is_nan(ground):
 		pos.y = ground
 	return pos
+
+func _corner_slide(pos: Vector3,wanted: Vector2) -> Vector2:
+	if wanted.length_squared()<.000001: return Vector2.ZERO
+	var forward:=wanted.normalized()
+	var side:=Vector2(-forward.y,forward.x)
+	var spacing:=movement_spacing(pos.x,pos.z)
+	for distance in [spacing*.6,spacing*1.1,spacing*1.6]:
+		for sign_value in [1.0,-1.0]:
+			var along: Vector2=side*sign_value
+			var end: Vector2=Vector2(pos.x,pos.z)+along*distance
+			var continuation: Vector2=end+forward*spacing*1.1
+			if line_clear(pos.x,pos.z,end.x,end.y) and line_clear(end.x,end.y,continuation.x,continuation.y):
+				var step: Vector2=along*wanted.length()
+				if can_move(pos.x,pos.z,pos.x+step.x,pos.z+step.y): return step
+	return Vector2.ZERO
+
+func movement_spacing(_x: float,_z: float) -> float:
+	return cell_size
 
 func field(x: float, z: float) -> void:
 	var start := nearest(x, z, 2.0)

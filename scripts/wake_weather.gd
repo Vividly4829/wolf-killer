@@ -97,19 +97,26 @@ func apply() -> void:
 	env.sky.sky_material.set_shader_parameter("cloud_cover",cloud)
 	env.sky.sky_material.set_shader_parameter("aurora_strength",1.0 if aurora_visible() else 0.0)
 	_update_aurora_phase()
-	env.ambient_light_color=Color("afcad5") if daylight>.2 else Color("798795")
-	env.ambient_light_energy=lerpf(.26,.8,daylight)*lerpf(1.0,.85,cloud)
+	env.ambient_light_color=Color("afc2cc") if daylight>.2 else Color("6c8198")
+	env.ambient_light_energy=lerpf(.28,.43,daylight)*lerpf(1.0,.88,cloud)
 	if aurora_visible():
 		env.ambient_light_color=Color("8cbcae")
-		env.ambient_light_energy=.30
+		env.ambient_light_energy=.29
 	env.fog_enabled=true
 	env.fog_density=float(FOG_DENSITY[current])
-	env.fog_sky_affect=lerpf(.08,.42,cloud)
-	var fog_color:=Color("d0dae1") if current=="snow" else Color("a2b5ba")
-	env.fog_light_color=Color("713332") if blood_moon else fog_color.lerp(Color("39465b"),1-daylight)
-	world.sun.light_color=Color("e89682") if blood_moon else Color("9cbed5").lerp(Color("fff0c9"),daylight)
-	world.sun.light_energy=lerpf(.16,1.3,daylight)*lerpf(1.0,.55,cloud)
+	env.fog_sky_affect=lerpf(.08,.34,cloud)
+	var fog_color:=Color("9fafb9") if current=="snow" else Color("879da9")
+	env.fog_light_color=Color("713332") if blood_moon else fog_color.lerp(Color("263b52"),1-daylight)
+	world.sun.light_color=Color("e89682") if blood_moon else Color("91b4d2").lerp(Color("fff0d6"),daylight)
+	world.sun.light_energy=lerpf(.12,.88,daylight)*lerpf(1.0,.50,cloud)
 	world.sun.rotation_degrees.x=-lerpf(22,65,daylight)
+	env.sky.sky_material.set_shader_parameter("sun_direction",world.sun.global_basis.z.normalized())
+	var sea:=world.get_node_or_null("CoastalSea")
+	if sea and sea.material_override is ShaderMaterial:
+		sea.material_override.set_shader_parameter("daylight",daylight)
+		sea.material_override.set_shader_parameter("cloud_cover",cloud)
+	var cover=world.get_node_or_null("GroundCover")
+	if cover: cover.material.set_shader_parameter("season",season)
 	for batch in world.leaf_batches:
 		batch.visible=season!=3
 		var mat: ShaderMaterial=batch.multimesh.mesh.surface_get_material(0)

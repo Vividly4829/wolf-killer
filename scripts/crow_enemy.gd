@@ -48,6 +48,7 @@ func place_in_clear_air(ground: Vector3) -> bool:
 	if game.coop.client(): return false
 	var shape:=SphereShape3D.new(); shape.radius=.9
 	var query:=PhysicsShapeQueryParameters3D.new(); query.shape=shape; query.collision_mask=1; query.collide_with_areas=false
+	query.exclude=flight_nav.tree_exclusions
 	for height in [6.0,9.0,13.0,18.0,26.0]:
 		for offset in [Vector3.ZERO,Vector3(3,0,0),Vector3(-3,0,0),Vector3(0,0,3),Vector3(0,0,-3)]:
 			var candidate: Vector3=ground+offset+Vector3.UP*height
@@ -69,6 +70,7 @@ func has_open_sky(p: Vector3) -> bool:
 	if game.world.is_safe_position(p) or (game.world.has_method("is_mob_excluded") and game.world.is_mob_excluded(p)): return false
 	var query:=PhysicsRayQueryParameters3D.create(p+Vector3.UP*1.15,p+Vector3.UP*12,1)
 	query.hit_from_inside=true
+	query.exclude=flight_nav.tree_exclusions
 	return get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 func choose_target() -> Node3D:
 	var chosen: Node3D
@@ -146,22 +148,9 @@ func _physics_process(delta: float) -> void:
 func face(direction: Vector3,delta: float) -> void:
 	if Vector2(direction.x,direction.z).length()>.001: rotation.y=lerp_angle(rotation.y,atan2(direction.x,direction.z),minf(1,delta*8))
 func safe_fraction(start: Vector3,finish: Vector3) -> float:
-	var sphere:=SphereShape3D.new(); sphere.radius=BODY_RADIUS
-	var query:=PhysicsShapeQueryParameters3D.new(); query.shape=sphere; query.collision_mask=1; query.collide_with_areas=false
-	query.transform=Transform3D(Basis.IDENTITY,start+BODY_CENTER); query.motion=finish-start; query.margin=.015
-	var space:=get_world_3d().direct_space_state
-	if not space.intersect_shape(query,1).is_empty(): return 0.0
-	var fractions:=space.cast_motion(query)
-	var fraction:=clampf(fractions[0],0,1) if fractions.size()==2 else 0.0
-	# The ray also catches concave surfaces when a physics backend misses a sweep.
-	var ray:=PhysicsRayQueryParameters3D.create(start+BODY_CENTER,finish+BODY_CENTER,1); ray.hit_from_inside=true
-	var hit:=space.intersect_ray(ray)
-	if not hit.is_empty() and start.distance_to(finish)>.001: fraction=minf(fraction,maxf(0,(start+BODY_CENTER).distance_to(hit.position)-BODY_RADIUS)/start.distance_to(finish))
-	return fraction
+	return flight_nav.safe_fraction(start,finish)
 func move_safely(destination: Vector3) -> float:
-	var fraction:=safe_fraction(position,destination)
-	position=position.lerp(destination,maxf(0,fraction-.001) if fraction<1 else 1.0)
-	return fraction
+	return flight_nav.move_safely(destination)
 func try_swept_hit(start: Vector3,finish: Vector3) -> void:
 	if dive_hit or game.coop.client() or not is_instance_valid(target) or not has_open_sky(target.position): return
 	var hp: float=game.health if target==game.player else target.health

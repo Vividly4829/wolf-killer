@@ -28,15 +28,16 @@ static func batch_joints(parent: Node3D,cache_key: String="") -> void:
 	for part in parts:
 		var normal_basis:=part.basis.inverse().transposed()
 		for surface in part.mesh.get_surface_count():
-			var material: StandardMaterial3D=part.material_override if part.material_override!=null else part.mesh.surface_get_material(surface)
+			var material: Material=part.material_override if part.material_override!=null else part.mesh.surface_get_material(surface)
 			var arrays:=part.mesh.surface_get_arrays(surface)
 			var positions: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 			var source_normals: PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
 			var base:=vertices.size()
+			var paint=arrays[Mesh.ARRAY_COLOR]
 			for i in positions.size():
 				vertices.append(part.transform*positions[i])
 				normals.append((normal_basis*source_normals[i]).normalized())
-				colours.append(material.albedo_color)
+				colours.append(paint[i].linear_to_srgb() if paint!=null else material.albedo_color)
 			var source_indices: PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
 			if source_indices.is_empty():
 				for i in positions.size(): indices.append(base+i)
@@ -56,6 +57,9 @@ static func add_batch(parent: Node3D,mesh: ArrayMesh) -> void:
 	parent.add_child(result)
 static func can_batch(part: MeshInstance3D) -> bool:
 	if part.mesh==null: return false
+	# Bake the imported beard with the hat. Its vertex paint is linear glTF
+	# colour, while the shared batch stores all the other colours in sRGB.
+	if part.name=="WinterBeard": return true
 	for surface in part.mesh.get_surface_count():
 		var material: Material=part.material_override if part.material_override!=null else part.mesh.surface_get_material(surface)
 		if not material is StandardMaterial3D: return false

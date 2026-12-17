@@ -45,7 +45,9 @@ func hear(origin: Vector3) -> void:
 func apply_network_motion(speed: float) -> void:
 	if dead or reaction.down>0: return
 	phase+=.08
-	for i in legs.size(): legs[i].rotation.x=sin(phase*10+i*PI)*(.24 if speed>.05 else 0.0)
+	if model.has_meta("detailed_rig"): model.get_meta("detailed_rig").update_motion(speed,phase)
+	else:
+		for i in legs.size(): legs[i].rotation.x=sin(phase*10+i*PI)*(.24 if speed>.05 else 0.0)
 
 func get_identification() -> String:
 	return "ARMOURED POLAR BEAR / AIM FOR HEAD, LEGS OR REAR / "+("ALERTED" if alerted else "UNAWARE")

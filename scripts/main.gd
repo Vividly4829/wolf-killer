@@ -49,6 +49,7 @@ func maximum_health() -> float:
 var current_weapon: int = 0
 var current_slot:=0
 var copy_magazines: Array[Dictionary]=[]
+var weapon_loss_applied := false
 var ammo: Array[int] = WeaponCatalog.full_magazines()
 var reserve_ammo: Array[int] = WeaponCatalog.full_reserves()
 var lemat_secondary: bool = false
@@ -374,8 +375,6 @@ func start_run(sandbox: bool = false, use_menu_settings: bool = false, resumed_l
 		coop.send_to(1,"restart_run",[])
 		return
 	set_meta("resuming_run",resumed_level>0)
-	if mode=="dead" and resumed_level==0:
-		progress.owned.assign([0]); progress.stowed.clear()
 	coop.reset_round_earnings()
 	combat_fx.shots.clear()
 	restore_campaign()
@@ -420,6 +419,7 @@ func start_run(sandbox: bool = false, use_menu_settings: bool = false, resumed_l
 	level = clampi(menu_start_level,1,30) if use_menu_settings and not sandbox else 1
 	if resumed_level>0: level=clampi(resumed_level,1,30)
 	health = maximum_health()
+	weapon_loss_applied=false
 	world.weather.wake(level)
 	shot_review.reset_history()
 	current_slot=0
@@ -649,6 +649,7 @@ func begin_rest() -> void:
 	_clear_projectiles()
 	affliction.psychedelic = false
 	health = 0.0 if expired_down else maximum_health()
+	if not expired_down: weapon_loss_applied=false
 	player.clear_injuries()
 	_replenish_ammunition()
 	reload_left = 0.0
@@ -969,6 +970,37 @@ func _save_current_magazine() -> void:
 	if current_slot>=0 and current_slot<progress.owned.size() and progress.owned[current_slot]==current_weapon:
 		copy_magazines[current_slot]={"loaded":ammo[current_weapon],"secondary":lemat_shot_ammo if current_weapon==9 else 1}
 
+func lose_half_weapons_on_death() -> void:
+	if weapon_loss_applied: return
+	weapon_loss_applied=true
+	_save_current_magazine()
+	var previous: Array[int]=progress.owned.duplicate()
+	var previous_slot:=current_slot
+	var magazines: Array[Dictionary]=copy_magazines.duplicate(true)
+	var kept: Array[int]=progress.lose_half_weapons()
+	copy_magazines.clear()
+	for slot in kept:
+		copy_magazines.append(magazines[slot].duplicate() if slot>=0 else {"loaded":1,"secondary":0})
+	for index in WEAPONS.size():
+		var before:=previous.count(index)
+		var after: int=progress.owned.count(index)
+		reserve_ammo[index]=floori(float(reserve_ammo[index])*after/before) if before>0 else 0
+		var slot: int=progress.owned.find(index)
+		ammo[index]=int(copy_magazines[slot].loaded) if slot>=0 else 0
+	var old_lemats:=previous.count(9)
+	lemat_shot_reserve=floori(float(lemat_shot_reserve)*progress.owned.count(9)/old_lemats) if old_lemats>0 else 0
+	lemat_shot_ammo=0
+	# The protected starter always has at least one usable shot, not a free refill.
+	if ammo[0]+reserve_ammo[0]<=0:
+		copy_magazines[0].loaded=1; ammo[0]=1
+	var selected:=kept.find(previous_slot)
+	if selected<0 or progress.stowed.has(progress.owned[selected]): selected=0
+	current_slot=-1; current_weapon=0; lemat_secondary=false
+	reload_left=0; _reload_weapon_id=-1
+	_equip_slot(selected)
+	_sync_weapon_visual()
+	if coop.client(): coop.send_to(1,"death_weapon",[current_weapon,coop.generation,coop.revive_revision])
+
 func _equip_slot(slot: int) -> void:
 	if slot<0 or slot>=progress.owned.size() or progress.stowed.has(progress.owned[slot]): return
 	if slot==current_slot and current_weapon==progress.owned[slot]: return
@@ -1044,12 +1076,12 @@ func _apply_health_damage(amount: float, impact: bool = true) -> void:
 		sounds.play("hurt", -14)
 	if health <= 0:
 		rituals.lose_half()
+		lose_half_weapons_on_death()
 		end_wolf_struggle(false)
 		bandage_left = 0.0
 		death_level = level
 		if not coop.active: level = 1
-		# Retain equipment for the 60-second teammate rescue window.
-		# New runs reset equipment through start_run().
+		# All revival paths keep this reduced inventory; none charge it twice.
 		lemat_secondary = false
 		reload_left = 0
 		player.set_weapon(current_weapon)
@@ -1357,14 +1389,14 @@ func paid_revive() -> void:
 func finish_paid_revive(point: Vector3) -> void:
 	if world.is_safe_position(point): point=coop.paid_spawn_point(coop.peer_id())
 	end_wolf_struggle(false)
-	progress.owned.clear(); progress.stowed.clear(); copy_magazines.clear()
-	current_slot=-1; current_weapon=0; lemat_secondary=false; _reload_weapon_id=-1
+	weapon_loss_applied=false
+	lemat_secondary=false; _reload_weapon_id=-1
 	player.clear_injuries(); player.reset_at(point); player.cabin_exited=true
 	health=10; bandage_left=0; reload_left=0; struggle_grace=3.0
-	_replenish_ammunition()
+	_sync_weapon_visual()
 	set_mode("playing")
 	save_checkpoint()
-	show_notice("Revived outside / 10 HP / weapons lost / 1,000 credits paid",5)
+	show_notice("Revived outside / 10 HP / surviving weapons kept / 1,000 credits paid",5)
 
 func _run_visual_qa() -> void:
 	await get_tree().create_timer(2.0).timeout

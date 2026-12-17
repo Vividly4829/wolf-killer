@@ -27,15 +27,17 @@ func run() -> void:
 		game.player.settle_downed()
 		if not game.coop.revive_teammate(1,id): fail("Grounded revive failed"); return
 		await create_timer(.5).timeout
-		if avatar.health!=10: fail("Revive state lost"); return
+		if not is_instance_valid(avatar) or avatar.health!=10: fail("Revive state lost"); return
 	else:
 		game.player.is_crouching=true; game.player._jump_height=.8; game.player.position.y+=.8
-		game.progress.owned.append(37)
+		game.progress.owned.assign([0,37])
+		game.progress.stowed.clear()
+		game._replenish_ammunition()
 		if not await wait_for(func():return game.coop.avatars[1].is_crouching and game.coop.avatars[1].jump_height>.5): fail("Host animation snapshot missing"); return
 		game.player._jump_height=0; game.player.settle_downed()
 		game._apply_health_damage(10000,false)
 		if not await wait_for(func():return game.health==10): fail("Revive RPC missing"); return
-		if not game.progress.owned.has(37): fail("Revive lost weapon"); return
+		if game.progress.owned!=[0]: fail("Revive must retain the starter and lose the second weapon exactly once"); return
 		await create_timer(2).timeout
 	print("POSE_NETWORK_PASS ","host" if host else "client")
 	game.coop.leave(); quit()

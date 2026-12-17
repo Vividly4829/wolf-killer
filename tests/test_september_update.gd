@@ -9,9 +9,9 @@ func run() -> void:
 	game.start_run(); game.set_process(false); game.player.set_physics_process(false); game.campaign.set_process(false); game.supernatural.set_process(false)
 	game.player.position=Vector3(140,80,140)
 	var pistol=game.WeaponCatalog.weapon(37)
-	check(pistol.damage==30 and pistol.magazine==20 and pistol.interval<game.WeaponCatalog.weapon(26).interval and pistol.range>=10000 and pistol.laser,"Laser pistol: 30 damage, twenty faster shots, map-wide beam")
+	check(pistol.damage==30 and pistol.magazine==10 and pistol.interval<game.WeaponCatalog.weapon(26).interval and pistol.range>=10000 and pistol.laser,"Laser pistol: 30 damage, ten faster shots, map-wide beam")
 	game.progress.owned.append(37); game.current_weapon=37; game.ammo[37]=0; game.reserve_ammo[37]=0; game._reload_weapon_id=37; game._reload_secondary=false; game._finish_reload()
-	check(game.ammo[37]==20 and game.reserve_ammo[37]==0,"Cranking restores all twenty shots without consuming reserve")
+	check(game.ammo[37]==10 and game.reserve_ammo[37]==0,"Cranking restores all ten shots without consuming reserve")
 	var target:=Area3D.new(); target.collision_layer=2; target.collision_mask=0
 	var shape:=CollisionShape3D.new(); shape.shape=SphereShape3D.new(); target.add_child(shape); game.add_child(target); target.position=Vector3(140,80,640)
 	await physics_frame; await physics_frame
@@ -34,10 +34,10 @@ func run() -> void:
 	beast.model.set_motion(8,false,false,true); beast.model._process(.1)
 	check(absf(beast.model.joints.shoulderL.rotation.x)>.01 and beast.model.jaw.rotation.x<-.2,"Quadruped legs and biting jaw animate")
 	var rabbit=load("res://scripts/were_rabbit.gd").new(); rabbit.game=game; rabbit.species="wererabbit"; game.add_child(rabbit); rabbit.set_physics_process(false)
-	check(rabbit.health==320 and rabbit.model.get_child_count()>35,"Infected rabbit retains hostile enlarged anatomy")
+	check(rabbit.health==320 and rabbit.model.has_meta("detailed_rig") and rabbit.limbs.parts.size()==4,"Infected rabbit retains hostile enlarged anatomy")
 	var bear=load("res://scripts/campaign_threat.gd").new(); bear.game=game; bear.appearance_seed=7; game.add_child(bear); bear.set_physics_process(false)
 	var bear2=load("res://scripts/campaign_threat.gd").new(); bear2.game=game; bear2.appearance_seed=8; game.add_child(bear2); bear2.set_physics_process(false)
-	check(bear.scale!=bear2.scale and bear.model.get_child_count()>40,"Bears have varied sizes and detailed models")
+	check(bear.scale!=bear2.scale and bear.model.has_meta("detailed_rig") and bear.legs.size()==4,"Bears have varied sizes and detailed models")
 	var deer=load("res://scripts/wildlife.gd").new(); deer.game=game; game.add_child(deer); deer.set_physics_process(false)
 	game.kill_board.mark(deer,"EMERALD CRANK PISTOL",1); deer.set_meta("kill_organs",["heart"]); deer.damage(1000)
 	await process_frame

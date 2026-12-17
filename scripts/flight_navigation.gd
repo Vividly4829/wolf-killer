@@ -8,11 +8,18 @@ var detour_direction:=Vector3.ZERO
 var shape_query:=PhysicsShapeQueryParameters3D.new()
 var ray_query:=PhysicsRayQueryParameters3D.new()
 var landing_retry_left:=0.0
+var tree_exclusions: Array[RID]=[]
 func configure(owner: Node3D,volume: Shape3D,offset: Vector3) -> void:
 	actor=owner; shape=volume; center=offset
 	shape_query.shape=shape; shape_query.collision_mask=1
 	shape_query.collide_with_areas=false; shape_query.margin=.015
 	ray_query.collision_mask=1; ray_query.hit_from_inside=true
+	# Trees are still solid for hunters, ground mobs and attack visibility.
+	# Cache only this world's tree RIDs once, not a tree scan per swarm frame.
+	tree_exclusions.clear()
+	for body in actor.get_tree().get_nodes_in_group(preload("res://scripts/tree_collision.gd").GROUP):
+		if body is CollisionObject3D and body.get_world_3d()==actor.get_world_3d(): tree_exclusions.append(body.get_rid())
+	shape_query.exclude=tree_exclusions; ray_query.exclude=tree_exclusions
 func query_at(point: Vector3) -> PhysicsShapeQueryParameters3D:
 	# Queries are synchronous and private to this flyer. Reuse their resources;
 	# a swarm used to allocate several new shape/ray query objects per frame.

@@ -3,8 +3,23 @@ extends SceneTree
 ## Focused actor regressions on a small navigation fixture, without saving a game.
 const PlayerScript = preload("res://scripts/player.gd")
 const WolfScript = preload("res://scripts/wolf.gd")
-const NavScript = preload("res://scripts/island_nav.gd")
+const NavScript = preload("res://scripts/coastal_nav.gd")
 const WorldScript = preload("res://scripts/island_world.gd")
+
+class GuardianStub extends Node:
+	func local_id() -> int: return 1
+	func occupied(_peer: int) -> int: return -1
+	func defend_against(_wolf: Node3D,_delta: float) -> bool: return false
+class RitualStub extends RefCounted:
+	func factor(_key: String) -> float: return 1.0
+	func channeling() -> bool: return false
+class CoopStub extends Node:
+	var active:=false
+	var avatars: Dictionary={}
+	func client() -> bool: return false
+	func broadcast_voice(_kind: String,_point: Vector3,_volume: float,_pitch: float) -> void: pass
+class WeatherStub extends RefCounted:
+	func visibility_multiplier() -> float: return 1.0
 
 class SoundSpy extends Node:
 	var growls: int = 0
@@ -15,14 +30,30 @@ class SoundSpy extends Node:
 class WorldStub extends Node3D:
 	var exterior_rally_point := Vector3(-2.0, 3.25, 0.0)
 	var nav: RefCounted
+	var weather:=WeatherStub.new()
+	func is_safe_position(_p: Vector3) -> bool: return get_parent().safe
+	func is_mob_excluded(_p: Vector3) -> bool: return get_parent().safe
 
 class ActorGame extends Node3D:
+	var mode:="playing"
+	var fast_travel: Node
+	var rituals:=RitualStub.new()
+	var coop:=CoopStub.new()
+	var campaign: Node
+	var guardians:=GuardianStub.new()
+	var boats: Node
+	var split_session: Node
+	var hud: Node
+	var controller_device:=-1
+	func _ready() -> void: add_child(coop);add_child(guardians)
+	func nodes_in_group(group: String) -> Array:
+		return get_tree().get_nodes_in_group(group).filter(func(node):return is_ancestor_of(node))
 	var player: Node3D
 	var sounds: SoundSpy
 	var world: Node3D
 	var safe: bool = false
 	var reload_left: float = 0.0
-	var health: float = 100.0
+	var health: float = 10000.0
 	var simulated_time: float = 0.0
 	var first_bite_time: float = -1.0
 	var death_time: float = -1.0
@@ -96,7 +127,7 @@ func run_checks() -> void:
 	player.configure(game, navigation)
 	player.set_physics_process(false)
 	player.reset_at(Vector3(-2.0, 3.25, 0.0))
-	check(is_equal_approx(player.camera.position.y, 1.65), "The FPS eye rests 1.65 m above the player's feet")
+	check(is_equal_approx(player.camera.position.y, PlayerScript.STANDING_EYE_HEIGHT), "The FPS eye rests at the configured standing height above the player's feet")
 	hold_key(KEY_D, true)
 	for frame: int in range(120):
 		player._physics_process(1.0 / 60.0)
@@ -221,10 +252,12 @@ func run_checks() -> void:
 	game.safe = true
 	wolf._enter_state("charge", 2.0)
 	wolf._physics_process(0.1)
-	check(wolf.behavior == "circle" and not wolf._can_bite(player.position), "Entering the safe cabin cancels a charge and prevents damage")
+	check(wolf.behavior not in ["charge","maul"] and not wolf._can_bite(player.position) and not is_instance_valid(wolf.hunted_hunter), "Entering the safe cabin clears the combat target, cancels a charge and prevents damage")
 	check(is_equal_approx(game.bite_damage, damage_after_bite), "The safe player receives no bite damage")
 	game.safe = false
 	var outcomes: Dictionary = {}
+	alert_for_combat(wolf,player.position)
+	wolf.warned=true;wolf._warning_until=wolf._time-.1;wolf._close_warning_until=wolf._time-.1
 	var prior_warning_until: float = wolf._warning_until
 	for sample: int in range(40):
 		wolf.rng.seed = sample + 30
@@ -238,6 +271,8 @@ func run_checks() -> void:
 	wolf._attack_cooldown = 0.0
 	wolf._aggression = 0.0
 	wolf._commit_wait = 0.0
+	wolf._personal_caution_until=0;wolf._pack.caution_until=0
+	wolf._close_warning_until=0
 	wolf.role = "distract"
 	alert_for_combat(wolf, player.position)
 	var solo: Array[Node3D] = [wolf]
@@ -249,9 +284,9 @@ func run_checks() -> void:
 		choices[wolf.behavior] = true
 	check(choices.has("circle") and choices.has("charge"), "A warned wolf varies between circling and direct attack")
 	wolf._pack.next_commit = 0.0
-	wolf._commit_wait = 1.9
+	wolf._commit_wait = 8.1
 	wolf._choose_attack(solo)
-	check(wolf.behavior == "charge", "A brief circling decision is followed by a guaranteed commitment when a charge slot is free")
+	check(wolf.behavior == "charge", "A complete solo circling interval is followed by a guaranteed commitment when a charge slot is free")
 	var pack: Array[Node3D] = [wolf]
 	for index: int in range(5):
 		var packmate := WolfScript.new()
@@ -261,6 +296,7 @@ func run_checks() -> void:
 		packmate.set_physics_process(false)
 		packmate.warned = true
 		packmate._warning_until = 0.0
+		packmate._close_warning_until=0.0
 		alert_for_combat(packmate, player.position)
 		packmate.rng.seed = index + 321
 		pack.append(packmate)
@@ -277,7 +313,7 @@ func run_checks() -> void:
 	check(wolf._circle_goal(Vector3(0.0, 3.25, 0.0), pack) == stable_flank, "Passing time does not mechanically rotate a wolf's flanking position around stationary prey")
 	wolf._pack.next_commit = 0.0
 	for member: Node3D in pack:
-		member.set("_commit_wait", 2.0)
+		member.set("_commit_wait", 10.1)
 		member.call("_choose_attack", pack)
 	var chargers: int = 0
 	for member: Node3D in pack:
@@ -287,7 +323,7 @@ func run_checks() -> void:
 	wolf._pack.clock = float(wolf._pack.next_commit) + 0.01
 	for member: Node3D in pack:
 		if str(member.get("behavior")) != "charge":
-			member.set("_commit_wait", 2.0)
+			member.set("_commit_wait", 10.1)
 			member.call("_choose_attack", pack)
 	chargers = 0
 	var second_launch: float = first_launch
@@ -337,6 +373,7 @@ func check(condition: bool, description: String) -> void:
 	checks += 1
 	if not condition:
 		failures.append(description)
+		print("FAIL_ACTOR ",description)
 
 func alert_for_combat(wolf: Node3D, known_position: Vector3) -> void:
 	# These fixtures isolate bite geometry and charge coordination. Stealth,
@@ -388,7 +425,8 @@ func run_reload_movement_checks(game: ActorGame, player: Node3D) -> void:
 				player.reset_at(Vector3(-2.0, 3.25, 0.0))
 				var walk_start: Vector3 = player.position
 				hold_key(movement_key, true)
-				for frame: int in range(8):
+				# Allow acceleration from the reset velocity for 0.2 seconds.
+				for frame: int in range(12):
 					player._physics_process(1.0 / 60.0)
 				hold_key(movement_key, false)
 				check((player.position - walk_start).dot(walk_directions[movement_key]) > 0.1, "Weapon %d allows held %s walking during reload" % [weapon_index, OS.get_keycode_string(movement_key)])
@@ -509,16 +547,19 @@ func run_island_simulation() -> void:
 				chargers += int(str(wolf.get("behavior")) == "charge")
 				distances[index] += previous.distance_to(wolf.position)
 				var cell: int = int(navigation.call("at", wolf.position.x, wolf.position.z))
-				if not wolf.position.is_finite() or not bool(navigation.call("valid", cell)) or game.world.call("is_safe_position", wolf.position):
+				if not wolf.position.is_finite() or not (bool(navigation.call("valid",cell)) or int(navigation.call("deck_at",wolf.position.x,wolf.position.z))>=0) or game.world.call("is_mob_excluded",wolf.position):
 					invalid_cells += 1
 			maximum_chargers = maxi(maximum_chargers, chargers)
+			# Incremental routes share a render-frame budget. Advance real frames
+			# instead of freezing every pending path after the first 3 milliseconds.
+			await process_frame
 		var moving_wolves: int = 0
 		for traveled: float in distances:
 			moving_wolves += int(traveled > 5.0)
 		print("ISLAND_PACK_SIM %s player=%s simulated=45s states=%s damage=%.0f growls=%d invalid_cells=%d max_chargers=%d travel=%s" % [scenario.name, game.player.position, str(seen.keys()), game.bite_damage, game.sounds.growls, invalid_cells, maximum_chargers, str(distances)])
 		check(seen.has("warn") and seen.has("circle") and seen.has("charge") and seen.has("retreat"), "%s pack naturally warns, circles, charges and retreats" % scenario.name)
 		check(game.bite_damage > 0.0 and game.sounds.growls > 0, "%s wolves reach and bite the player after warning" % scenario.name)
-		check(invalid_cells == 0, "%s wolves stay on valid exterior cells for all 45 simulated seconds" % scenario.name)
+		check(invalid_cells == 0, "%s wolves stay on valid exterior navigation or supported bridge decks for all 45 simulated seconds" % scenario.name)
 		check(moving_wolves >= 5 and maximum_chargers <= 2, "%s pack moves around obstacles while preserving the simultaneous attack limit" % scenario.name)
 		for wolf: Node3D in pack:
 			wolf.free()
@@ -528,19 +569,19 @@ func run_island_simulation() -> void:
 	await process_frame
 
 func run_doorway_encounters(game: ActorGame, navigation: RefCounted) -> void:
-	# Real physics frames synchronize moving hitboxes with the actual cabin,
-	# terrace railing and island collider. In particular, the exterior cabin
-	# exclusion strip is NOT shelter, even though wolves cannot walk onto it.
+	# The current sanctuary includes the complete house/tower exclusion. Test
+	# protected occupants first, then real reachable outdoor approaches. The old
+	# hardcoded strip coordinates predated the tower and now lie inside shelter.
 	var scenarios: Array[Dictionary] = [
-		{"name": "doorway exclusion strip", "point": Vector2(-1.0, 4.5), "excluded": true},
-		{"name": "terrace", "point": Vector2(-0.25, 6.0), "excluded": false},
-		{"name": "east cabin perimeter", "point": Vector2(1.0, 4.25), "excluded": true}
+		{"name": "southern cabin approach", "point": Vector2(-3.0,13.0), "protected":game.world.spawn_position},
+		{"name": "eastern cabin approach", "point": Vector2(7.0,12.0), "protected":game.world.bed_wake_position},
+		{"name": "northern garden approach", "point": Vector2(10.0,-24.0), "protected":game.world.shop_position}
 	]
 	var player_nav: RefCounted = game.world.get("nav")
 	for scenario: Dictionary in scenarios:
 		var point: Vector2 = scenario.point
-		var target: Vector3 = player_nav.call("point", player_nav.call("at", point.x, point.y))
-		game.player.position = game.world.get("spawn_position")
+		var target: Vector3 = navigation.call("point", navigation.call("nearest_reachable",point.x,point.y,8.0))
+		game.player.position = scenario.protected
 		var rally: Vector3 = game.world.get("exterior_rally_point")
 		navigation.call("field", rally.x, rally.z)
 		game.bite_damage = 0.0
@@ -549,7 +590,7 @@ func run_doorway_encounters(game: ActorGame, navigation: RefCounted) -> void:
 		game.death_time = -1.0
 		game.sounds.growls = 0
 		var pack: Array[Node3D] = []
-		var anchors: Array[Vector2] = [Vector2(-2.0, 12.5), Vector2(2.75, 12.0), Vector2(0.25, 16.0)]
+		var anchors: Array[Vector2] = [Vector2(target.x-3,target.z+2),Vector2(target.x+3,target.z+2),Vector2(target.x,target.z+4)]
 		for slot: int in range(3):
 			var anchor: Vector2 = anchors[slot]
 			var wolf := WolfScript.new()
@@ -565,16 +606,24 @@ func run_doorway_encounters(game: ActorGame, navigation: RefCounted) -> void:
 			for wolf: Node3D in pack:
 				wolf.call("_physics_process", 1.0 / 30.0)
 			await physics_frame
-		check(game.bite_damage == 0.0 and game.sounds.growls >= 1, "%s pack audibly warns outside while the occupied cabin stays safe" % scenario.name)
+		check(game.bite_damage == 0.0 and pack.all(func(wolf):return wolf._time>=3.9 and not is_instance_valid(wolf.hunted_hunter)), "%s sanctuary clears combat targets while outdoor packs keep simulating" % scenario.name)
 		game.player.position = target
+		# This is the ready-pack exposure/cover regression; the 45-second
+		# scenarios above exercise unprovoked hunting and natural decision timing.
+		for wolf: Node3D in pack:
+			alert_for_combat(wolf,target)
+			wolf._commit_wait=10.1
+			wolf.rotation.y=atan2(target.x-wolf.position.x,target.z-wolf.position.z)
 		navigation.call("field", target.x, target.z)
 		check(not game.is_player_safe() and bool(player_nav.call("valid", player_nav.call("at", target.x, target.z))), "%s is exposed and walkable by the player" % scenario.name)
-		if bool(scenario.excluded):
-			check(not bool(navigation.call("valid", navigation.call("at", target.x, target.z))), "%s reproduces a player-valid but wolf-invalid cell" % scenario.name)
+		check(not game.world.is_mob_excluded(target) and bool(navigation.call("valid",navigation.call("at",target.x,target.z))),"%s target is outside the sanctuary on reachable enemy ground"%scenario.name)
 		var invalid: int = 0
 		var states: Dictionary = {}
 		var bites: Array[float] = []
-		for step: int in range(900):
+		# README's close encounter contract now grants at least four seconds of
+		# warning. test_encounter.gd bounds defeat to thirty seconds after first
+		# contact, rather than the obsolete twenty-five seconds after exposure.
+		for step: int in range(1140):
 			game.simulated_time = float(step) / 30.0
 			if step % 8 == 0:
 				navigation.call("field", target.x, target.z)
@@ -582,7 +631,7 @@ func run_doorway_encounters(game: ActorGame, navigation: RefCounted) -> void:
 			for wolf: Node3D in pack:
 				wolf.call("_physics_process", 1.0 / 30.0)
 				states[str(wolf.get("behavior"))] = true
-				if not navigation.call("valid", navigation.call("at", wolf.position.x, wolf.position.z)) or game.world.call("is_safe_position", wolf.position):
+				if not (navigation.call("valid",navigation.call("at",wolf.position.x,wolf.position.z)) or navigation.call("deck_at",wolf.position.x,wolf.position.z)>=0) or game.world.call("is_mob_excluded",wolf.position):
 					invalid += 1
 			if game.bite_damage > damage_before:
 				bites.append(game.simulated_time)
@@ -590,8 +639,8 @@ func run_doorway_encounters(game: ActorGame, navigation: RefCounted) -> void:
 			if game.death_time >= 0.0:
 				break
 		print("REAL_PHYSICS_ENCOUNTER %s target=%s first_bite=%.2fs death=%.2fs damage=%.0f invalid=%d states=%s bites=%s" % [scenario.name, target, game.first_bite_time, game.death_time, game.bite_damage, invalid, str(states.keys()), str(bites)])
-		check(game.first_bite_time >= 0.0 and game.first_bite_time <= 8.0, "%s wolves land their first bite within eight seconds of exposure" % scenario.name)
-		check(game.death_time >= 12.0 and game.death_time <= 25.0, "%s stationary survivor loses within the intended threat window" % scenario.name)
+		check(game.sounds.growls > 0 and game.first_bite_time >= 4.0 and game.first_bite_time <= 8.0, "%s wolves warn for at least four seconds and land their first bite within eight seconds of exposure" % scenario.name)
+		check(game.death_time >= 12.0 and game.first_bite_time >= 0.0 and game.death_time - game.first_bite_time <= 30.0 and bites.size() >= 3, "%s stationary survivor withstands at least twelve seconds and loses within thirty seconds of contact after repeated bites" % scenario.name)
 		check(invalid == 0, "%s wolves attack without entering the cabin or its movement exclusion strip" % scenario.name)
 		for wolf: Node3D in pack:
 			wolf.free()

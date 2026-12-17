@@ -14,7 +14,7 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.2.9"
+VERSION = "0.3.0"
 
 
 def sha256(path):
@@ -71,6 +71,8 @@ def main():
         "Cloudflare downloads a verified helper on first use and allows 30 minutes for DNS.\n"
         "Progress is in %APPDATA%\\Wolf Island, outside this folder.\n"
         "New runs reset money and powers. Death removes half of total power stacks.\n"
+        "Death also removes half your weapon copies. The starter is protected.\n"
+        "Install version 0.3.0 on every PC for compatible multiplayer updates.\n"
         "This build is unsigned. Source: https://github.com/Vividly4829/wolf-killer\n",
         encoding="utf-8",
     )

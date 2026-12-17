@@ -7,6 +7,8 @@ const NAMES := ["Frontier flintlock", "Hammer coach gun", "Winchester 1873", "Hu
 # PackedScene stores immutable mesh/material resources and serialized node data,
 # never a live template. Each instance owns its mechanisms and animation state.
 static var _model_cache: Dictionary = {}
+static var use_authored_art := true
+static var _finish_cache: Dictionary = {}
 var root: Node3D
 var actions: Dictionary = {}
 var materials: Dictionary = {}
@@ -67,6 +69,7 @@ func build(weapon_index: int) -> Dictionary:
 		var node: Node3D = actions[key]
 		node.set_meta("rest", node.transform)
 	_merge_group(root)
+	if use_authored_art: _apply_authored_art()
 	mesh_count = _count_meshes(root)
 	var metadata := {"sight": sight, "muzzle": muzzle, "secondary_muzzle": secondary_muzzle, "action": action, "name": preload("res://scripts/weapon_catalog.gd").WEAPONS[index].name, "mesh_count": mesh_count, "source_meshes": source_meshes, "source_triangles": source_triangles, "triangles": _count_triangles(root)}
 	if index==36: metadata["volley_muzzles"] = volley_muzzles()
@@ -79,6 +82,52 @@ func build(weapon_index: int) -> Dictionary:
 	metadata["root"] = root
 	metadata["actions"] = actions
 	return metadata
+
+func _apply_authored_art() -> void:
+	# Blender refines only the visual meshes. Keep the procedural action hierarchy
+	# and exact pivots, attachments, muzzle/sight coordinates and visibility.
+	var path:="res://assets/models/armory/%02d.glb"%index
+	if not ResourceLoader.exists(path): return
+	var scene: PackedScene=load(path)
+	var art: Node=scene.instantiate()
+	var original: Array=root.find_children("*","MeshInstance3D",true,false)
+	var replacements: Array[Mesh]=[]
+	for part in original.size():
+		var mesh: MeshInstance3D=art.find_child("art_part_%04d"%part,true,false) as MeshInstance3D
+		if mesh==null:
+			art.free(); return # An incomplete export keeps the complete source model.
+		replacements.append(mesh.mesh)
+	for part in original.size():
+		var mesh: Mesh=replacements[part]
+		for surface in mesh.get_surface_count():
+			var material: Material=mesh.surface_get_material(surface)
+			if material is StandardMaterial3D:
+				mesh.surface_set_material(surface,_finished_material(material))
+		original[part].mesh=mesh
+	# Source geometry now means the finished Blender source, still batched without
+	# losing triangles. The model cache shares these immutable resources.
+	source_triangles=_count_triangles(root)
+	art.free()
+
+static func _finished_material(source: StandardMaterial3D) -> StandardMaterial3D:
+	if source.get_meta("armory_finished",false): return source
+	var role:=source.resource_name.trim_prefix("armory_").get_slice(".",0)
+	var family:=role if role in ["wood","cloth","skin"] else "leather" if role in ["leather","horn","string","red"] else "metal"
+	if _finish_cache.has(source): return _finish_cache[source]
+	var material:=source.duplicate() as StandardMaterial3D
+	material.vertex_color_use_as_albedo=true
+	if role not in ["bore","emerald","ivory","paper"]:
+		material.albedo_texture=load("res://assets/models/armory/"+family+"_albedo.png")
+		material.normal_enabled=true
+		material.normal_texture=load("res://assets/models/armory/"+family+"_normal.png")
+		material.normal_scale=.32 if family=="metal" else .5
+		material.roughness_texture=load("res://assets/models/armory/"+family+"_roughness.png")
+		material.roughness_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_RED
+		material.roughness=1.0
+	material.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	material.set_meta("armory_finished",true)
+	_finish_cache[source]=material
+	return material
 
 func _assign_scene_owners(parent: Node) -> void:
 	for child: Node in parent.get_children():

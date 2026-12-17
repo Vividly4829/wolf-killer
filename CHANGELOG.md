@@ -1,5 +1,13 @@
 # Wolf Island release notes
 
+## 0.3.0 — Winter field update
+
+- Added Blender hunters, movement cycles, detailed wildlife, equipment, fitted holiday costumes, layered foliage, furniture, cabin and lighthouse detail.
+- Added articulated falls, a damped first-person kick and movement sounds for different surfaces. Restored the standing rig on revival.
+- Compressed remote snapshots, bounded the queue for slower players and kept split-screen updates local. Everyone in a session needs the same build.
+- Separated tree collisions from building and terrain collisions for flight. Improved ground movement across steep transitions and obstacles.
+- Reduced the flamethrower to 8 loaded and 25 reserve. Death removes half the weapon copies, including stored copies. Losses round up with one starter guaranteed. A revival preserves what remains.
+
 ## 0.2.9 — Snowman army
 
 - Added an optional encounter on levels 2–29. A six-second warning precedes a group of five to ten snowmen, scaled to the level and party size.

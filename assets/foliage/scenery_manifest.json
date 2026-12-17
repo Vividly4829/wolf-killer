@@ -1,0 +1,21 @@
+{
+  "trees": 850,
+  "crown_tiles": 38,
+  "foliage_triangles": 115507,
+  "leaf_spray_triangles": 384,
+  "protected_buffers": {
+    "context_ground/POSITION": "656e2425e86ef0fc15b2fd5102ebecd50534fb833c5620234e207ccbec862c12",
+    "context_ground/NORMAL": "00e59e8bbe6f41d88102cefbe5ba88d5247b0925982aff15b4ee5fe97b517504",
+    "context_ground/COLOR_0": "7f52ab2ac75746bef8f5d2d538df813042aa454a461c60cbf188a96e48cf2188",
+    "context_rock/POSITION": "21209401add86a5405b466632a042d972764fd940757241c4757752c2c467f75",
+    "context_rock/NORMAL": "16692a170573fc3e64d93793eb291adc23b88fed017d510b64079bb0fe18bc88",
+    "context_rock/COLOR_0": "977bcc63d5e69de5d10fa2e95c5f641760150bed9e7155693f9846349f95a06a",
+    "context_timber/POSITION": "0778e3bfcbce123ef18518a494d512a43e1cbc65a85f076cd245125796c331b6",
+    "context_timber/NORMAL": "cfdd1845095d052d53a8395f735c62ffc2885de7db39f04425f41579e9c5b10d",
+    "context_timber/COLOR_0": "5ba9e498a4cbc7297cc94e0674b294f83f1f60a4539e10774caf6186f658a0b3"
+  },
+  "surroundings_bytes": 10398696,
+  "leaf_spray_bytes": 23676,
+  "compressed_growth_bytes": 2027536,
+  "source_island_unchanged": true
+}

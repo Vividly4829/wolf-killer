@@ -173,7 +173,7 @@ func place_waterbird(animal: Node3D) -> void:
 func reachable(p: Vector3) -> Vector3:
 	var nav=game.world.wolf_nav
 	var cell: int=nav.nearest(p.x,p.z,8)
-	return nav.point(cell) if cell>=0 and nav.reachable.has(cell) else random_point(25)
+	return nav.point(cell) if cell>=0 and nav.distances[cell]>=0 else random_point(25)
 func random_point(minimum: float = 30) -> Vector3:
 	var nav=game.world.wolf_nav
 	var fallback: Vector3=game.world.exterior_rally_point

@@ -19,7 +19,7 @@ func run() -> void:
 	game.coop.apply_animal_life(wolf,{"health":40,"dead":false,"severed":[limb],"injuries":{limb:.8}})
 	check(wolf.severed_legs.has(limb) and wolf.leg_injuries[limb]==.8,"replica receives severed limb and injury state")
 	game.coop.apply_animal_life(wolf,{"health":0,"dead":true})
-	wolf.reaction._process(.3)
+	for frame in 36: wolf.reaction._process(1.0/60.0)
 	check(wolf.dead and wolf.reaction.falling and absf(wolf.model.rotation.z)>1,"replicated death visibly collapses wolf")
 	game.coop.apply_animal_life(wolf,{"health":0,"dead":true})
 	check(not game.radar_animals().has(wolf),"dead animal removed from radar")

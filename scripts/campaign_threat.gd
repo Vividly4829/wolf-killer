@@ -71,30 +71,9 @@ func ellipsoid(p: Vector3,r: Vector3,color: Color) -> MeshInstance3D:
 	var mat:=StandardMaterial3D.new(); mat.albedo_color=color; mat.roughness=.95
 	node.material_override=mat; model.add_child(node); return node
 func build_bear() -> void:
-	var fur:Color=[Color("302b29"),Color("6f5038"),Color("9a7954"),Color("483627")][appearance_seed%4]
-	ellipsoid(Vector3(0,.88,0),Vector3(.50,.58,.95),fur)
-	ellipsoid(Vector3(0,1.13,.43),Vector3(.47,.52,.53),fur.darkened(.1))
-	ellipsoid(Vector3(0,1.02,.98),Vector3(.32,.34,.34),fur)
-	ellipsoid(Vector3(0,.91,1.25),Vector3(.22,.17,.25),Color("876e52"))
-	ellipsoid(Vector3(0,.94,1.44),Vector3(.13,.085,.06),Color("171817"))
-	for side in [-1,1]:
-		ellipsoid(Vector3(side*.24,1.30,.87),Vector3(.12,.13,.08),fur)
-		ellipsoid(Vector3(side*.20,1.10,1.22),Vector3(.035,.026,.025),Color("15110c"))
-		for z in [-.56,.60]:
-			var zone: String=("front" if z>0 else "rear")+("_left_leg" if side<0 else "_right_leg")
-			var leg:=ellipsoid(Vector3(side*.32,.40,z),Vector3(.18,.43,.21),fur.darkened(.1)); leg.set_meta("limb",zone); legs.append(leg)
-			ellipsoid(Vector3(side*.32,.12,z+.12),Vector3(.19,.12,.28),fur).set_meta("limb",zone)
-			for claw in 3: ellipsoid(Vector3(side*.32+(claw-1)*.08,.10,z+.35),Vector3(.023,.025,.09),Color("a89d83")).set_meta("limb",zone)
-	# Shoulder hump, heavy jowls, inset ears, eyelids and a short tail.
-	ellipsoid(Vector3(0,1.41,.28),Vector3(.38,.27,.45),fur.lightened(.08))
-	ellipsoid(Vector3(0,1.0,-.94),Vector3(.12,.13,.16),fur)
-	for side in [-1,1]:
-		ellipsoid(Vector3(side*.25,.91,1.09),Vector3(.16,.18,.20),fur.darkened(.08))
-		ellipsoid(Vector3(side*.245,1.32,.925),Vector3(.07,.08,.022),fur.darkened(.45))
-		ellipsoid(Vector3(side*.20,1.145,1.20),Vector3(.065,.024,.05),fur.darkened(.25))
-		for tuft in 7:
-			var lock:=ellipsoid(Vector3(side*.43,1.07,.52-tuft*.16),Vector3(.085,.17,.11),fur.darkened(.10+tuft*.01))
-			lock.rotation.z=side*.3
+	var rig=preload("res://scripts/animal_visual.gd").new()
+	model.add_child(rig); rig.build(self,"bear")
+
 func build_raider() -> void:
 	var hunter=preload("res://scripts/field_character.gd").new()
 	hunter.coat_color=Color("665043"); hunter.rotation.y=PI
@@ -143,20 +122,27 @@ func combat_target_valid(candidate: Node3D) -> bool:
 	if not is_instance_valid(candidate) or candidate.is_queued_for_deletion() or game.world.is_mob_excluded(candidate.position): return false
 	return game.health>0 if candidate==game.player else (candidate.get("health")!=null and float(candidate.health)>0 and candidate.get("dead")!=true)
 
+var _shortcut_delay:=0.0
+
 func clear_ground_path() -> void:
 	route.clear(); search=null; _path_goal=Vector3.INF; _path_recheck=0; _ground_stuck=0; ground_motion_speed=0
 
 func _trim_ground_route(rebase: bool=false) -> void:
 	while not route.is_empty() and Vector2(position.x-route[0].x,position.z-route[0].z).length()<.15: route.remove_at(0)
-	# A completed search began at an older position. Join its furthest locally
-	# reachable waypoint instead of walking back through the old origin.
-	var far:=0
-	for index in range(1,mini(route.size(),64 if rebase else 3)):
-		if Route.corridor_clear(game.world.wolf_nav,position,route[index]): far=index
-	if far>0: route=route.slice(far)
+	if route.size()<2 or (not rebase and _shortcut_delay>0): return
+	# A completed search may have started several ticks ago. Probe far to
+	# near, stopping at the first visible waypoint instead of testing every
+	# prefix of the same corridor. Never jump a corner or move off the grid.
+	_shortcut_delay=.14
+	var index:=mini(route.size()-1,32 if rebase else 4)
+	while index>0:
+		if position.distance_squared_to(route[index])<=36 and Route.corridor_clear(game.world.wolf_nav,position,route[index]):
+			route=route.slice(index)
+			return
+		index=index>>1
 
 func update_ground_path(destination: Vector3,delta: float) -> void:
-	goal=destination; _path_recheck-=delta
+	goal=destination; _path_recheck-=delta; _shortcut_delay-=delta
 	if not destination.is_finite() or game.world.is_mob_excluded(destination): clear_ground_path(); return
 	var nav=game.world.wolf_nav
 	var cell: int=-2 # Project once when completing a search or replanning.
@@ -176,6 +162,7 @@ func update_ground_path(destination: Vector3,delta: float) -> void:
 	if cell==-2: cell=nav.nearest_reachable(destination.x,destination.z,5)
 	if cell<0: clear_ground_path(); _path_recheck=1.2; return
 	var endpoint: Vector3=nav.point(cell)
+	if not search and not route.is_empty() and _path_goal.is_equal_approx(endpoint): return
 	var distance:=Vector2(endpoint.x-position.x,endpoint.z-position.z).length()
 	if distance<.15:
 		route.clear(); search=null; _path_goal=endpoint; _ground_stuck=0; return
@@ -270,7 +257,9 @@ func _physics_process(delta: float) -> void:
 	if species in HUMANOIDS: model.get_child(0).set_motion(ground_motion_speed,false,alerted,species=="legionary" and cooldown>.85)
 	if is_instance_valid(target) and species in HUMANOIDS:
 		var direction:=target.position-position; rotation.y=lerp_angle(rotation.y,atan2(direction.x,direction.z),delta*8)
-	for i in legs.size(): legs[i].rotation.x=sin(phase*(10 if alerted else 4)+i*PI)*(.24 if moving else 0)
+	if model.has_meta("detailed_rig"): model.get_meta("detailed_rig").update_motion(ground_motion_speed,phase,false,holding_melee)
+	else:
+		for i in legs.size(): legs[i].rotation.x=sin(phase*(10 if alerted else 4)+i*PI)*(.24 if moving else 0)
 func shoot() -> void:
 	if game.coop.client() or dead or not combat_target_valid(target) or not visible_to(target.position): return
 	var distance: float=position.distance_to(target.position)

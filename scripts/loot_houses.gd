@@ -38,12 +38,9 @@ func _ready() -> void:
 			box.create_trimesh_collision()
 		var position := Vector3(house.center[0],house.floor+.45,house.center[1])
 		positions.append(position)
-		var table := MeshInstance3D.new()
-		var top := BoxMesh.new()
-		top.size = Vector3(1.0,.12,.6)
-		table.mesh = top
-		table.material_override = timber
-		table.position = position-Vector3.UP*.1
+		var table:=preload("res://scripts/cabin_services.gd").supply_table()
+		table.name="SupplyTable%d"%models.size()
+		table.position=position-Vector3.UP*.1
 		add_child(table)
 		var model := Node3D.new()
 		add_child(model)

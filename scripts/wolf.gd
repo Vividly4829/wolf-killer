@@ -1,7 +1,7 @@
 class_name IslandWolf
 extends Node3D
 
-const WOLF_SCENE = preload("res://assets/wolf.glb")
+const WOLF_SCENE = preload("res://assets/models/wolf_detailed.glb")
 const Profile = preload("res://scripts/wolf_profile.gd")
 var profile: Dictionary = {}
 var size_scale: float = 1.0
@@ -509,10 +509,11 @@ func _clearance_at(point: Vector3) -> bool:
 func _move_scaled(dx: float, dz: float) -> Vector3:
 	var proposed: Vector3 = nav.move_position(position, dx, dz)
 	if _clearance_at(proposed): return proposed
+	if is_zero_approx(dx) or is_zero_approx(dz): return position
 	var x_only: Vector3 = nav.move_position(position, dx, 0.)
-	if x_only.distance_squared_to(position)>.0000001 and _clearance_at(x_only): return x_only
+	if x_only!=proposed and x_only.distance_squared_to(position)>.0000001 and _clearance_at(x_only): return x_only
 	var z_only: Vector3 = nav.move_position(position, 0., dz)
-	if _clearance_at(z_only): return z_only
+	if z_only!=proposed and z_only!=x_only and _clearance_at(z_only): return z_only
 	return position
 
 func _update_stuck_recovery(previous: Vector3,direction: Vector3,pace: float,delta: float,slot: int) -> void:
@@ -535,6 +536,9 @@ func _find_skeleton(node: Node) -> void:
 		_find_skeleton(child)
 
 func _style_coat(node: Node) -> void:
+	if node is MeshInstance3D and str(node.name).ends_with("FurSilhouette"):
+		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		return
 	if node is MeshInstance3D:
 		var mesh_instance := node as MeshInstance3D
 		if _coat_material == null:
@@ -622,9 +626,8 @@ func _die() -> void:
 	_hurt_label.visible = false
 	_blood_pool(0.48)
 	game.call("wolf_defeated", self)
-	var tween := create_tween().set_parallel(true)
-	tween.tween_property(model, "rotation:z", 1.45, 0.3).set_trans(Tween.TRANS_QUAD)
-	tween.tween_property(model, "position:y", -0.12 * size_scale, 0.3)
+	_ensure_reaction()
+	reaction.die()
 	var corpses: Array[Node] = game.nodes_in_group("wolf_corpses")
 	while corpses.size() > 12:
 		var old: Node = corpses.pop_front()
@@ -871,16 +874,18 @@ func _sense_hunter(player: Node3D) -> Dictionary:
 	var visibility: float = clampf(float(player.call("get_visibility")), 0.05, 1.0) if player.has_method("get_visibility") else 1.0
 	var noise: float = clampf(float(player.call("get_noise_level")), 0.0, 1.0) if player.has_method("get_noise_level") else (0.48 if _hearing_previous.is_finite() and _hearing_previous.distance_to(target) > 0.05 else 0.03)
 	var crouching: bool = player.get("is_crouching") == true
-	var query := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.8 * size_scale, player.global_position + Vector3.UP * (0.85 if crouching else 1.25), 1)
-	query.collide_with_areas = false
-	query.hit_from_inside = true
-	var clear: bool = get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 	var bearing: Vector3 = target - position
 	bearing.y = 0.0
 	var in_cone: bool = global_basis.z.normalized().dot(bearing.normalized()) > 0.34 or distance < 1.25
 	var sight_range: float = 30.0 * visibility * float(profile.sight_multiplier)
-	var visible := distance < sight_range and in_cone and clear
 	var hearing_range: float = (1.0 + noise * 24.0) * float(profile.hearing_multiplier)
+	var clear:=false
+	if (distance<sight_range and in_cone) or (noise>.055 and distance<hearing_range):
+		var query := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.8 * size_scale, player.global_position + Vector3.UP * (0.85 if crouching else 1.25), 1)
+		query.collide_with_areas = false
+		query.hit_from_inside = true
+		clear = get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+	var visible := distance < sight_range and in_cone and clear
 	var audible: bool = noise > 0.055 and distance < hearing_range * (1.0 if clear else 0.6)
 	return {"visible":visible,"audible":audible,"visibility":visibility,"noise":noise,"distance":distance,"sight_range":sight_range}
 
@@ -888,6 +893,13 @@ func _hunter_available(hunter: Node3D) -> bool:
 	if not is_instance_valid(hunter) or hunter.is_queued_for_deletion(): return false
 	var hp: float = float(game.get("health")) if hunter==game.player and game.get("health")!=null else float(hunter.get("health")) if hunter.get("health")!=null else 100.0
 	return hp>0 and not game.world.is_mob_excluded(hunter.position)
+
+# Share only the observation made in this exact simulation step. A turn,
+# target change or move must invalidate it even inside the same render frame.
+var _observation: Dictionary = {}
+var _observation_origin := Vector3.INF
+var _observation_target := Vector3.INF
+var _observation_time := -1.0
 
 func _select_hunter(delta: float) -> Node3D:
 	# Keep an existing visible/audible hunter; a hidden nearer teammate must not
@@ -902,7 +914,12 @@ func _select_hunter(delta: float) -> Node3D:
 	var current_sense: Dictionary={}
 	if _hunter_available(hunted_hunter):
 		current_sense=_sense_hunter(hunted_hunter)
-		if current_sense.visible or current_sense.audible: return hunted_hunter
+		if current_sense.visible or current_sense.audible:
+			_observation=current_sense
+			_observation_time=_time
+			_observation_origin=position
+			_observation_target=hunted_hunter.position
+			return hunted_hunter
 	var candidates: Array=[game.player]
 	if game.get("coop")!=null and game.coop.active: candidates.append_array(game.coop.avatars.values())
 	var chosen: Node3D
@@ -938,7 +955,9 @@ func _update_perception(player: Node3D, delta: float) -> void:
 	var elapsed: float = maxf(0.016, _time - _last_awareness_update)
 	_last_awareness_update = _time
 	var target: Vector3 = player.position
-	var sensed:=_sense_hunter(player)
+	var reuse:=_observation_time==_time and player==hunted_hunter and _observation_origin==position and _observation_target==target
+	var sensed:=_observation if reuse else _sense_hunter(player)
+	_observation_time=-1.0
 	var distance: float=sensed.distance
 	var visibility: float=sensed.visibility
 	var noise: float=sensed.noise
@@ -1120,6 +1139,10 @@ func _toward_goal(goal: Vector3) -> Vector3:
 		if campaign_search.finished: campaign_route=campaign_search.result; campaign_search=null
 	if _time>=campaign_route_at and not campaign_search:
 		campaign_route_at=_time+1.2+rng.randf()*.4
+		if not campaign_route.is_empty() and campaign_route[-1].distance_squared_to(goal)<.64:
+			var next:=campaign_route[0]-position
+			next.y=0
+			if next.length_squared()>.09: return next.normalized()
 		var cell: int=nav.nearest_reachable(goal.x,goal.z,8)
 		if cell>=0:
 			campaign_search=preload("res://scripts/route_search.gd").new()
@@ -1168,7 +1191,7 @@ func _find_patrol_point(center: Vector3, near: float, far: float) -> Vector3:
 		var angle := rng.randf()*TAU
 		var candidate := center+Vector3(cos(angle),0,sin(angle))*rng.randf_range(near,far)
 		var cell: int = nav.nearest_reachable(candidate.x,candidate.z,4)
-		if cell>=0 and nav.reachable.has(cell): return nav.point(cell)
+		if cell>=0 and nav.distances[cell]>=0: return nav.point(cell)
 	return position
 
 func _circle_goal(center: Vector3, _members: Array[Node3D]) -> Vector3:
@@ -1183,7 +1206,7 @@ func _circle_goal(center: Vector3, _members: Array[Node3D]) -> Vector3:
 	for adjustment in [0.0,.3,-.3,.6,-.6]:
 		var goal := center+Vector3(cos(angle+adjustment),0,sin(angle+adjustment))*radius
 		var cell: int = nav.nearest_reachable(goal.x,goal.z,2)
-		if cell>=0 and nav.reachable.has(cell):
+		if cell>=0 and nav.distances[cell]>=0:
 			_orbit_goal=nav.point(cell); return _orbit_goal
 	_orbit_goal=position
 	return _orbit_goal
@@ -1460,7 +1483,7 @@ func _hunt_raider(delta: float,hunter: Node3D) -> bool:
 	for actor in game.nodes_in_group("campaign_threats"):
 		if actor.species!="raider" or actor.dead or game.world.is_mob_excluded(actor.position): continue
 		var d: float=position.distance_to(actor.position)
-		if d<distance and nav.line_clear(position.x,position.z,actor.position.x,actor.position.z) and _prey_contact_clear(actor,false): prey=actor; distance=d
+		if d<distance and _prey_contact_clear(actor,false): prey=actor; distance=d
 	if not prey: return false
 	var direction: Vector3=prey.position-position; direction.y=0
 	position=_move_scaled(direction.normalized().x*speed*1.3*delta,direction.normalized().z*speed*1.3*delta)

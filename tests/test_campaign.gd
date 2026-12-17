@@ -123,10 +123,10 @@ func run() -> void:
 	game.nodes_in_group("wildlife").filter(func(a): return a.species=="deer")[0].damage(1000)
 	game.progress.money=1234; game.progress.owned.assign([0,1]); game.damage_player(10000)
 	await process_frame
-	check(game.level==1 and game.progress.money==1234 and game.progress.owned==[0,1],"Last inventory remains until the new run starts")
+	check(game.level==1 and game.progress.money==1234 and game.progress.owned==[0],"Same-frame death removes half the weapons immediately")
 	check(game.mode=="dead" and game.health==0,"Queued completion cannot revive a same-frame death")
 	game.start_run()
-	check(game.progress.money==0 and game.progress.owned==[0] and game.rituals.boons.is_empty(),"Next run resets wallet, inventory and powers after wipe")
+	check(game.progress.money==0 and game.progress.owned==[0] and game.rituals.boons.is_empty(),"Next run resets wallet/powers and retains the already-reduced inventory")
 	for suffix in ["",".bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(game.progress.save_path+suffix))
 	print("CAMPAIGN / ",checks," checks / ",failures," failures")
 	game.queue_free(); await process_frame; quit(1 if failures else 0)

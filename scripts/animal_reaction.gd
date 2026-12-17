@@ -3,6 +3,8 @@ var animal: Node3D
 var down := 0.0
 var flinch := 0.0
 var falling := false
+var fall: RefCounted
+var heads: Array = []
 var side := 1.0
 var pose := Transform3D.IDENTITY
 var rest_model := Transform3D.IDENTITY
@@ -26,6 +28,7 @@ func pain_voice() -> void:
 	animal.game.sounds.play_at(sound,animal.position,-7,randf_range(.92,1.08))
 	if animal.game.coop.active and not animal.game.coop.client(): animal.game.coop.broadcast_voice(sound,animal.position,-7,1.0)
 func show_health() -> void:
+	if animal.dead: return
 	if animal is IslandWolf:
 		animal._hurt_label.text="%d / %d HP"%[ceili(animal.health),ceili(animal.max_health)]
 		animal._hurt_label.visible=true; animal._hurt_timer=4.0
@@ -52,17 +55,28 @@ func hit(fraction: float) -> void:
 			if animal.game.struggle_wolf==animal: animal.game.end_wolf_struggle(true)
 			else: animal.end_struggle(true)
 func die() -> void:
+	if falling: return
 	falling = true
 	down = 3
 	var animation = animal.get("animation")
 	if animation: animation.pause()
 func _process(delta: float) -> void:
 	if not animal.game.is_playing(): return
-	if animal.dead and not falling: return
+	if falling:
+		if not fall:
+			fall = preload("res://scripts/ragdoll_pose.gd").new()
+			var size := body_size()
+			fall.start(animal.model,animal.game,rest_model if initialized else animal.model.transform,size.x,size.y,side)
+			if is_instance_valid(health_label): health_label.visible = false
+		fall.advance(delta)
+		if fall.sleeping: set_process(false)
+		return
+	if animal.dead: return
+	if initialized and down<=0 and flinch<=0 and label_left<=0 and not incapacitated() and pose==Transform3D.IDENTITY and float(animal.get_meta("hop_height",0))==0: return
 	hold_incapacitated()
 	flinch = maxf(0,flinch-delta)
 	down = 2.0 if incapacitated() else maxf(0,down-delta)
-	var roll := side*1.3 if falling or down>.65 else side*1.3*smoothstep(0,.65,down)
+	var roll := side*1.3 if down>.65 else side*1.3*smoothstep(0,.65,down)
 	if not initialized:
 		rest_model=animal.model.transform; initialized=true
 		for skeleton in animal.model.find_children("*","Skeleton3D",true,false):
@@ -73,24 +87,15 @@ func _process(delta: float) -> void:
 	label_left=maxf(0,label_left-delta)
 	if is_instance_valid(health_label): health_label.visible=label_left>0
 	var angle:=lerp_angle(pose.basis.get_euler().z,roll,1-exp(-delta*9))
-	var height:=.85
-	var width:=.30
-	match species_name():
-		"goose","duck","mink": height=.25; width=.17
-		"crow": height=.30; width=.18
-		"moose": height=1.5; width=.55
-		"armoured_polar_bear": height=.9; width=.55
-		"snowman": height=.9; width=.45
-		"rabbit": height=.40; width=.36
-		"wererabbit": height=.88; width=.79
-		"werewolf": height=1.3; width=.45
-	if animal is IslandWolf and not animal.werewolf:
-		height*=animal.size_scale; width*=animal.size_scale
+	if absf(angle)<.001: angle=0
+	var dimensions := body_size()
+	var height := dimensions.x
+	var width := dimensions.y
 	var center:=Vector3(0,height,0)
 	pose.basis=Basis.from_euler(Vector3(sin(flinch*25)*flinch*.45,0,angle))
 	var grounded_center:=Vector3(0,lerpf(height,width,abs(sin(angle))),0)
 	pose.origin=grounded_center-pose.basis*center
-	if down<=0 and not falling: pose.origin.y+=float(animal.get_meta("hop_height",0.0))
+	if down<=0: pose.origin.y+=float(animal.get_meta("hop_height",0.0))
 	var visual_pose:=pose*rest_model
 	if not animal.model.transform.is_equal_approx(visual_pose): animal.model.transform=visual_pose
 	# Body collision and organ coordinates share exactly the visible fall pose.
@@ -105,13 +110,34 @@ func _process(delta: float) -> void:
 		if is_instance_valid(head_skeleton) and head_bone>=0:
 			head_skeleton.set_bone_pose_rotation(head_bone,head_rest*Quaternion(Vector3.UP,sin(elapsed*1.8)*.08))
 		# Small breathing/head movements keep a wounded animal visibly alive.
-		var heads: Array=animal.model.find_children("*head*","Node3D",true,false)
+		if heads.is_empty():
+			if animal.model.has_meta("detailed_rig"):
+				var joints: Dictionary=animal.model.get_meta("detailed_rig").get_ragdoll_joints()
+				if joints.has("Head"): heads.append(joints.Head)
+			else: heads=animal.model.find_children("*head*","Node3D",true,false)
 		for head in heads:
-			head.rotation.y=sin(elapsed*1.8)*.10
+			if is_instance_valid(head): head.rotation.y=sin(elapsed*1.8)*.10
 		for child in animal.model.get_children():
 			if child.has_meta("wounded_head"):
 				if not child.has_meta("rest_x"): child.set_meta("rest_x",child.position.x)
 				child.position.x=float(child.get_meta("rest_x"))+sin(elapsed*1.8)*.012
+
+func body_size() -> Vector2:
+	var height:=.85
+	var width:=.30
+	match species_name():
+		"goose","duck","mink": height=.25; width=.17
+		"crow": height=.30; width=.18
+		"bear": height=.85; width=.45
+		"moose": height=1.5; width=.55
+		"armoured_polar_bear": height=.9; width=.55
+		"snowman": height=.9; width=.45
+		"rabbit": height=.40; width=.36
+		"wererabbit": height=.88; width=.79
+		"werewolf": height=1.3; width=.45
+	if animal is IslandWolf and not animal.werewolf:
+		height*=animal.size_scale; width*=animal.size_scale
+	return Vector2(height,width)
 
 func incapacitated() -> bool:
 	return is_instance_valid(animal) and not animal.dead and animal.health > 0 and animal.health <= animal.max_health * .07 + .00001

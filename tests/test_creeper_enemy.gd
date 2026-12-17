@@ -79,8 +79,8 @@ func run() -> void:
 	var actor=creeper(game,Vector3(0,0,-2))
 	await physics_frame; await physics_frame
 	var model=actor.model.get_child(0)
-	check(actor.species=="creeper" and actor.max_health==90 and model.legs.size()==4,"creeper has90HP and four articulated block legs")
-	check(model.pieces.size()==6 and model.normal_material.albedo_texture!=null and model.face_pieces.size()==6,"head torso legs and dark pixel face have procedural mottled skin")
+	check(actor.species=="creeper" and actor.max_health==90 and model.legs.size()==4,"creeper has90HP and four articulated root legs")
+	check(model.pieces.size()==6 and model.pieces.all(func(piece): return piece.mesh is ArrayMesh and piece.mesh.get_faces().size()>120) and model.face_pieces.size()==6,"Blender head torso legs and six glowing eyes")
 	check(actor.find_children("*","CollisionShape3D",true,false).size()==6,"six block colliders match head torso and all four feet")
 	check(is_equal_approx(actor.hiss_player.stream.get_length(),1.5),"original rising hiss spans the1.5second fuse")
 	check(actor.begin_fuse(game.player),"nearby exposed hunter starts fuse")
@@ -122,7 +122,7 @@ func run() -> void:
 	check(not actor.begin_fuse(game.player) and actor.reaction.incapacitated(),"incapacitated creeper remains grounded for sacrifice")
 	actor.health=90; actor.reaction.down=0; actor.begin_fuse(game.player); actor.damage(200,true)
 	check(actor.dead and not actor.exploded and game.coop.effects==0 and game.coop.money==35,"shooting an armed creeper kills without explosion and awards one kill")
-	check(model.visible and not model.is_processing() and model.fuse_state=="dead","shot death keeps a still block-shaped corpse")
+	check(model.visible and not model.is_processing() and model.fuse_state=="dead","shot death keeps a still rooted corpse")
 	var victim=creeper(game,Vector3(10,0,0)); victim.rotation=Vector3.ZERO
 	var shot: Dictionary=victim.receive_ballistic_hit(40,Vector3(10,1.54,.32),Vector3.FORWARD,"body",1,1,1.0)
 	check(shot.species=="creeper" and shot.organs.has("brain") and victim.dead,"brain shot uses block-head anatomy and original species")

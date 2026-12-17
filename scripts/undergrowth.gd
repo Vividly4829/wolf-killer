@@ -2,18 +2,14 @@ extends Node3D
 ## Deterministic, batched game-only shrubs. A spatial hash is shared with navigation.
 var world: Node3D
 var patches: Dictionary = {}
+var material:=ShaderMaterial.new()
 func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 96021
-	var mesh := SphereMesh.new()
-	mesh.radial_segments = 7
-	mesh.rings = 3
-	mesh.radius = 1
-	mesh.height = 2
-	var material := StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo = true
-	material.roughness = 1
-	mesh.material = material
+	var library:=preload("res://assets/models/brush.glb").instantiate()
+	var mesh: Mesh=library.get_node("Vaccinium").mesh
+	library.free()
+	material.shader=preload("res://assets/models/ground_brush.gdshader")
 	var poses: Array[Transform3D] = []
 	var colors: Array[Color] = []
 	for attempt in 2400:
@@ -37,15 +33,29 @@ func _ready() -> void:
 			var at := p+Vector3(rng.randf_range(-.8,.8),rng.randf_range(.25,.5),rng.randf_range(-.8,.8))
 			poses.append(Transform3D(Basis.IDENTITY.scaled(Vector3(rng.randf_range(.45,.8),rng.randf_range(.3,.65),rng.randf_range(.45,.8))),at))
 			colors.append(Color(.18+rng.randf()*.14,.23+rng.randf()*.12,.10))
-	var batch := MultiMeshInstance3D.new()
-	batch.multimesh = MultiMesh.new()
-	batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	batch.multimesh.use_colors = true
-	batch.multimesh.mesh = mesh
-	batch.multimesh.instance_count = poses.size()
+	# Keep navigation points and the random sequence fixed. Divide only the
+	# render instances into cells so far hills do not draw through the camera.
+	var tiles: Dictionary={}
 	for i in poses.size():
-		batch.multimesh.set_instance_transform(i,poses[i])
-		batch.multimesh.set_instance_color(i,colors[i])
-	add_child(batch)
+		var p:=poses[i].origin
+		var tile:=Vector2i(floori(p.x/30),floori(p.z/30))
+		if not tiles.has(tile): tiles[tile]=[]
+		tiles[tile].append(i)
+	for ids: Array in tiles.values():
+		var batch:=MultiMeshInstance3D.new()
+		batch.multimesh=MultiMesh.new()
+		batch.multimesh.transform_format=MultiMesh.TRANSFORM_3D
+		batch.multimesh.use_colors=true
+		batch.multimesh.mesh=mesh
+		batch.multimesh.instance_count=ids.size()
+		batch.material_override=material
+		batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for slot in ids.size():
+			var i: int=ids[slot]
+			var pose:=poses[i]
+			pose.basis=Basis(Vector3.UP,i*2.39996)*pose.basis
+			batch.multimesh.set_instance_transform(slot,pose)
+			batch.multimesh.set_instance_color(slot,colors[i].lightened(.44))
+		add_child(batch)
 	world.nav.brush = patches
 	world.wolf_nav.brush = patches

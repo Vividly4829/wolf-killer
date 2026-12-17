@@ -235,7 +235,8 @@ func run() -> void:
 	check(is_instance_valid(replica.reaction),"split wolf has reaction controller before taking damage")
 	sync_wolf.damage(10000)
 	host.coop.clock+=1; host.coop._process(.2)
-	replica.reaction._process(.3)
+	# The articulated fall limits catch-up work per frame. Step it at game speed.
+	for frame in 36: replica.reaction._process(1.0/60.0)
 	check(replica.dead and replica.health==0 and replica.reaction.falling and absf(replica.model.rotation.z)>1,"host wolf kill arrives as collapsed corpse on controller view")
 	var soldier=preload("res://scripts/musketeer.gd").new(); soldier.game=host; soldier.species="musketeer"
 	host.add_child(soldier); soldier.position=host.world.exterior_rally_point; soldier.set_physics_process(false); soldier.cooldown=8

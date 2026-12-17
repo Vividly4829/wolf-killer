@@ -21,7 +21,14 @@ func run() -> void:
 	center/=outline.size()
 	var edge:Vector2=(outline[0]+outline[1])*.5
 	var outward:Vector2=(edge-center).normalized()
-	var near:Vector2=edge+outward*1.5; var far:Vector2=edge+outward*5
+	var near:Vector2=edge+outward*1.5
+	# The rebuilt tower footprint is concave: moving from its first edge toward
+	# the centroid's opposite side lands beside another wing. Use the outermost
+	# east vertex so this fixture is at least five metres beyond every wall.
+	var east:Vector2=outline[0]
+	for vertex in outline:
+		if vertex.x>east.x: east=vertex
+	var far:Vector2=east+Vector2(5,0)
 	check(not game.world.firing_allowed(Vector3(near.x,5,near.y)),"Firing blocked beside cabin")
 	check(game.world.firing_allowed(Vector3(far.x,5,far.y)),"Firing allowed beyond cabin apron")
 	var rabbits:Array=game.nodes_in_group("wildlife").filter(func(a):return a.species=="rabbit")

@@ -7,19 +7,12 @@ func _ready() -> void:
 	super._ready()
 	var head: Node3D=joints.head
 	for child in head.get_children(): head.remove_child(child); child.queue_free()
-	var rind:=mat("pumpkin",Color("d96612"))
-	var ridges:=mat("ridges",Color("b94b0b"))
 	var stem:=mat("stem",Color("42602a"))
 	var straw:=mat("straw",Color("c7a651"))
 	var bark:=mat("bark",Color("58412b"))
 	var rope:=mat("rope",Color("a28d5d"))
 	var patches:=mat("patches",Color("7a4432"))
-	oval(head,Vector3(0,0,.005),Vector3(.302,.271,.267),rind)
-	for i in 10:
-		var angle:=TAU*i/10.0
-		oval(head,Vector3(sin(angle)*.18,0,cos(angle)*.16),Vector3(.135,.258,.128),ridges if i%3==0 else rind)
-	segment(head,Vector3(.035,.38,.015),Vector3(0,.23,0),.035,.056,stem)
-	segment(head,Vector3(.08,.39,.01),Vector3(.035,.36,.015),.018,.035,stem)
+	preload("res://scripts/festival_art.gd").attach(head,"RibbedLantern")
 	leaf(head,Vector3(-.055,.265,-.015),Vector3(-.17,.29,.02),stem)
 	lantern=mat("lantern",Color("ffd96a")); lantern.emission_enabled=true
 	lantern.emission=Color("ff9d24"); lantern.emission_energy_multiplier=2.2

@@ -45,6 +45,14 @@ var _tower_climbing := false
 var _tower_progress := 0.0
 var _tower_weapon_visible := true
 var _walk_phase: float = 0.0
+var _travel := 0.0
+var _land_time := 0.0
+var _land_strength := 0.0
+var _run_weight := 0.0
+var _fall_time := 0.0
+var _recoil_speed := 0.0
+var _sway := Vector2.ZERO
+var _last_look := Vector2.ZERO
 var _recoil: float = 0.0
 var _reload_time: float = 0.0
 var _quick_throw_pose:=0.0
@@ -92,6 +100,14 @@ func reset_at(pos: Vector3) -> void:
 	_jump_velocity = 0.0
 	_velocity = Vector2.ZERO
 	_recoil = 0.0
+	_recoil_speed = 0
+	_land_time = 0
+	_run_weight = 0
+	_fall_time = 0
+	_sway = Vector2.ZERO
+	_last_look = Vector2(pitch,yaw)
+	_walk_phase = 0
+	_travel = 0
 	_reload_time = 0.0
 	_damage_kick = 0.0
 	stamina = MAX_STAMINA
@@ -123,7 +139,9 @@ func play_shot() -> void:
 	var data: Dictionary = _weapon_spec()
 	var quiet: bool = float(data.get("projectile_speed", 0.0)) > 0.0
 	_emit_noise(0.16 if quiet else 1.0, 0.30 if quiet else 0.65)
-	_recoil = float(data.get("recoil", 1.0))
+	# A brief impulse on the view model. Aim and ballistics use the game's
+	# original pitch kick, independent of the visual spring.
+	_recoil_speed = minf(130, maxf(0,_recoil_speed) + float(data.get("recoil",1.0))*73.0)
 	pitch = maxf(-1.48, pitch - float(data.get("kick", 0.025)))
 	if weapon:
 		weapon.call("flash")
@@ -322,7 +340,17 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(game) and controller_device < 0 and _fire_trigger_down and _weapon_spec().get("automatic",false): game.fire_weapon()
 	if controller_device>=0: poll_controller(delta)
 	if game.health<=0:
-		settle_downed(); return
+		settle_downed()
+		if camera and game.mode!="paused":
+			if _fall_time==0 and _has_foley():
+				game.sounds.body_fall(position,game.sounds.surface_at(game.world,position))
+			_fall_time = minf(.63,_fall_time + delta)
+			var fall := smoothstep(.02,.56,_fall_time)
+			camera.position.y = lerpf(_eye_height,.38,fall)
+			camera.rotation.z = -.42*fall
+			if weapon: weapon.position.y = -.24-.65*fall
+		return
+	_fall_time = 0
 	if game.mode in ["shop","paused","waiting"]: return
 	if camera == null or not enabled or not is_instance_valid(game) or not game.call("is_playing"):
 		return
@@ -379,7 +407,7 @@ func _physics_process(delta: float) -> void:
 		var moved: Vector3 = move_ground(position-Vector3.UP*_jump_height, _velocity.x * delta, _velocity.y * delta)
 		_actual_speed = Vector2(moved.x - position.x, moved.z - position.z).length() / maxf(delta, 0.0001)
 		var previous_ground := position.y-_jump_height
-		var was_airborne := _jump_height > 0.02
+		var was_airborne := _jump_height > 0.0
 		# A displaced upper-floor player falls to the lower surface without a snap.
 		if _tower_access() != null and absf(previous_ground - _tower_access().upper_height) < .20 and previous_ground - moved.y > .45:
 			_jump_height += previous_ground - moved.y
@@ -396,9 +424,13 @@ func _physics_process(delta: float) -> void:
 				_jump_velocity = 0
 		_jump_height = next_jump
 		if _jump_height == 0.0:
-			_jump_velocity = 0.0
-			if was_airborne:
+			if was_airborne and _jump_velocity < -1.5:
 				_emit_noise(0.7, 0.3)
+				_land_time = .32
+				_land_strength = clampf(-_jump_velocity / 6.1,.4,1.55)
+				_travel = 0
+				if _has_foley(): game.sounds.land(game.sounds.surface_at(game.world,moved),_land_strength)
+			_jump_velocity = 0.0
 		ground_view_offset=clampf(ground_view_offset-(moved.y-previous_ground),-.25,.25)
 		ground_view_offset*=exp(-delta*16)
 		if not cabin_step_allowed(moved):
@@ -411,15 +443,31 @@ func _physics_process(delta: float) -> void:
 		_movement_noise = 0.14 if is_crouching else (0.95 if sprinting else 0.48)
 	if _jump_height > 0.04:
 		_movement_noise = maxf(_movement_noise, 0.75)
-	_walk_phase += delta * _actual_speed * 1.7
-	var bob: float = sin(_walk_phase * 2.0) * minf(_actual_speed / 5.0, 1.0) * (0.010 if is_crouching else 0.014)
+	var walking := not _tower_climbing and not aboard and not riding and _jump_height<=0 and _actual_speed>.1
+	var stride := 1.22 if is_crouching else 2.05 if is_sprinting else 1.68
+	if walking:
+		var distance := minf(2.1,delta*_actual_speed)
+		_travel += distance
+		_walk_phase = fposmod(_walk_phase + PI*distance/stride,TAU)
+		if _travel>=stride:
+			_travel = fmod(_travel,stride)
+			if _has_foley(): game.sounds.footstep(game.sounds.surface_at(game.world,position),.4 if is_crouching else 1.25 if is_sprinting else .9)
+	var gait := minf(_actual_speed/4.5,1) if walking else 0.0
+	var bob := -cos(_walk_phase*2.0)*gait*(.008 if is_crouching else .013)
+	_land_time = maxf(0,_land_time-delta)
+	var landing := _land_strength*sin(_land_time/.32*PI)*pow(_land_time/.32,2)
+	_run_weight = lerpf(_run_weight,1.0 if is_sprinting and walking else 0.0,1-exp(-delta*12))
 	_aim = move_toward(_aim, 1.0 if aiming else 0.0, delta * 7.0)
 	var aim_fov: float = float(weapon_data.get("aim_fov", 56.0 if str(weapon_data.get("family", "")) in ["rifle", "carbine", "crossbow"] else 64.0))
 	camera.fov = (70.0 if struggling else lerpf(78.0, aim_fov, _aim)) + sin(_injury_phase * 1.6) * concussion * 0.6
 	var eye_target: float = 1.12 if struggling else (1.05 if is_crouching else STANDING_EYE_HEIGHT)
 	_eye_height = move_toward(_eye_height, eye_target, delta * 3.2)
-	camera.position.y = _eye_height + bob + ground_view_offset
-	_recoil = move_toward(_recoil, 0.0, delta * (4.8 if weapon_index == 0 else 7.5))
+	camera.position.y = _eye_height + bob + ground_view_offset - landing*.105
+	_step_spring(delta)
+	var look := Vector2(pitch,yaw)
+	var turn := Vector2(angle_difference(_last_look.x,pitch),angle_difference(_last_look.y,yaw))
+	_last_look = look
+	_sway = (_sway + turn*.22).limit_length(.045)*exp(-delta*9)
 	_damage_kick = move_toward(_damage_kick, 0.0, delta * 4.5)
 	# The game owns this timer: pausing and changing guns cannot desynchronize loading.
 	_quick_throw_pose=maxf(0,_quick_throw_pose-delta)
@@ -438,7 +486,7 @@ func _physics_process(delta: float) -> void:
 		held_position = rest_position.lerp(aim_position, _aim)
 	# Bring the action into view while loading so the opening breech, cylinder,
 	# cartridge and bow mechanisms remain visible throughout their animations.
-	weapon.position = held_position.lerp(Vector3(0.18, -0.22, -0.46), reload_angle) + Vector3(sin(_walk_phase) * 0.008 * (1.0-_aim), -absf(bob) * 0.65 * (1.0-_aim), _recoil * 0.09)
+	weapon.position = held_position.lerp(Vector3(0.18, -0.22, -0.46), reload_angle) + Vector3(sin(_walk_phase) * 0.012 * gait * (1.0-_aim), -absf(bob) * 0.65 * (1.0-_aim), _recoil * 0.09)
 	weapon.rotation = Vector3(_recoil * 0.16 + reload_angle * 0.25, reload_angle * 0.25, -reload_angle * 0.18)
 	if weapon_index == 0 and _reload_time > 0.0:
 		var lift: float = smoothstep(0.0, 0.14, reload_progress) * (1.0 - smoothstep(0.84, 1.0, reload_progress)) if _reload_time > 0 else 0.0
@@ -449,11 +497,25 @@ func _physics_process(delta: float) -> void:
 	var compact_weight: float = (1.0 - _aim) * (1.0 - reload_angle)
 	var split_lowering: float = 0.025 if is_instance_valid(game.split_session) else 0.0
 	weapon.position += Vector3(0.025, -0.02 - split_lowering, -0.18) * compact_weight
-	if is_sprinting:
-		weapon.position += Vector3(.08,-.12,.06)
-		weapon.rotation.x += .18
+	var drift := _run_weight*compact_weight
+	weapon.position += Vector3(.073,-.11,.05)*drift
+	weapon.position += Vector3(_sway.y,landing*.058-_sway.x,0)*compact_weight
+	weapon.rotation += Vector3(.18,-.08,-.23)*drift
+	weapon.rotation.z += (cos(_walk_phase)*gait*.04 + _sway.y + _recoil*.029)*compact_weight
+	weapon.rotation.x += (landing*.1 - _sway.x)*compact_weight
 	weapon.call("animate_reload", reload_progress, _reload_time > 0.0)
 	_update_rotation()
+
+func _step_spring(delta: float) -> void:
+	# Exact critically damped solution, stable on slow and fast displays.
+	var frequency := 24.0 if weapon_index==0 else 32.0
+	var decay := exp(-frequency*delta)
+	var impulse := _recoil_speed+frequency*_recoil
+	_recoil = (_recoil+delta*impulse)*decay
+	_recoil_speed = (_recoil_speed-frequency*delta*impulse)*decay
+
+func _has_foley() -> bool:
+	return is_instance_valid(game) and game.get("sounds")!=null and game.sounds.has_method("surface_at")
 
 func _update_rotation() -> void:
 	rotation.y = yaw
@@ -478,8 +540,9 @@ func jump() -> void:
 	if game.mode!="playing" or _is_struggling() or _tower_climbing: return
 	if game.guardians.occupied(game.guardians.local_id())>=0:
 		game.guardians.jump_local(); return
-	if _jump_height<.02 and not is_crouching and (bool(_weapon_spec().get("move_reload",true)) or float(game.reload_left)<=0):
+	if _jump_height<.02 and _jump_velocity<=0 and not is_crouching and (bool(_weapon_spec().get("move_reload",true)) or float(game.reload_left)<=0):
 		_jump_velocity=6.1*(1-leg_injury*.45)*sqrt(game.rituals.factor("jump")); _emit_noise(.85,.35)
+		if _has_foley(): game.sounds.jump(game.sounds.surface_at(game.world,position))
 func controller_button(button: int) -> void:
 	if game.mode=="weapon_stats":
 		if button in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_LEFT_SHOULDER]: game.hud.step_stats_page(-1)
@@ -562,8 +625,11 @@ func move_ground(origin: Vector3, dx: float, dz: float) -> Vector3:
 	var requested:=Vector2(dx,dz)
 	if requested.length()<.001: return moved
 	if Vector2(moved.x-origin.x,moved.z-origin.z).dot(requested.normalized())>requested.length()*.6:
-		if absf(moved.y-origin.y)>requested.length()*.7:
-			return nav.move_position(origin,dx*.28,dz*.28)
+		# Use distance along the sampled slope rather than an abrupt 72% cut at
+		# one threshold. Descending stays responsive; uphill speed changes smoothly.
+		var rise:=maxf(0,moved.y-origin.y)
+		var factor:=clampf(requested.length()/sqrt(requested.length_squared()+rise*rise),.55,1.0)
+		if factor<.995: return nav.move_position(origin,dx*factor,dz*factor)
 		return moved
 	if nav.deck_at(origin.x,origin.z)>=0: return moved
 	var next:=origin+Vector3(dx,0,dz)*.28

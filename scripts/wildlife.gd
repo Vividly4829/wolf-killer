@@ -59,8 +59,9 @@ func _ready() -> void:
 	if species=="wererabbit": reward=85
 	if species=="rabbit": reward=8
 	if species in ["deer","mink"]:
-		model = load("res://assets/wildlife/"+species+".glb").instantiate()
+		model = load("res://assets/models/"+species+"_detailed.glb").instantiate()
 		add_child(model)
+		preload("res://scripts/animal_visual.gd").prepare_imported(model)
 		var box := AABB()
 		var first := true
 		for mesh in model.find_children("*","MeshInstance3D",true,false):
@@ -95,17 +96,7 @@ func _ready() -> void:
 	elif species=="moose":
 		model=Node3D.new(); add_child(model); build_moose()
 	else:
-		model = Node3D.new()
-		add_child(model)
-		var goose := species=="goose"
-		var coat := Color("b4b2a2") if goose else Color("695646")
-		ellipsoid(Vector3(0,.25,0),Vector3(.19,.18,.32),coat)
-		ellipsoid(Vector3(0,.47 if goose else .39,.20),Vector3(.075,.25 if goose else .10,.075),coat)
-		ellipsoid(Vector3(0,.72 if goose else .46,.24),Vector3(.095,.095,.12),Color("d6d2be") if goose else Color("284e3a")).set_meta("wounded_head",true)
-		ellipsoid(Vector3(0,.69 if goose else .435,.36),Vector3(.065,.026,.09),Color("d2963e")).set_meta("wounded_head",true)
-		for side in [-1,1]:
-			ellipsoid(Vector3(side*.07,.055,.02),Vector3(.045,.027,.09),Color("bc7d3e")).set_meta("limb","left_leg" if side<0 else "right_leg")
-			ellipsoid(Vector3(side*.17,.29,-.04),Vector3(.045,.10,.25),Color("62655f")).set_meta("limb","left_wing" if side<0 else "right_wing")
+		model=Node3D.new(); add_child(model); _build_detailed_visual()
 	reaction = preload("res://scripts/animal_reaction.gd").new()
 	reaction.animal = self
 	add_child(reaction)
@@ -454,6 +445,11 @@ func _physics_process(delta: float) -> void:
 	update_animation(velocity.length())
 
 func update_animation(speed: float) -> void:
+	if model.has_meta("detailed_rig"):
+		if not dead and reaction.down<=0:
+			if species in ["rabbit","wererabbit"]: set_meta("hop_height",maxf(0,sin(phase*13))*minf(1.0,speed*.35)*(.10 if species=="rabbit" else .22))
+			model.get_meta("detailed_rig").update_motion(speed,phase,aquatic,defensive_hit>0)
+		return
 	if species in ["rabbit","wererabbit"] and not dead and reaction.down<=0:
 		var stride:=sin(phase*13)*minf(1.0,speed*.35)
 		set_meta("hop_height",maxf(0,stride)*(.10 if species=="rabbit" else .22))
@@ -538,63 +534,12 @@ func provoke_moose() -> void:
 	defensive_target=source; defensive_left=45; alerted=true; fear_left=0
 	route.clear(); search=null; timer=0
 
-func build_moose() -> void:
-	var coat:Color=[Color("514036"),Color("75604a"),Color("3b302b"),Color("635548")][appearance_seed%4]; var dark:=coat.darkened(.35); var horn:=Color("b9a080")
-	ellipsoid(Vector3(0,1.55,0),Vector3(.55,.59,1.1),coat)
-	ellipsoid(Vector3(0,1.91,.48),Vector3(.43,.49,.57),dark)
-	ellipsoid(Vector3(0,1.78,.95),Vector3(.30,.46,.48),coat)
-	ellipsoid(Vector3(0,1.91,1.35),Vector3(.25,.27,.48),dark)
-	ellipsoid(Vector3(0,1.67,1.57),Vector3(.27,.23,.27),coat)
-	ellipsoid(Vector3(0,1.40,1.03),Vector3(.13,.26,.15),dark)
-	for side in [-1,1]:
-		ellipsoid(Vector3(side*.37,2.1,1.13),Vector3(.25,.10,.15),coat).rotation.z=side*.3
-		ellipsoid(Vector3(side*.23,2.02,1.44),Vector3(.04,.045,.045),Color("130e09"))
-		for z in [-.7,.64]:
-			var zone: String=("front" if z>0 else "rear")+("_left_leg" if side<0 else "_right_leg")
-			var leg:=ellipsoid(Vector3(side*.36,.68,z),Vector3(.12,.66,.13),coat); leg.set_meta("limb",zone); leg.set_meta("rest",leg.position)
-			ellipsoid(Vector3(side*.36,.09,z+.045),Vector3(.14,.09,.18),dark).set_meta("limb",zone)
-		var palm:=ellipsoid(Vector3(side*.72,2.47,1.12),Vector3(.55,.085,.34),horn); palm.rotation.z=side*.3
-		ellipsoid(Vector3(side*.3,2.31,1.13),Vector3(.32,.07,.07),horn).rotation.z=side*.4
-		for i in 6:
-			var tine:=ellipsoid(Vector3(side*(.48+i*.13),2.6+i*.025,.85+(i%2)*.4),Vector3(.045,.21,.055),horn); tine.rotation.z=-side*.3
-	ellipsoid(Vector3(0,1.54,-1.08),Vector3(.11,.16,.13),coat)
+func _build_detailed_visual() -> void:
+	var rig=preload("res://scripts/animal_visual.gd").new()
+	model.add_child(rig); rig.build(self,species)
 
-	# Long nostrils, split muzzle, inner ears and irregular palmate antler tines.
-	for side in [-1,1]:
-		ellipsoid(Vector3(side*.16,1.79,1.78),Vector3(.052,.030,.014),Color("160f0e"))
-		ellipsoid(Vector3(side*.40,2.13,1.16),Vector3(.17,.035,.09),coat.darkened(.45))
-		for tuft in 7:
-			ellipsoid(Vector3(side*.13,2.12-tuft*.022,.42-tuft*.115),Vector3(.065,.12,.09),dark)
-	ellipsoid(Vector3(0,1.55,1.67),Vector3(.19,.038,.20),dark)
+func build_moose() -> void:
+	_build_detailed_visual()
 
 func build_rabbit() -> void:
-	var scale_factor:=2.2 if species=="wererabbit" else 1.0
-	var coat:=Color("3a292e") if species=="wererabbit" else Color("9a8974")
-	ellipsoid(Vector3(0,.40,0),Vector3(.36,.34,.51),coat)
-	ellipsoid(Vector3(0,.57,.43),Vector3(.23,.24,.25),coat)
-	ellipsoid(Vector3(0,.50,.65),Vector3(.14,.10,.10),Color("d2bda7"))
-	ellipsoid(Vector3(0,.54,.74),Vector3(.045,.035,.022),Color("473334"))
-	ellipsoid(Vector3(0,.38,-.51),Vector3(.15,.16,.15),Color("d2c7b3"))
-	for side in [-1,1]:
-		var ear:=ellipsoid(Vector3(side*.12,.96,.39),Vector3(.075,.35,.065),coat); ear.rotation.z=-side*.13; ear.set_meta("wounded_head",true)
-		ellipsoid(Vector3(side*.12,.98,.45),Vector3(.042,.26,.012),Color("995e62"))
-		var eye:=ellipsoid(Vector3(side*.19,.64,.57),Vector3(.044,.028 if species=="wererabbit" else .048,.022),Color("ff244a") if species=="wererabbit" else Color("160f0e"))
-		eye.set_meta("wounded_head",true)
-		if species=="wererabbit":
-			eye.material_override.emission_enabled=true; eye.material_override.emission=Color("ff244a"); eye.material_override.emission_energy_multiplier=2.5
-		for z in [-.29,.31]:
-			var leg:=ellipsoid(Vector3(side*.24,.12,z),Vector3(.14,.115,.22 if z<0 else .15),coat.darkened(.2))
-			leg.set_meta("limb",("front" if z>0 else "rear")+("_left_leg" if side<0 else "_right_leg"))
-		if species=="wererabbit":
-			# Low, slanted brows, a split jaw, exposed teeth and hooked foreclaws.
-			var brow:=ellipsoid(Vector3(side*.17,.70,.57),Vector3(.105,.035,.045),coat.darkened(.35)); brow.rotation.z=side*.35
-			ellipsoid(Vector3(side*.065,.41,.66),Vector3(.075,.07,.04),Color("250e13"))
-			for tooth in 3:
-				ellipsoid(Vector3(side*(.025+tooth*.031),.415,.70),Vector3(.014,.048 if tooth==2 else .03,.02),Color("d5c4a1"))
-			for claw in 3:
-				ellipsoid(Vector3(side*.24+(claw-1)*.055,.085,.47),Vector3(.018,.034,.10),Color("151013"))
-			for tuft in 4:
-				var fur:=ellipsoid(Vector3(side*(.29+tuft*.01),.55,-.12-tuft*.09),Vector3(.095,.07,.19),coat.lightened(.05)); fur.rotation.y=side*.65
-
-	for part in model.get_children():
-		part.position*=scale_factor; part.scale*=scale_factor
+	_build_detailed_visual()

@@ -248,7 +248,7 @@ func refresh_panel() -> void:
 	elif game.mode == "waiting":
 		_block(overlay,Rect2(320,220,640,260),Color(.03,.04,.06,.85))
 		_label(overlay,"WAITING FOR YOUR TEAM",Vector2(370,250),30)
-		_label(overlay,"A teammate can revive you within 60 seconds (E / Y).\nTimely rescue keeps your weapons. After expiry, pay 1,000 CR.\nPaid revival: outside, 10 HP, all weapons lost.",Vector2(370,310),18,PAPER)
+		_label(overlay,"A teammate can revive you within 60 seconds (E / Y).\nEvery death removes half your weapons and powers.\nA starter remains. Paid revival: outside, 10 HP / 1,000 CR.",Vector2(370,310),18,PAPER)
 		_button(overlay,"LEAVE SESSION",Rect2(460,410,360,45),game.return_to_menu)
 		_paid_revive_button(Vector2(460,492))
 	elif game.mode == "victory":
@@ -331,7 +331,7 @@ func _menu() -> void:
 	_label(overlay,"LOCAL: P1 keyboard/mouse · P2–4 controllers\nWith 2–3 local players, P1 can invite online friends from Pause.",Vector2(470,657),12,MUTED)
 	_label(overlay,"4 hunters · friendly fire · experimental free relay\nInvite copied when ready; paste here to join.",Vector2(470,565),13,MUTED)
 	_label(overlay, "BANKED  %d CR     /     BEST  LEVEL %02d" % [game.progress.money, game.progress.best_level], Vector2(50, 639 if game.progress.resume_level>0 else 596), 14, ACCENT)
-	_label(overlay, "Death removes half your powers. New runs reset money and powers.\nMouse to aim  ·  WASD to move  ·  Left click to shoot", Vector2(50, 669 if game.progress.resume_level>0 else 630), 13, MUTED)
+	_label(overlay, "Death removes half your weapons and powers; a starter remains. New runs reset money and powers.\nMouse to aim  ·  WASD to move  ·  Left click to shoot", Vector2(50, 669 if game.progress.resume_level>0 else 630), 13, MUTED)
 	_block(overlay, Rect2(966, 595, 265, 83), Color(0.04, 0.10, 0.12, 0.86))
 	_label(overlay, "SHELTER BEFORE THE STORM", Vector2(985, 614), 12, ACCENT)
 	_label(overlay, "Bremnesvegen 96  /  Autumn survival", Vector2(985, 639), 12, PAPER)
@@ -666,7 +666,7 @@ func _defeat() -> void:
 	_label(overlay, "THE PACK CAUGHT UP", Vector2(392, 161), 42)
 	_label(overlay, "You reached level %02d and defeated %d wolves." % [game.death_level, game.run_kills], Vector2(442, 240), 17, MUTED)
 	_label(overlay, "%d  CREDITS FOR REVIVAL" % game.progress.money, Vector2(440, 309), 35, ACCENT)
-	_label(overlay, "Death removed half your power stacks.\nTry Again resets money and powers; level 1 / musket.", Vector2(488, 367), 16, PAPER)
+	_label(overlay, "Death removed half your weapons and power stacks.\nA starter remains. Try Again resets money and powers.", Vector2(488, 367), 16, PAPER)
 	_button(overlay, "TRY AGAIN  /  LEVEL 01", Rect2(450, 453, 380, 56), game.start_run, true)
 	_button(overlay, "MAIN MENU", Rect2(450, 530, 380, 45), game.return_to_menu)
 	_paid_revive_button(Vector2(450,592))

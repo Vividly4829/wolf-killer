@@ -26,7 +26,11 @@ func add_cabin(id: String,outline: PackedVector2Array,floor_y: float,cup: Vector
 	if id != "Cabin": store_positions.append(Vector3(cup.x,floor_y,cup.z))
 	if not existing: world.get_node("CabinComfort").add_coffee(cup)
 	if table:
-		world._bed_box(self,"Coffee shelf",Vector3(.7,.08,.55),cup-Vector3.UP*.10,world._solid_material(Color("765039")))
+		var shelf:=supply_table()
+		shelf.name="Coffee shelf"
+		shelf.scale=Vector3(.7,1.7,.92)
+		shelf.position=cup-Vector3.UP*.153
+		add_child(shelf)
 	var sign:=Label3D.new()
 	sign.text="COFFEE" if id=="Cabin" else "SUPPLIES / COFFEE"
 	sign.font_size=28; sign.pixel_size=.004
@@ -54,3 +58,12 @@ func nearby_coffee(p: Vector3) -> int:
 		var sight:=PhysicsRayQueryParameters3D.create(p+Vector3.UP*1.4,cabin.cup+Vector3.UP*.12,1)
 		if get_world_3d().direct_space_state.intersect_ray(sight).is_empty(): return i
 	return -1
+
+static func supply_table() -> Node3D:
+	var table: Node3D=preload("res://assets/models/props/supply_table.glb").instantiate()
+	for part in table.find_children("*","MeshInstance3D",true,false):
+		for surface in part.mesh.get_surface_count():
+			var finish: Material=part.mesh.surface_get_material(surface)
+			if finish is StandardMaterial3D and finish.resource_name.begins_with("armory_"):
+				part.mesh.surface_set_material(surface,preload("res://scripts/weapon_model_builder.gd")._finished_material(finish))
+	return table

@@ -1,6 +1,15 @@
 extends Node
 
 const Gunshots = preload("res://scripts/gunshot_bank.gd")
+const Foley = preload("res://scripts/foley_bank.gd")
+var foley_voices: Array[AudioStreamPlayer] = []
+var foley_spatial: Array[AudioStreamPlayer3D] = []
+var foley_index := 0
+var foley_spatial_index := 0
+var last_foley_variant: Dictionary = {}
+var last_local_step_ms := -1000
+var last_body_ms := -1000
+static var surface_cache: Dictionary = {}
 var gun_voices: Array[AudioStreamPlayer] = []
 var gun_spatial: Array[AudioStreamPlayer3D] = []
 static var last_angel_arrival_ms := -10000
@@ -37,6 +46,7 @@ var last_flesh_variant := -1
 func _ready() -> void:
 	samples["flame"] = load("res://assets/audio/fire_siphon.wav")
 	silent = DisplayServer.get_name() == "headless"
+	if not silent: Foley.prepare() # Shared one-time load; never synthesize during combat.
 	# One shared limiter also catches simultaneous local/co-op blasts without
 	# flattening the ordinary mix. Do not install another for the second viewport.
 	var limited:=false
@@ -49,6 +59,9 @@ func _ready() -> void:
 	for i in 8:
 		var gun:=AudioStreamPlayer.new(); add_child(gun); gun_voices.append(gun)
 		var distant:=AudioStreamPlayer3D.new(); add_child(distant); gun_spatial.append(distant)
+	for i in 6:
+		var contact:=AudioStreamPlayer.new(); add_child(contact); foley_voices.append(contact)
+		var field:=AudioStreamPlayer3D.new(); add_child(field); foley_spatial.append(field)
 	for index in range(8):
 		var voice := AudioStreamPlayer.new()
 		add_child(voice)
@@ -155,6 +168,7 @@ func play(kind: String, volume: float = -12.0) -> void:
 		var gun:=gun_voices[gun_index%gun_voices.size()]; gun_index+=1
 		gun.stream=gun_sample(kind); gun.volume_db=minf(volume,-4.0)
 		gun.pitch_scale=randf_range(.985,1.015); gun.stream_paused=false; gun.play()
+		_play_foley("mechanism",-23.0)
 		return
 	var voice: AudioStreamPlayer = voices[voice_index % voices.size()]
 	voice_index += 1
@@ -177,6 +191,7 @@ func play_at(kind: String, point: Vector3, volume: float = -12.0, individual_pit
 		gun.volume_db=minf(volume,-4.0)
 		gun.pitch_scale=clampf(individual_pitch,.85,1.1)*randf_range(.985,1.015)
 		gun.stream_paused=false; gun.play()
+		_play_foley_at("mechanism",point,-25.0,individual_pitch)
 		return
 	if kind=="growl":
 		last_snarl=(last_snarl+randi_range(1,3))%4
@@ -224,6 +239,8 @@ func set_context(sheltered: bool, playing: bool) -> void:
 		wind.stream_paused = not playing
 	if dialogue:
 		dialogue.stream_paused = not playing
+	for voice in foley_voices: voice.stream_paused=not playing
+	for voice in foley_spatial: voice.stream_paused=not playing
 	for voice in flesh_voices: voice.stream_paused=not playing
 	for voice in gun_voices: voice.stream_paused=not playing
 	for voice in gun_spatial: voice.stream_paused=not playing
@@ -358,3 +375,95 @@ func play_angel_arrival() -> void:
 		angel_choir.stream=preload("res://assets/audio/angel_hallelujah.wav")
 		angel_choir.volume_db=-5.0
 	angel_choir.play()
+
+# Contact sounds have separate bounded voices: they cannot interrupt a shot,
+# scream or dialogue. Their cache is shared across every local viewport.
+func _foley_sample(kind: String) -> AudioStreamWAV:
+	var variant: int=(int(last_foley_variant.get(kind,-1))+randi_range(1,Foley.VARIANTS-1))%Foley.VARIANTS
+	last_foley_variant[kind]=variant
+	return Foley.sample(kind,variant)
+
+func _play_foley(kind: String,volume: float,pitch: float=1.0) -> void:
+	if silent or foley_voices.is_empty(): return
+	var voice:=foley_voices[foley_index%foley_voices.size()]; foley_index+=1
+	voice.stream=_foley_sample(kind); voice.volume_db=volume
+	voice.pitch_scale=clampf(pitch,.8,1.2)*randf_range(.97,1.03)
+	voice.stream_paused=false; voice.play()
+
+func _spatial_foley_allowed(point: Vector3) -> bool:
+	if silent or not point.is_finite() or foley_spatial.is_empty(): return false
+	var game:=get_parent()
+	if not is_instance_valid(game) or not game.get("player"): return false
+	# Only Player 1's world has the spatial listener in split-screen. The local
+	# first-person contacts from every seat remain audible in the shared mix.
+	if game.get("split_session") and game.split_session.games.find(game)>0: return false
+	return game.player.global_position.distance_squared_to(point)<400
+
+func _play_foley_at(kind: String,point: Vector3,volume: float,pitch: float=1.0) -> void:
+	if not _spatial_foley_allowed(point): return
+	var voice:=foley_spatial[foley_spatial_index%foley_spatial.size()]; foley_spatial_index+=1
+	voice.stream=_foley_sample(kind); voice.global_position=point
+	voice.volume_db=volume; voice.pitch_scale=clampf(pitch,.65,1.2)*randf_range(.97,1.03)
+	voice.unit_size=3.0; voice.max_distance=20; voice.attenuation_filter_cutoff_hz=4200
+	voice.stream_paused=false; voice.play()
+
+func _surface(value: String) -> String:
+	return value if value in Foley.SURFACES else "grass"
+
+func footstep(surface: String,intensity: float=1.0) -> void:
+	if Time.get_ticks_msec()-last_local_step_ms<115: return
+	last_local_step_ms=Time.get_ticks_msec()
+	_play_foley("step_"+_surface(surface),-19+linear_to_db(clampf(intensity,.15,1.4)))
+
+func footstep_at(point: Vector3,surface: String,intensity: float=1.0) -> void:
+	_play_foley_at("step_"+_surface(surface),point,-18+linear_to_db(clampf(intensity,.15,1.4)))
+
+func jump(_surface_name: String="grass") -> void:
+	_play_foley("jump",-21)
+
+func land(surface: String,impact: float=1.0) -> void:
+	last_local_step_ms=Time.get_ticks_msec()
+	_play_foley("land_"+_surface(surface),-16+linear_to_db(clampf(impact,.3,1.6)),.96)
+
+func body_fall(point: Vector3,surface: String="grass",weight: float=1.0) -> void:
+	# Large simultaneous armies never create an unbounded pile of body emitters.
+	if not _spatial_foley_allowed(point) or Time.get_ticks_msec()-last_body_ms<80: return
+	last_body_ms=Time.get_ticks_msec()
+	_play_foley_at("body_"+_surface(surface),point,-13+linear_to_db(clampf(weight,.4,1.8)),clampf(1.05-weight*.08,.75,1.1))
+
+func surface_at(world: Node3D,point: Vector3) -> String:
+	if not is_instance_valid(world) or not point.is_finite(): return "grass"
+	if world.is_safe_position(point): return "wood"
+	if world.weather and world.weather.season==3: return "snow"
+	if world.tower_access and world.tower_access.contains_upper(point): return "wood"
+	if world.nav.has_method("deck_at") and world.nav.deck_at(point.x,point.z)>=0: return "wood"
+	# One short query per actual footfall, never every frame. Original ground
+	# vertex palettes distinguish grass from exposed rock; their triangle flags
+	# are cached by mesh resource, avoiding per-step mesh-array copies.
+	if not world.is_inside_tree(): return "grass"
+	var query:=PhysicsRayQueryParameters3D.create(point+Vector3.UP*.35,point-Vector3.UP*.7,1)
+	var hit:=world.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty(): return "grass"
+	var parent: Node=hit.collider.get_parent()
+	var label:=str(parent.name).to_lower()
+	if "wood" in label or "timber" in label or "floor" in label or "deck" in label or "plank" in label: return "wood"
+	if "rock" in label or "stone" in label: return "rock"
+	if parent is MeshInstance3D and (label.begins_with("ground") or label.begins_with("context_ground")):
+		var mesh: Mesh=parent.mesh
+		var key: String=str(mesh.get_rid())
+		if not surface_cache.has(key):
+			var flags:=PackedByteArray()
+			for surface in mesh.get_surface_count():
+				var arrays:=mesh.surface_get_arrays(surface)
+				var colors: PackedColorArray=arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR]!=null else PackedColorArray()
+				var indices: PackedInt32Array=arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX]!=null else PackedInt32Array()
+				var count: int=indices.size() if not indices.is_empty() else arrays[Mesh.ARRAY_VERTEX].size()
+				for triangle in range(0,count,3):
+					var vertex: int=indices[triangle] if not indices.is_empty() else triangle
+					var color: Color=colors[vertex] if vertex<colors.size() else Color(.3,.4,.2)
+					flags.append(0 if color.g>color.r*1.06 and color.g>color.b*1.22 else 1)
+			surface_cache[key]=flags
+		var flags: PackedByteArray=surface_cache[key]
+		var face: int=hit.get("face_index",-1)
+		if face>=0 and face<flags.size(): return "rock" if flags[face]==1 else "grass"
+	return "grass"

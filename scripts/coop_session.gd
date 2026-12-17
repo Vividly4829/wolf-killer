@@ -27,6 +27,9 @@ var bolt_replicas: Dictionary = {}
 var local_area: Area3D
 var clock := 0.0
 var last_snapshot := 0.0
+const SnapshotStream = preload("res://scripts/snapshot_stream.gd")
+var snapshot_stream := SnapshotStream.new()
+var received_snapshot := -1
 var last_shot: Dictionary = {}
 var coffee_ready: Dictionary = {}
 var shooter := 1
@@ -189,6 +192,7 @@ func join_session(address: String) -> void:
 	multiplayer.multiplayer_peer = peer
 	active = true
 func leave() -> void:
+	snapshot_stream.clear(); received_snapshot=-1
 	down_since.clear()
 	paid_revive_pending=false
 	if game.guardians: game.guardians.release_all()
@@ -265,6 +269,7 @@ func _peer_connected(id: int) -> void:
 	avatars[id] = avatar
 	update_host_status()
 func _peer_left(id: int) -> void:
+	snapshot_stream.forget(id)
 	if rejected_network_peers.has(id):
 		rejected_network_peers.erase(id); return
 	down_since.erase(id)
@@ -387,6 +392,7 @@ func wake_player(wave: int,season: int,hour: int,blood: bool,spawn: Vector3,yaw:
 		game.rituals.restore_boons()
 		if not reset_resources: send_to(1,"restore_saved_boons",[game.rituals.boons,generation])
 	game.health = game.maximum_health()
+	game.weapon_loss_applied=false
 	game.player.clear_injuries()
 	game.player.reset_at(spawn)
 	game.player.yaw = yaw
@@ -500,13 +506,49 @@ func _process(delta: float) -> void:
 		return
 	check_team_wipe()
 	if game.health<=0: game.player.settle_downed()
+	for avatar in avatars.values():
+		if avatar.mauling!=0:
+			var attacker=instance_from_id(avatar.mauling) if is_instance_id_valid(avatar.mauling) else null
+			if not is_instance_valid(attacker) or attacker.dead or attacker.behavior!="maul" or attacker.reaction.down>0 or attacker.reaction.incapacitated() or avatar.health<=0 or game.world.is_safe_position(avatar.position): release_remote_maul(avatar.peer_id)
+		if avatar.health<=0: avatar.settle_downed()
+	send_snapshot()
+	if game.level!=previous_wave and game.mode=="resting":
+		generation += 1
+		for id in avatars:
+			avatars[id].remove_meta("psychedelic")
+			if avatars[id].health<=0 and revive_seconds_left(id)<=0: continue
+			down_since.erase(id)
+			avatars[id].health = avatar_maximum(avatars[id])
+			avatars[id].position = spawn_point(id); avatars[id].is_climbing=false; avatars[id].jump_height=0.0
+			avatars[id].mauling = 0
+		for id in avatars: wake_remote(id,true)
+		previous_wave = game.level
+# Build once for all local and online seats. Local seats keep direct calls;
+# Internet and ENet peers share one compressed payload without a backlog of
+# superseded full world states. Reliable gameplay RPCs keep their own channel.
+func send_snapshot() -> void:
+	var recipients: Array[int] = []
+	for id in connected_peers():
+		if local_partners.has(id) or snapshot_stream.available(id): recipients.append(id)
+	if recipients.is_empty(): return
+	var arguments := build_snapshot()
+	var packet := PackedByteArray()
+	snapshot_stream.sequence += 1
+	var serial: int = snapshot_stream.sequence
+	for id in recipients:
+		if local_partners.has(id):
+			send_to(id,"state",arguments)
+			continue
+		if packet.is_empty(): packet=SnapshotStream.encode(arguments)
+		if packet.is_empty(): continue
+		if not snapshot_stream.available(id,packet.size()): continue
+		snapshot_stream.sent(id,serial,packet.size())
+		send_to(id,"compressed_state",[serial,packet])
+
+func build_snapshot() -> Array:
 	var hunters: Array = [{"id":1,"p":game.player.position,"yaw":game.player.yaw,"health":game.health,"weapon":game.current_weapon if not game.progress.owned.is_empty() else -1,"revive_left":revive_seconds_left(1),"earned":round_earnings.get(1,0),"slot":1,"crouch":game.player.is_crouching,"jump":game.player._jump_height,"climbing":game.player.is_tower_climbing(),"speed":game.player._actual_speed,"beast":game.affliction.transformed()}]
 	for id in avatars:
 		var avatar = avatars[id]
-		if avatar.mauling!=0:
-			var attacker=instance_from_id(avatar.mauling) if is_instance_id_valid(avatar.mauling) else null
-			if not is_instance_valid(attacker) or attacker.dead or attacker.behavior!="maul" or attacker.reaction.down>0 or attacker.reaction.incapacitated() or avatar.health<=0 or game.world.is_safe_position(avatar.position): release_remote_maul(id)
-		if avatar.health<=0: avatar.settle_downed()
 		hunters.append({"id":id,"p":avatar.position,"yaw":avatar.rotation.y,"health":avatar.health,"weapon":avatar.weapon_index,"revive_left":revive_seconds_left(id),"earned":round_earnings.get(id,0),"slot":int(slots.get(id,1))+1,"crouch":avatar.is_crouching,"jump":avatar.jump_height,"climbing":avatar.is_climbing,"speed":avatar._actual_speed,"beast":avatar.has_meta("infected_wave")})
 	var animals: Array = []
 	for wolf in game.wolves+game.nodes_in_group("wolf_corpses"):
@@ -539,19 +581,24 @@ func _process(delta: float) -> void:
 	var projectiles: Array = []
 	for bolt in game.nodes_in_group("player_bolts")+game.nodes_in_group("enemy_bolts"):
 		projectiles.append({"id":bolt.get_instance_id(),"p":bolt.position,"v":bolt.velocity,"type":bolt.spec.id,"armed":bolt.spec.get("remote_detonation",false) and bolt.trigger_left<0,"fuse":bolt.trigger_left if bolt.spec.get("remote_detonation",false) and bolt.trigger_left>=0 else maxf(0,float(bolt.spec.get("fuse",0))-float(bolt.get("age"))) if bolt.spec.get("explosive",false) and not bolt.spec.get("launcher",false) else -1.0})
-	for id in connected_peers():
-		send_to(id,"state",[hunters,animals,game.level,game.mode,game.intermission,game.pending_spawns,game.wave_total,projectiles,game.world.houses.drops,game.wave_kills,generation,game.campaign.snapshot(),game.boats.snapshot(),game.guardians.snapshot()])
-	if game.level!=previous_wave and game.mode=="resting":
-		generation += 1
-		for id in avatars:
-			avatars[id].remove_meta("psychedelic")
-			if avatars[id].health<=0 and revive_seconds_left(id)<=0: continue
-			down_since.erase(id)
-			avatars[id].health = avatar_maximum(avatars[id])
-			avatars[id].position = spawn_point(id); avatars[id].is_climbing=false; avatars[id].jump_height=0.0
-			avatars[id].mauling = 0
-		for id in avatars: wake_remote(id,true)
-		previous_wave = game.level
+	return [hunters,animals,game.level,game.mode,game.intermission,game.pending_spawns,game.wave_total,projectiles,game.world.houses.drops,game.wave_kills,generation,game.campaign.snapshot(),game.boats.snapshot(),game.guardians.snapshot()]
+
+@rpc("authority","call_remote","reliable",1)
+func compressed_state(serial: int,packet: PackedByteArray) -> void:
+	if not client(): return
+	# ACK even a frame from an old generation: wake/revive use another channel
+	# and can overtake it. Such a frame must not occupy credit forever.
+	if serial > received_snapshot:
+		var arguments := SnapshotStream.decode(packet)
+		if not arguments.is_empty():
+			received_snapshot=serial
+			callv("state",arguments)
+	send_to(1,"snapshot_ack",[serial])
+
+@rpc("any_peer","call_remote","reliable",2)
+func snapshot_ack(serial: int) -> void:
+	if server(): snapshot_stream.acknowledge(sender_id(),serial)
+
 @rpc("any_peer","unreliable_ordered")
 func pose(p: Vector3,yaw: float,crouch: bool,noise: float,hp: float,weapon: int,sprinting: bool = false,epoch: int = 0,life: int = 0,jump_height: float = 0.0,climbing: bool = false) -> void:
 	if epoch!=generation: return
@@ -626,7 +673,7 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 	game.wave_total = total
 	if mode=="dead" and game.mode!="dead": team_failed()
 	round_earnings.clear(); earning_slots.clear()
-	var seen: Array = []
+	var seen: Dictionary = {}
 	for hunter: Dictionary in hunters:
 		var id: int = hunter.id
 		round_earnings[id] = int(hunter.get("earned",0))
@@ -635,7 +682,7 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			down_since[id]=clock-(REVIVE_WINDOW-clampf(float(hunter.get("revive_left",0)),0,REVIVE_WINDOW))
 		else: down_since.erase(id)
 		if id==peer_id(): continue
-		seen.append(id)
+		seen[id]=true
 		if not avatars.has(id):
 			var avatar = Avatar.new()
 			avatar.peer_id = id
@@ -660,7 +707,7 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 	game.wolves.clear()
 	for animal: Dictionary in animals:
 		var id: int = animal.id
-		seen.append(id)
+		seen[id]=true
 		if not replicas.has(id):
 			var node: Node3D
 			if animal.type=="wolf":
@@ -730,7 +777,7 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 	seen.clear()
 	for projectile: Dictionary in projectiles:
 		var id: int = projectile.id
-		seen.append(id)
+		seen[id]=true
 		if not bolt_replicas.has(id):
 			var visual := Node3D.new()
 			game.add_child(visual)
@@ -1215,12 +1262,25 @@ func boat_exit(_point: Vector3) -> void:
 func mark_down(id: int) -> void:
 	if down_since.has(id): return
 	down_since[id]=clock
+	if id==peer_id(): game.lose_half_weapons_on_death()
 	if active and not client() and id!=1 and avatars.has(id):
 		var remaining: Dictionary=game.rituals.surviving_boons(avatars[id].get_meta("ritual_boons",{}))
 		avatars[id].set_meta("ritual_boons",remaining)
 		game.rituals.cancel(id)
 		send_to(id,"remaining_powers",[remaining,generation,int(avatars[id].get_meta("revive_revision",0))])
+		send_to(id,"weapon_death_loss",[generation,int(avatars[id].get_meta("revive_revision",0))])
 	if active and not client(): send_all("downed_window",[id,generation])
+@rpc("authority","reliable")
+func weapon_death_loss(epoch: int,life: int) -> void:
+	if epoch!=generation or life!=revive_revision: return
+	game.lose_half_weapons_on_death()
+@rpc("any_peer","reliable")
+func death_weapon(weapon: int,epoch: int,life: int) -> void:
+	if not server() or epoch!=generation or weapon<0 or weapon>=game.WEAPONS.size(): return
+	var avatar=avatars.get(sender_id())
+	if not is_instance_valid(avatar) or life!=int(avatar.get_meta("revive_revision",0)): return
+	avatar.set_meta("death_weapon",weapon)
+	avatar.equip(weapon)
 @rpc("authority","reliable")
 func remaining_powers(entries: Dictionary,epoch: int,life: int) -> void:
 	if epoch!=generation or life!=revive_revision: return
@@ -1266,6 +1326,7 @@ func revive_teammate(rescuer_id: int,victim_id: int) -> bool:
 		release_remote_maul(victim_id)
 		var revision:=int(victim.get_meta("revive_revision",0))+1
 		victim.set_meta("revive_revision",revision)
+		victim.equip(int(victim.get_meta("death_weapon",0)))
 		victim.health=10; victim.is_climbing=false; victim.jump_height=0.0; victim.visible=true; victim.area.collision_layer=2
 		send_to(victim_id,"revived",[victim.position,generation,revision])
 	return true
@@ -1273,6 +1334,7 @@ func revive_teammate(rescuer_id: int,victim_id: int) -> bool:
 func revived(point: Vector3,epoch: int,revision: int) -> void:
 	if epoch!=generation or revision<=revive_revision or game.mode not in ["waiting","playing"]: return
 	revive_revision=revision
+	game.weapon_loss_applied=false
 	paid_revive_pending=false
 	down_since.erase(peer_id())
 	game.end_wolf_struggle(false)
@@ -1328,7 +1390,7 @@ func request_paid_revive(epoch: int,life: int) -> void:
 	var revision:=life+1
 	avatar.set_meta("revive_revision",revision); avatar.health=10
 	down_since.erase(id)
-	avatar.equip(-1)
+	avatar.equip(int(avatar.get_meta("death_weapon",0)))
 	avatar.set_meta("cabin_exited",true)
 	avatar.position=paid_spawn_point(id); avatar.is_climbing=false; avatar.jump_height=0.0; avatar.visible=true; avatar.area.collision_layer=2
 	send_to(id,"paid_revive_accepted",[avatar.position,epoch,revision])

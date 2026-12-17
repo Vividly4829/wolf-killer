@@ -17,6 +17,27 @@ var _adjacent_cache: Dictionary={}
 var _baked_verified := false
 var _baked_invalid: Dictionary={}
 
+# A single process may open the menu world and then up to four independent
+# viewports. Copy the finished graph before play, never a live hunter's field.
+# Each seat owns its search buffers, collision masks and exclusion callable.
+func copy_initial_graph(from: IslandNav, exclusion := Callable()) -> void:
+	width=from.width; depth=from.depth; size=from.size
+	cell_size=from.cell_size; origin=from.origin
+	heights=from.heights.duplicate(); blocked=from.blocked.duplicate()
+	links=from.links.duplicate(); _offsets=from._offsets.duplicate()
+	distances=from.distances.duplicate(); reachable=from.reachable.duplicate()
+	_queue.resize(size)
+	excluded_region=exclusion
+	base_size=from.base_size
+	extras=from.extras.duplicate()
+	lookup=from.lookup.duplicate()
+	neighbors=from.neighbors.duplicate(true)
+	crossings=from.crossings.duplicate(true)
+	deck_index=from.deck_index.duplicate(true)
+	deck_planes=from.deck_planes.duplicate(true)
+	_baked_verified=from._baked_verified
+	_baked_invalid=from._baked_invalid.duplicate()
+
 func _invalidate_graph() -> void:
 	_edge_cache.clear();_adjacent_cache.clear()
 	_baked_verified=false;_baked_invalid.clear()
@@ -212,7 +233,9 @@ func recover_position(p: Vector3) -> Vector3:
 
 func can_move(ax: float,az: float,bx: float,bz: float) -> bool:
 	if not region_clear(Vector3(ax,0,az),Vector3(bx,0,bz)): return false
-	var from_deck:=deck_at(ax,az); var to_deck:=deck_at(bx,bz)
+	# region_clear has just verified both endpoints. Avoid repeating the
+	# exclusion polygon tests for every half-cell of a route or sight ray.
+	var from_deck:=_deck_at(ax,az); var to_deck:=_deck_at(bx,bz)
 	if from_deck>=0 and to_deck>=0:
 		return absf(deck_height(from_deck,ax,az)-deck_height(to_deck,bx,bz))<=STEP_HEIGHT
 	# Keep feet on a raised deck rather than accepting a water/ground sample
@@ -227,8 +250,14 @@ func can_move(ax: float,az: float,bx: float,bz: float) -> bool:
 	if not valid(a) or not valid(b): return false
 	if a == b: return true
 	if neighbors.has(a) and neighbors[a].has(b): return absf(point(a).y-point(b).y)<=STEP_HEIGHT
-	if base_size == 0 or (a < base_size and b < base_size): return super.can_move(ax,az,bx,bz)
+	if base_size == 0 or (a < base_size and b < base_size):
+		var step:=Vector2i(b%width-a%width,int(b/width)-int(a/width))
+		var k:=DIRS.find(step)
+		return k>=0 and bool(links[a] & (1 << k))
 	return false
+
+func movement_spacing(x: float,z: float) -> float:
+	return 1.0 if base_size>0 and at(x,z)>=base_size else cell_size
 
 func adjacent(i: int) -> PackedInt32Array:
 	if _adjacent_cache.has(i):return _adjacent_cache[i].duplicate()
@@ -315,8 +344,14 @@ func _build_deck_index() -> void:
 				if not deck_index.has(key): deck_index[key]=[]
 				deck_index[key].append(id)
 func deck_at(x:float,z:float) -> int:
-	if excluded_region.is_valid() and excluded_region.call(Vector3(x,0,z)): return -1
-	var candidates:Array=deck_index.get(Vector2i(floori(x/8),floori(z/8)),[])
+	var id:=_deck_at(x,z)
+	if id>=0 and excluded_region.is_valid() and excluded_region.call(Vector3(x,0,z)): return -1
+	return id
+
+func _deck_at(x:float,z:float) -> int:
+	var key:=Vector2i(floori(x/8),floori(z/8))
+	if not deck_index.has(key): return -1
+	var candidates:Array=deck_index[key]
 	var chosen:=-1; var score:=INF
 	for id:int in candidates:
 		var deck:Dictionary=deck_planes[id]

@@ -33,7 +33,27 @@ var weather: Node
 var services: Node3D
 var tower_access: RefCounted
 
-func _ready() -> void:
+static var _startup_layout: Dictionary = {}
+
+func _navigation_layout() -> void:
+	# Store only pristine startup data. In particular, never retain the world
+	# node or its bound exclusion callback after a split session closes.
+	if not _startup_layout.is_empty():
+		world_data=_startup_layout.world.duplicate(true)
+		exploration_data=_startup_layout.exploration.duplicate(true)
+		_read_cabin_footprint()
+		nav=NavScript.new()
+		nav.copy_initial_graph(_startup_layout.player)
+		wolf_nav=NavScript.new()
+		wolf_nav.copy_initial_graph(_startup_layout.enemy,is_mob_excluded)
+		spawn_position=_startup_layout.spawn
+		spawn_yaw=_startup_layout.spawn_yaw
+		bed_position=_startup_layout.bed
+		bed_yaw=_startup_layout.bed_yaw
+		bed_wake_position=_startup_layout.wake
+		bed_wake_yaw=_startup_layout.wake_yaw
+		exterior_rally_point=_startup_layout.rally
+		return
 	world_data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/world.json"))
 	exploration_data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/exploration.json"))
 	for sample: Array in exploration_data.deck_samples:
@@ -65,6 +85,17 @@ func _ready() -> void:
 	if rally_cell >= 0: exterior_rally_point = wolf_nav.point(rally_cell)
 	nav.field(spawn_position.x,spawn_position.z)
 	wolf_nav.field(exterior_rally_point.x,exterior_rally_point.z)
+	var initial_player:=NavScript.new()
+	var initial_enemy:=NavScript.new()
+	initial_player.copy_initial_graph(nav)
+	initial_enemy.copy_initial_graph(wolf_nav)
+	_startup_layout={"world":world_data.duplicate(true),"exploration":exploration_data.duplicate(true),
+		"player":initial_player,"enemy":initial_enemy,"spawn":spawn_position,"spawn_yaw":spawn_yaw,
+		"bed":bed_position,"bed_yaw":bed_yaw,"wake":bed_wake_position,"wake_yaw":bed_wake_yaw,
+		"rally":exterior_rally_point}
+
+func _ready() -> void:
+	_navigation_layout()
 	_create_environment()
 	var island := ISLAND.instantiate()
 	island.name = "OriginalIsland"
@@ -93,6 +124,7 @@ func _ready() -> void:
 	shooting_range.world = self
 	add_child(shooting_range)
 	var brush := preload("res://scripts/undergrowth.gd").new()
+	brush.name="GroundCover"
 	brush.world = self
 	add_child(brush)
 	var comfort := preload("res://scripts/cabin_comfort.gd").new()
@@ -140,7 +172,7 @@ func _add_coastal_collision(node: Node) -> void:
 			var center := Vector3(house.door[0],house.floor+1.15,house.door[2])
 			var portal := Transform3D(Basis(Vector3.UP,atan2(normal.x,normal.z)),center)
 			node.mesh = preload("res://scripts/cabin_portal.gd").cut(node.mesh,node.global_transform,portal,Vector3(1.6,1.2,.8))
-		if node.mesh.get_surface_count()>0: node.create_trimesh_collision()
+		if node.mesh.get_surface_count()>0: preload("res://scripts/tree_collision.gd").add_to(node,true)
 		return
 	for child in node.get_children(): _add_coastal_collision(child)
 
@@ -212,6 +244,8 @@ func _create_environment() -> void:
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
 	var sky := Sky.new()
+	sky.radiance_size=Sky.RADIANCE_SIZE_128
+	sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
 	var sky_material := ShaderMaterial.new()
 	sky_material.shader = preload("res://assets/environment/autumn_sky.gdshader")
 	sky.sky_material = sky_material
@@ -219,12 +253,12 @@ func _create_environment() -> void:
 	environment.sky_rotation = Vector3.ZERO
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color("78949d")
-	environment.ambient_light_energy = .54
+	environment.ambient_light_energy = .30
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = 1.0
+	environment.tonemap_exposure = .92
 	environment.fog_enabled = true
 	environment.fog_light_color = Color("727d8e")
-	environment.fog_light_energy = .65
+	environment.fog_light_energy = .45
 	environment.fog_density = .006
 	environment.fog_sky_affect = .08
 	world_environment.environment = environment
@@ -260,13 +294,19 @@ func _surface_material(terrain: bool) -> ShaderMaterial:
 	return material
 
 func _prepare_model(node: Node, terrain: ShaderMaterial, buildings: ShaderMaterial) -> void:
+	if node.has_meta("natural_leaf_details"): return
 	if node is MeshInstance3D:
 		var mesh_instance := node as MeshInstance3D
+		var foliage_key:=str(mesh_instance.mesh.get_rid())+":"+str(mesh_instance.global_transform)
 		if not str(node.name).begins_with("ground"):
 			mesh_instance.mesh = TowerHouse.clear_old_architecture(mesh_instance.mesh,mesh_instance.global_transform)
 		mesh_instance.mesh = _clear_bridge_mesh(mesh_instance.mesh,mesh_instance.global_transform,str(node.name).begins_with("ground"))
 		mesh_instance.mesh = preload("res://scripts/cabin_portal.gd").cut(mesh_instance.mesh,mesh_instance.global_transform)
 		if mesh_instance.mesh.get_surface_count()==0: return
+		var tags: Dictionary=node.get_meta("extras",{})
+		if tags.get("gameClass","")=="scenery" and not tags.get("collision",false):
+			preload("res://scripts/natural_leaf_details.gd").attach(mesh_instance,foliage_key)
+			if mesh_instance.mesh.get_surface_count()==0: return
 		var original := mesh_instance.get_active_material(0)
 		var is_glass := original is BaseMaterial3D and (original as BaseMaterial3D).transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
 		if is_glass:
@@ -288,14 +328,7 @@ func _prepare_model(node: Node, terrain: ShaderMaterial, buildings: ShaderMateri
 			var source_tags: Dictionary=node.get_meta("extras",{})
 			if source_tags.get("gameClass","")=="scenery" and not source_tags.get("collision",false): soft_cover=true
 			if mesh_instance.mesh != null and not soft_cover:
-				var body := StaticBody3D.new()
-				body.name = "BulletCollision"
-				body.collision_layer = 1
-				body.collision_mask = 0
-				var shape := CollisionShape3D.new()
-				shape.shape = mesh_instance.mesh.create_trimesh_shape()
-				body.add_child(shape)
-				mesh_instance.add_child(body)
+				preload("res://scripts/tree_collision.gd").add_to(mesh_instance)
 	for child in node.get_children():
 		_prepare_model(child, terrain, buildings)
 
@@ -339,6 +372,19 @@ func _create_foliage() -> void:
 		leaf_batches.append(batch)
 
 func _make_autumn_leaf_spray(material: Material) -> ArrayMesh:
+	# Blender-authored folded leaves share the existing canopy placements and
+	# one instanced mesh. This is visual-only: no tree hitboxes or nav changes.
+	var path:="res://assets/foliage/leaf-spray.glb"
+	if ResourceLoader.exists(path):
+		var source: Node3D=(load(path) as PackedScene).instantiate()
+		var meshes:=source.find_children("*","MeshInstance3D",true,false)
+		if source is MeshInstance3D: meshes.push_front(source)
+		if not meshes.is_empty():
+			var authored: ArrayMesh=meshes[0].mesh.duplicate()
+			authored.surface_set_material(0,material)
+			source.free()
+			return authored
+		source.free()
 	# A shared spray of angular birch leaves; no images or solid crown blobs.
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -459,7 +505,7 @@ func _create_shop() -> void:
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0, 2.1, .6)
 	lamp.light_color = Color("ffd68c")
-	lamp.light_energy = 1.1
+	lamp.light_energy = .72
 	lamp.omni_range = 3.5
 	shop.add_child(lamp)
 
@@ -471,7 +517,7 @@ func _create_shelter_lighting() -> void:
 	porch_lamp.name = "WelcomingPorchLight"
 	porch_lamp.position = Vector3(-.55, 5.8, 4.45)
 	porch_lamp.light_color = Color("ffc584")
-	porch_lamp.light_energy = 1.7
+	porch_lamp.light_energy = .84
 	porch_lamp.omni_range = 4.2
 	porch_lamp.omni_attenuation = 1.7
 	shelter.add_child(porch_lamp)
@@ -479,7 +525,7 @@ func _create_shelter_lighting() -> void:
 		var lamp := OmniLight3D.new()
 		lamp.position = lamp_position
 		lamp.light_color = Color("ffd298")
-		lamp.light_energy = 2.6
+		lamp.light_energy = .82
 		lamp.omni_range = 4.8
 		lamp.omni_attenuation = 1.4
 		lamp.shadow_enabled = false
@@ -513,17 +559,6 @@ func _create_shelter_lighting() -> void:
 		cap.material_override = _solid_material(Color("25313a"))
 		shelter.add_child(cap)
 
-func _bed_box(parent: Node3D, label_text: String, size: Vector3, pos: Vector3, material: Material) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	instance.name = label_text
-	var box := BoxMesh.new()
-	box.size = size
-	instance.mesh = box
-	instance.material_override = material
-	instance.position = pos
-	parent.add_child(instance)
-	return instance
-
 func _create_cabin_bed() -> void:
 	# The source bedroom already has a furniture footprint. Dress that footprint
 	# as the recovery bed and keep its existing walkable aisle completely open.
@@ -532,27 +567,12 @@ func _create_cabin_bed() -> void:
 	bed.position = Vector3(-5.15, cabin_floor, 3.43)
 	bed.rotation.y = .20
 	add_child(bed)
-	var timber := _solid_material(Color("493329"))
-	var linen := _solid_material(Color("d2c2a5"))
-	var blanket := _solid_material(Color("4c6563"))
-	var stripe := _solid_material(Color("9d8861"))
-	_bed_box(bed, "BedFrame", Vector3(2.05, .20, 1.17), Vector3(0, .32, 0), timber)
-	_bed_box(bed, "Mattress", Vector3(1.94, .19, 1.09), Vector3(0, .51, 0), linen)
-	_bed_box(bed, "WoolBlanket", Vector3(1.47, .075, 1.12), Vector3(-.20, .64, 0), blanket)
-	_bed_box(bed, "BlanketFold", Vector3(.16, .035, 1.12), Vector3(.47, .692, 0), stripe)
-	for x in [-.77, -.52, -.27]:
-		_bed_box(bed, "BlanketWovenStripe", Vector3(.045, .006, 1.125), Vector3(x, .681, 0), stripe)
-	_bed_box(bed, "Pillow", Vector3(.42, .12, .78), Vector3(.66, .67, 0), linen)
-	_bed_box(bed, "Headboard", Vector3(.10, 1.06, 1.27), Vector3(1.035, .61, 0), timber)
-	_bed_box(bed, "Footboard", Vector3(.085, .55, 1.23), Vector3(-1.04, .34, 0), timber)
-	for x in [-.90, .90]:
-		for z in [-.49, .49]:
-			_bed_box(bed, "BedLeg", Vector3(.12, .3, .12), Vector3(x, .15, z), timber)
+	preload("res://scripts/festival_art.gd").attach(bed,"Mattress")
 	var lamp := OmniLight3D.new()
 	lamp.name = "BedsideWarmLight"
 	lamp.position = Vector3(-5.8, 5.45, 3.15)
 	lamp.light_color = Color("ffd39b")
-	lamp.light_energy = 1.4
+	lamp.light_energy = .78
 	lamp.omni_range = 3.0
 	add_child(lamp)
 
