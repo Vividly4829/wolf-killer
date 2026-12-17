@@ -80,7 +80,7 @@ func run() -> void:
 	check(manager.event_count==1 and game.coop.events.size()==1,"Repeated engagement never retriggers the laugh or song")
 	check(not Discovery.receive(game,santa.get_instance_id(),"santa",santa.position,game.coop.generation),"Duplicate reliable event is ignored")
 	check(not Discovery.receive(game,991,"santa",santa.position,game.coop.generation-1),"Stale previous-run event is ignored")
-	check(not Discovery.receive(game,992,"troll",santa.position,game.coop.generation),"Only the two seasonal leaders have discovery music")
+	check(not Discovery.receive(game,992,"troll",santa.position,game.coop.generation),"Enemies without a configured discovery cue stay silent")
 	var sint:=TestActor.new(); sint.game=game; sint.species="sinterklaas"; game.add_child(sint)
 	check(Discovery.discover(sint,game.player) and manager.event_count==2 and manager.last_event.species=="sinterklaas","Sinterklaas has an independent once-per-enemy discovery cue")
 	var secondary=fixture(); secondary.coop.local_peer_id=2

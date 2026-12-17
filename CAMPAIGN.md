@@ -1,7 +1,7 @@
 # Thirty-wave expedition
 
 Restart the native game using `Play Wolf Island.cmd`, then start an expedition.
-Wallets survive ordinary rounds and defeats; completing all 30 waves resets every participant to zero credits. This campaign replaces the old endless wolf-count progression.
+Every new run, including a wipe retry, resets every participant to zero credits and no powers. Ordinary rounds and Continue preserve the active run; victory clears money and powers. This campaign replaces the old endless wolf-count progression.
 
 ## Playing a mission
 
@@ -15,9 +15,9 @@ Recovery restores health, ordinary injuries, ammo, stamina and two bandages. She
 and store visits during a job do not heal injuries; bandages still stop bleeding.
 Ammo purchases remain available.
 
-Death loses that hunter's paid weapons and preserves money. A surviving co-op hunter
+Death loses paid weapons and half the hunter's total power stacks (loss rounded up), even when they resurrect. Money stays available for revival in the same run. A surviving co-op hunter
 can finish the remaining objectives, reviving everyone in their assigned buildings.
-A team wipe restarts at wave 1. Objectives are shared by two hunters in local split screen, or up to three in separate online play. Split screen cannot join or host online players.
+A team-wipe retry starts at wave 1 with all wallets and powers cleared. Objectives support up to four hunters in local split screen or online play. Split screen cannot join or host online players.
 Additional hunters increase later food quotas, ordinary wolves and raider counts;
 they do not increase enemy hit points. Required vital hits are still fatal.
 
@@ -56,7 +56,7 @@ Every wave can have optional danger. Wolf populations below are minimums, not li
 | 27 | Claimed Ground | Kill a bear. 4 raiders occupy the area. |
 | 28 | The Scattered Pack | Kill 10 wolves in separate groups. |
 | 29 | Last Provisions | Hunt 2 deer and 2 geese. |
-| 30 | Until Morning | Kill 15 wolves, 5 werewolves and 10 trolls (1,000 HP each). Victory resets all participant wallets. |
+| 30 | The Headless Hunt | Kill 15 wolves, 5 werewolves, 10 trolls (1,000 HP each) and the Headless Horseman (2,400 HP). Victory clears all wallets and powers. |
 
 ## Variation and escalation
 
@@ -94,7 +94,7 @@ vary. Every fifth round is midnight with a red full moon. The existing lycanthro
 system remains active. Wolf stat escalation is capped at the existing level-12 profile;
 later difficulty comes from the expedition and its combined dangers.
 
-Completing waves 1–29 awards 40 + 8 × wave credits, in addition to hunting earnings. Completing wave 30 ends the expedition and resets all participant wallets to zero.
+Completing waves 1–29 awards 40 + 8 × wave credits, in addition to hunting earnings. Completing wave 30 ends the expedition and clears all participant wallets and powers.
 This is an initial playable balance pass. Automated completion proves progression
 and mechanics, not that the entire campaign's difficulty has been calibrated by humans.
 
@@ -110,3 +110,5 @@ new enemy replication. `tools/run_campaign_network.py` runs that test with isola
 Test artifacts and current results are in `qa/campaign/` and `qa/campaign-*.log`.
 Public-internet connections, a physical controller and a complete human 30-round run
 remain outside this automated validation.
+
+From wave 5, optional Gringe armies bring six to twelve troops after a warning, with an original march playing once per army. Their Stolen Momentum boon grants 10% faster sprinting at the first stack. The finale Horseman raises its sword for 1.4 seconds before committing to a straight ten-metre gallop: sidestep and use its recovery opening.

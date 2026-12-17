@@ -28,6 +28,6 @@ func run() -> void:
 	game._apply_health_damage(10000); game.paid_revive()
 	check(game.health==0 and game.progress.money==450,"insufficient money cannot revive")
 	game.return_to_menu(); game.start_options_unlocked=false; game.start_from_menu()
-	check(game.level==1 and game.progress.money==450,"normal new run preserves earned wallet at level one")
+	check(game.level==1 and game.progress.money==0,"normal new run resets earned wallet at level one")
 	game.queue_free(); await process_frame
 	print("CONTINUE_WALLET failures=",failures); quit(1 if failures else 0)

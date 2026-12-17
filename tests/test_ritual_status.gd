@@ -7,9 +7,9 @@ func run() -> void:
  game.player.set_physics_process(false); AudioServer.set_bus_mute(0,true)
  game.rituals.boons={"wolf":2,"bear":2,"angel":3}
  var entries: Array=game.rituals.status_entries()
- assert(entries[0].description=="+35 damage per hit")
- assert(entries[1].description=="+38% weapon damage")
- assert(entries[2].description=="30% less incoming damage")
+ assert(entries[0].description=="+46 damage per hit")
+ assert(entries[1].description=="+44% weapon damage")
+ assert(entries[2].description=="32% less incoming damage")
  for species in game.rituals.BOONS: game.rituals.boons[species]=2
  game.supernatural.soul_cost=2
  game.player.bleeding_rate=1; game.player.leg_injury=1

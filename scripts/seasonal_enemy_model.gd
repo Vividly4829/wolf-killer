@@ -70,6 +70,7 @@ func _ready() -> void:
 			oval(hand,Vector3(0,-1.04,0),Vector3(.15,.26,.15),materials.club)
 	# Batch detail per articulated joint to keep multi-enemy waves inexpensive.
 	preload("res://scripts/weapon_model_builder.gd").new()._merge_group(self)
+	if species=="santa": preload("res://scripts/flyer_visuals.gd").batch_joints(self,"santa")
 func beard(head: Node3D,ivory: Material) -> void:
 	for i in 7:
 		var x: float=(i-3)*.036

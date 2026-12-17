@@ -41,7 +41,7 @@ func run() -> void:
 	var beast:Node3D=monsters[0]; beast.health=20
 	check(game.rituals.eligible(beast),"Wounded were-rabbit can be sacrificed")
 	game.rituals.grant("wererabbit",0); game.rituals.grant("wererabbit",0)
-	check(is_equal_approx(game.rituals.factor("jump"),2.0),"Were-rabbit ritual stacks jump height")
+	check(is_equal_approx(game.rituals.factor("jump"),1.875),"Were-rabbit ritual stacks jump height")
 	check(not game.rituals.status_entries().is_empty(),"New ritual descriptions render")
 	var report:Dictionary=load("res://scripts/wildlife_anatomy.gd").trace("rabbit",Vector3(0,.4,1),Vector3.BACK*-1,2)
 	check(report.organs.has("heart"),"Rabbit heart matches body")

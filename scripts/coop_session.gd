@@ -207,9 +207,6 @@ func ready_player() -> void:
 		send_to(id,"expedition_closed",[]); return
 	if not avatars.has(id): return
 	avatars[id].position = spawn_point(id); avatars[id].is_climbing=false; avatars[id].jump_height=0.0
-	if not avatars[id].has_meta("start_money_applied"):
-		avatars[id].set_meta("start_money_applied",true)
-		if game.session_start_money>=0: send_to(id,"starting_wallet",[game.session_start_money])
 	wake_remote(id,false)
 @rpc("authority","reliable")
 func expedition_closed() -> void:
@@ -254,15 +251,20 @@ func paid_spawn_point(id: int) -> Vector3:
 	return anchor
 func spawn_yaw(_id: int) -> float:
 	return game.world.bed_wake_yaw
-func wake_remote(id: int,recovery: bool) -> void:
+func wake_remote(id: int,recovery: bool,reset_resources: bool = true) -> void:
 	if avatars.has(id):
-		if not recovery: avatars[id].set_meta("accept_saved_boons",generation)
+		if not recovery:
+			avatars[id].remove_meta("accept_saved_boons")
+			if reset_resources: avatars[id].set_meta("ritual_boons",{})
+			else: avatars[id].set_meta("accept_saved_boons",generation)
+			avatars[id].health=avatar_maximum(avatars[id])
 		avatars[id].remove_meta("psychedelic")
 		avatars[id].set_meta("cabin_exited",false)
-	send_to(id,"wake_player",[game.level,game.world.weather.season,game.world.weather.hour,game.world.weather.blood_moon,spawn_point(id),spawn_yaw(id),generation,recovery])
+	send_to(id,"wake_player",[game.level,game.world.weather.season,game.world.weather.hour,game.world.weather.blood_moon,spawn_point(id),spawn_yaw(id),generation,recovery,reset_resources,maxi(0,game.session_start_money)])
 	if game.kill_board: send_to(id,"ledger_state",[game.kill_board.rows,game.kill_board.revision])
 @rpc("authority","reliable")
-func wake_player(wave: int,season: int,hour: int,blood: bool,spawn: Vector3,yaw: float,epoch: int,recovery: bool = false) -> void:
+func wake_player(wave: int,season: int,hour: int,blood: bool,spawn: Vector3,yaw: float,epoch: int,recovery: bool = false,reset_resources: bool = true,credits: int = 0) -> void:
+	if epoch<generation: return
 	awaiting_spawn=false
 	status="LOCAL CO-OP / FRIENDLY FIRE ON" if local_peer_id>0 else "CONNECTED / FRIENDLY FIRE ON"
 	generation = epoch
@@ -282,8 +284,9 @@ func wake_player(wave: int,season: int,hour: int,blood: bool,spawn: Vector3,yaw:
 		game.kill_board.clear()
 		game.affliction.infected_wave = -1
 		game.supernatural.reset_run()
+		if reset_resources: game.progress.begin_expedition(credits)
 		game.rituals.restore_boons()
-		send_to(1,"restore_saved_boons",[game.rituals.boons,generation])
+		if not reset_resources: send_to(1,"restore_saved_boons",[game.rituals.boons,generation])
 	game.health = game.maximum_health()
 	game.player.clear_injuries()
 	game.player.reset_at(spawn)
@@ -291,6 +294,8 @@ func wake_player(wave: int,season: int,hour: int,blood: bool,spawn: Vector3,yaw:
 	game.player._update_rotation()
 	game._replenish_ammunition()
 	game.bandages = 2
+	game.progress.resume_level=wave
+	game.progress.resume_players=game.split_session.player_count if is_instance_valid(game.split_session) else 1
 	game.progress.best_level = maxi(game.progress.best_level,wave)
 	game.progress.save_progress()
 	if recovery: game.begin_rest()
@@ -328,8 +333,8 @@ func host_started() -> void:
 	game.player._update_rotation()
 	if is_instance_valid(local_area): local_area.collision_layer = 2
 	for id in avatars:
-		if game.session_start_money>=0 and game.get_meta("applying_start_wallet",false): send_to(id,"starting_wallet",[game.session_start_money])
-		# Saved boons are restored by that hunter during wake_player.
+		if not game.get_meta("resuming_run",false): avatars[id].set_meta("ritual_boons",{})
+		# Only Continue restores saved boons; a fresh run resets every participant.
 		avatars[id].remove_meta("soul_cost")
 		avatars[id].remove_meta("infected_wave")
 		avatars[id].set_beast(false)
@@ -337,7 +342,7 @@ func host_started() -> void:
 		avatars[id].health = avatar_maximum(avatars[id])
 		avatars[id].mauling = 0
 		avatars[id].position = spawn_point(id); avatars[id].is_climbing=false; avatars[id].jump_height=0.0
-		wake_remote(id,false)
+		wake_remote(id,false,not game.get_meta("resuming_run",false))
 @rpc("any_peer","reliable")
 func restart_run() -> void:
 	if server() and avatars.has(sender_id()) and game.mode in ["dead","victory"]: game.start_run()
@@ -421,7 +426,7 @@ func _process(delta: float) -> void:
 			record.move=actor.current_motion_speed
 			record.creeper_state=actor.creeper_state
 			record.fuse_progress=actor.fuse_progress
-		if actor.species=="pumpkin_man":
+		if actor.species in ["pumpkin_man","headless_horseman"]:
 			record.move=actor.current_motion_speed
 			record.attack=actor.attack_windup>0 or actor.rush_left>0
 		if actor.species=="crow":
@@ -561,8 +566,8 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 				node=preload("res://scripts/creeper_enemy.gd").new(); node.game=game
 			elif animal.type=="crow":
 				node=preload("res://scripts/crow_enemy.gd").new(); node.game=game
-			elif animal.type in ["bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man"]:
-				node=preload("res://scripts/pumpkin_man.gd").new() if animal.type=="pumpkin_man" else preload("res://scripts/seasonal_enemy.gd").new() if animal.type in ["sinterklaas","piet","santa","zombie","troll","pumpkin_man"] else preload("res://scripts/supernatural_actor.gd").new() if animal.type in ["angel","devil"] else preload("res://scripts/period_soldier.gd").new() if animal.type in ["confederate","nazi"] else preload("res://scripts/musketeer.gd").new() if animal.type=="musketeer" else preload("res://scripts/legionary.gd").new() if animal.type=="legionary" else preload("res://scripts/campaign_threat.gd").new()
+			elif animal.type in ["bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"]:
+				node=preload("res://scripts/headless_horseman.gd").new() if animal.type=="headless_horseman" else preload("res://scripts/gringe.gd").new() if animal.type=="gringe" else preload("res://scripts/pumpkin_man.gd").new() if animal.type=="pumpkin_man" else preload("res://scripts/seasonal_enemy.gd").new() if animal.type in ["sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"] else preload("res://scripts/supernatural_actor.gd").new() if animal.type in ["angel","devil"] else preload("res://scripts/period_soldier.gd").new() if animal.type in ["confederate","nazi"] else preload("res://scripts/musketeer.gd").new() if animal.type=="musketeer" else preload("res://scripts/legionary.gd").new() if animal.type=="legionary" else preload("res://scripts/campaign_threat.gd").new()
 				node.game=game; node.species=animal.type
 				node.raider_weapon=int(animal.get("weapon",21))
 			else:
@@ -585,7 +590,7 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			node.apply_network_fuse(str(animal.get("creeper_state","idle")),float(animal.get("fuse_progress",0)))
 			node.model.get_child(0).set_motion(float(animal.get("move",0)),false,false,false)
 		if animal.type=="crow": node.apply_network_flight(str(animal.get("crow_state","orbit")),float(animal.get("crow_phase",0)),animal.get("crow_heading",Vector3(0,animal.yaw,0)))
-		if animal.type in ["raider","legionary","musketeer","confederate","nazi","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man"]:
+		if animal.type in ["raider","legionary","musketeer","confederate","nazi","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"]:
 			node.model.get_child(0).set_motion(float(animal.get("move",0)),false,animal.get("alerted",false),animal.get("attack",false))
 			node.model.get_child(0).set_process(not node.dead)
 		if animal.type in ["santa","angel"]:
@@ -594,7 +599,7 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			node.model.get_child(0).set_process(not node.dead)
 		if animal.type=="musketeer": node.model.get_child(0).reloading=animal.get("reload",false)
 		if animal.type=="wolf" and node.werewolf: node.model.set_process(not node.dead)
-		if animal.type not in ["creeper","crow","wolf","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man"]:
+		if animal.type not in ["creeper","crow","wolf","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"]:
 			node.aquatic = animal.get("aquatic",false)
 			if animal.get("bleed",0)>0 and not node.aquatic and clock-float(node.get_meta("last_trail",-10))>.55:
 				game.gore.blood_pool(node.position,.13)
@@ -1031,7 +1036,8 @@ func ritual_started(species: String) -> void: game.rituals.started(species)
 @rpc("authority","reliable")
 func ritual_ended(success: bool) -> void: game.rituals.ended(success)
 @rpc("authority","reliable")
-func ritual_boon(species: String,expiry: int) -> void: game.rituals.grant(species,expiry)
+func ritual_boon(species: String,expiry: int) -> void:
+	if game.mode!="victory" and generation!=finished_generation: game.rituals.grant(species,expiry)
 @rpc("authority","reliable")
 func ritual_visual(point: Vector3,peer: int) -> void: game.rituals.visual(point,peer)
 @rpc("authority","reliable")
@@ -1086,7 +1092,18 @@ func boat_exit(_point: Vector3) -> void:
 func mark_down(id: int) -> void:
 	if down_since.has(id): return
 	down_since[id]=clock
+	if active and not client() and id!=1 and avatars.has(id):
+		var remaining: Dictionary=game.rituals.surviving_boons(avatars[id].get_meta("ritual_boons",{}))
+		avatars[id].set_meta("ritual_boons",remaining)
+		game.rituals.cancel(id)
+		send_to(id,"remaining_powers",[remaining,generation,int(avatars[id].get_meta("revive_revision",0))])
 	if active and not client(): send_all("downed_window",[id,generation])
+@rpc("authority","reliable")
+func remaining_powers(entries: Dictionary,epoch: int,life: int) -> void:
+	if epoch!=generation or life!=revive_revision: return
+	game.rituals.boons=entries.duplicate(true)
+	game.rituals.save_boons()
+
 @rpc("authority","reliable")
 func downed_window(id: int,epoch: int) -> void:
 	if client() and epoch==generation and not down_since.has(id): down_since[id]=clock

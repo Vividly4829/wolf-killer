@@ -64,6 +64,7 @@ func build_raider() -> void:
 		var sword:=BoxMesh.new(); sword.size=Vector3(.07,.8,.025)
 		var blade:=MeshInstance3D.new(); blade.mesh=sword; blade.material_override=character.mat("steel",Color("c8dce1"))
 		character.joints.elbowR.add_child(blade); blade.position.y=-.70
+		preload("res://scripts/flyer_visuals.gd").batch_joints(model,"angel")
 func hear(origin: Vector3) -> void:
 	if species=="devil" and not alerted: return
 	memory=origin; memory_left=30
@@ -183,8 +184,9 @@ func start_flight_retreat() -> void:
 	if away.length()<.1: away=Vector3.RIGHT
 	retreat_goal=position+away.normalized()*12; retreat_goal.y=maxf(position.y,hunter.y+7)
 func descend(delta: float) -> void:
-	if not landing_goal.is_finite(): landing_goal=flight_nav.landing_point()
-	if landing_goal.is_finite(): flight_nav.move_safely(position.move_toward(landing_goal,delta*5))
+	if not landing_goal.is_finite(): landing_goal=flight_nav.landing_point(delta)
+	if landing_goal.is_finite() and position.distance_squared_to(landing_goal)>.0001:
+		flight_nav.move_safely(position.move_toward(landing_goal,delta*5))
 func place_in_clear_air(desired: Vector3) -> bool:
 	return species=="angel" and flight_nav.place_in_clear_air(desired)
 func update_flight_visual() -> void:

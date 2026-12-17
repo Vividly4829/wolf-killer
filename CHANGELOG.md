@@ -1,5 +1,15 @@
 # Wolf Island 0.2.4 — 5 December 2026
 
+## 0.2.5 — Run resets and new enemies
+
+- Every new expedition resets **every hunter to 0 credits and no powers**, including wipe retries and starts after victory. Explicit unlocked Starting Credits apply to that new run only. Continue resumes the active expedition; ordinary cabin recovery preserves resources.
+- Every death immediately removes **half the total power stacks, rounding loss up**, once per life. Paid and end-of-wave resurrection retain only the remainder.
+- Stacks diminish more gently: **100%, 75%, 56.25%, 42.19%…**. Reduction perks compound remaining costs, keeping resistance, reloads and stamina use above zero.
+- From wave 5, optional **Gringe armies of 6–12** arrive with a warning and an original bell-and-drum march. Sacrifice a wounded Gringe for **Stolen Momentum**, adding 10% sprint speed at the first stack.
+- Wave 30 adds a required **Headless Horseman with 2,400 HP** alongside its wolves, werewolves and trolls. The mounted boss warns for 1.4 seconds, then commits to a straight 10-metre gallop at 8 m/s. Sidestep and attack during recovery.
+- Angel/Santa batching cuts draw calls by **72%** in the fixed 48-flyer benchmark; collision-query allocations and repeated landing searches are reduced. See [performance checks](docs/flyer_performance.md).
+
+
 - Reviewed navigation and behavior across wolves/werewolves, wildlife, guardians, ground combatants and flying enemies.
 - Corrected asymmetric slope links, sparse edges that crossed blocked ground, bridge recovery between graph nodes, disconnected searches and reused search state.
 - Improved pursuit replanning, blocked-waypoint recovery, target selection and warning/idle animation, including wolf behavior while all hunters are sheltered.

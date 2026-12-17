@@ -100,6 +100,7 @@ func begin() -> void:
 			var route=preload("res://scripts/animal_route.gd").plan(game.world.wolf_nav,site(0),bear.position)
 			for p in route: game.gore.blood_pool(p,.12)
 	for i in int(job.kill.get("troll",0)): spawn_threat("troll",random_point(65),true)
+	for i in int(job.kill.get("headless_horseman",0)): spawn_threat("headless_horseman",random_point(65),true)
 	for i in int(job.raiders): spawn_threat("raider",site(0)+Vector3((i%3-1)*4,0,(i/3)*4),job.kill.has("raider"))
 	if game.level==21:
 		for animal in game.nodes_in_group("wildlife"):
@@ -118,15 +119,21 @@ func begin() -> void:
 	event_at=rng.randf_range(12,36)
 	repair_timer=10
 	game.show_notice("%02d / %s — %s" % [game.level,job.title,objective_text()],9)
+	if job.kill.has("headless_horseman"):
+		announce("Hooves thunder beneath the blood moon. Defeat the Headless Horseman! Dodge its charge.")
 
 static func encounter_choices(level: int) -> Array:
 	var choices: Array=["wolves","wolves","patrol","bear","sinterklaas","santa","zombies","crows"]
 	if level>=3: choices.append("pumpkins")
 	if level>=4: choices.append("creepers")
+	if level>=5: choices.append("gringes")
 	if level>=6: choices.append_array(["werewolf","wererabbit"])
 	if level>=20: choices.append_array(["confederates","nazis"])
 	if level>10: choices.append_array(["legionaries","musketeers"])
 	return choices
+
+static func gringe_army_size(level: int,players: int) -> int:
+	return mini(12,6+maxi(0,level-5)/6+maxi(0,players-1))
 
 func encounter_point() -> Vector3:
 	var nav=game.world.wolf_nav
@@ -189,7 +196,7 @@ func spawn_pack(count: int,center: Vector3,mission: bool) -> void:
 		spawn_wolf(center+Vector3(rng.randf_range(-6,6),0,rng.randf_range(-6,6)),false,mission,pack_serial)
 		round_wolves_spawned+=1
 func spawn_threat(species: String,p: Vector3,mission: bool) -> Node3D:
-	var actor=preload("res://scripts/creeper_enemy.gd").new() if species=="creeper" else preload("res://scripts/pumpkin_man.gd").new() if species=="pumpkin_man" else preload("res://scripts/crow_enemy.gd").new() if species=="crow" else preload("res://scripts/seasonal_enemy.gd").new() if species in preload("res://scripts/seasonal_enemy.gd").SPECIES else Threat.new()
+	var actor=preload("res://scripts/headless_horseman.gd").new() if species=="headless_horseman" else preload("res://scripts/gringe.gd").new() if species=="gringe" else preload("res://scripts/creeper_enemy.gd").new() if species=="creeper" else preload("res://scripts/pumpkin_man.gd").new() if species=="pumpkin_man" else preload("res://scripts/crow_enemy.gd").new() if species=="crow" else preload("res://scripts/seasonal_enemy.gd").new() if species in preload("res://scripts/seasonal_enemy.gd").SPECIES else Threat.new()
 	actor.game=game; actor.species=species; actor.set_meta("mission",mission)
 	game.add_child(actor); actor.position=reachable(p); actor.home=actor.position
 	if species=="santa" and not actor.place_in_clear_air(actor.position+Vector3.UP*13.0):
@@ -236,7 +243,7 @@ func objective_text() -> String:
 	var parts: Array[String]=[]
 	for key in data.hunt: parts.append("Hunt %s %d/%d" %[key,int(done.get("hunt_"+key,0)),data.hunt[key]])
 	for key in data.kill:
-		var label: String="Any wolves" if int(data.number)==4 and key=="wolf" else "Kill "+key
+		var label: String="Any wolves" if int(data.number)==4 and key=="wolf" else "Kill "+str(key).replace("_"," ")
 		parts.append("%s %d/%d" %[label,int(done.get("kill_"+key,0)),data.kill[key]])
 	for key in ["sites","search"]:
 		if int(data[key])>0: parts.append("%s %d/%d" %[{"sites":"Find supplies","search":"Search cabins"}[key],int(done.get(key,0)),data[key]])
@@ -303,6 +310,7 @@ func _process(delta: float) -> void:
 func warn_event() -> void:
 	warned=true; event_at=elapsed; event_origin=encounter_point()
 	var cues={"creepers":"Green shapes creep through the trees. When they hiss, run or find solid cover.","pumpkins":"Lantern faces glow between the trees. Two pumpkin men approach; sidestep their charge.","crows":"A chorus of caws! Red-eyed crows circle overhead. Watch their wings before each dive.","sinterklaas":"Bells and boots! Sinterklaas and his Piet helpers are approaching.","santa":"Ho ho ho! A flying sleigh approaches. Watch for slow falling presents.","zombies":"Groans drift through the trees. A wave of zombies is approaching.","confederates":"Four grey-coated soldiers are moving through the woods.","nazis":"An enemy patrol is approaching. Four soldiers; find cover.","wererabbit":"Something heavy bounds through the undergrowth. Those are not ordinary rabbits.","musketeers":"Boots march in time. A line of shakos and musket barrels emerges from the trees.","legionaries":"Metal rattles beyond the trees. A line of red shields approaches.","werewolf":"A harsh, unnatural roar echoes through the trees.","wolves":"A distant howl. Something is moving beyond the trees.","carcass_pack":"Wolves are calling near the hunting grounds.","scent_pack":"Howls drift along your trail. Wolves are following the hunt.","migration":"Answering howls: the packs are moving.","crossfire":"Gunfire has drawn distant howls.","patrol":"Bootsteps and voices carry from another shore.","scout":"A returning scout whistles in the distance.","pursuit":"Shouts behind you. The camp has noticed the theft.","bear":"Heavy tracks and disturbed brush near the cabins.","bear_claim":"A low bellow carries from the carcass trail.","fog":"Mist is rolling in from the water.","rain":"Dark clouds gather. Rain is coming.","wind":"The wind is rising across the water.","fever":"A chill and a cough. You may be developing a fever."}
+	cues["gringes"]="Crooked bells and marching boots! A Gringe army approaches with stolen gifts. Watch for raised arms, then dodge their swings."
 	announce(cues.get(event,"Something moves in the distance."))
 	if event in ["wolves","carcass_pack","scent_pack","migration","crossfire"]:
 		game.sounds.play_at("howl",event_origin,-8)
@@ -319,6 +327,13 @@ func launch_event() -> void:
 	# Recheck distance after the warning in case a player approached the clue.
 	if not distant_from_hunters(event_origin,30): event_origin=encounter_point()
 	match event:
+		"gringes":
+			if game.level<5: return
+			pack_serial+=1
+			for i in gringe_army_size(game.level,1+game.coop.avatars.size()):
+				var gringe=spawn_threat("gringe",event_origin+Vector3((i%3-1)*3,0,(i/3)*3),false)
+				gringe.army_id=pack_serial; gringe.army_slot=i; gringe.cooldown=3.5+i*.28
+				gringe.hear(game.player.position)
 		"creepers":
 			if game.level<4: return
 			for i in 2:

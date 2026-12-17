@@ -355,6 +355,7 @@ func _physics_process(delta: float) -> void:
 	if sprinting: _aim = 0.0
 	stamina = maxf(0.0, stamina - delta * 18.0 * game.rituals.factor("stamina") * (1.0 + leg_injury * 0.4)) if sprinting else minf(MAX_STAMINA, stamina + delta * 39.0 * game.rituals.factor("stamina_regen") * (.38 if game.campaign and game.campaign.fever else 1.0) * (1.0 - leg_injury * 0.2))
 	var speed: float = (SPRINT_SPEED if sprinting else WALK_SPEED) * (1.0 - leg_injury * (0.45 if sprinting else 0.38))
+	if sprinting: speed*=game.rituals.factor("sprint_speed")
 	if aiming:
 		speed = minf(speed, 1.65 * (1.0 - leg_injury * 0.3))
 	if is_crouching:

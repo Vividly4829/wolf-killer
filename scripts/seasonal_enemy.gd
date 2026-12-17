@@ -74,7 +74,7 @@ func _physics_process(delta: float) -> void:
 		if valid_hunter(melee_target): target=melee_target
 		else: attack_windup=0; cooldown=maxf(cooldown,1.2); melee_target=null; target=null
 	elif species!="santa" or flight_state not in ["windup","attack"]: target=choose_target()
-	if is_instance_valid(target) and visible_to(target.position):
+	if not get_meta("seasonal_discovery_announced",false) and is_instance_valid(target):
 		preload("res://scripts/seasonal_discovery_audio.gd").discover(self,target)
 	if species=="santa": fly(delta); return
 	if not is_instance_valid(target):
@@ -165,8 +165,9 @@ func throw_present(locked_aim: Vector3=Vector3.INF) -> void:
 	game.add_child(bolt); bolt.position=origin
 	bolt.velocity=(aim-origin).normalized()*bolt.SPEED
 func descend(delta: float) -> void:
-	if not landing_goal.is_finite(): landing_goal=flight_nav.landing_point()
-	if landing_goal.is_finite(): flight_nav.move_safely(position.move_toward(landing_goal,delta*6))
+	if not landing_goal.is_finite(): landing_goal=flight_nav.landing_point(delta)
+	if landing_goal.is_finite() and position.distance_squared_to(landing_goal)>.0001:
+		flight_nav.move_safely(position.move_toward(landing_goal,delta*6))
 func place_in_clear_air(desired: Vector3) -> bool:
 	return species=="santa" and flight_nav.place_in_clear_air(desired)
 func update_flight_visual() -> void:

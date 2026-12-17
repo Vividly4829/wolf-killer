@@ -17,6 +17,8 @@ func _ready() -> void:
 func review(reports: Array[Dictionary]) -> void:
 	if reports.is_empty(): return
 	var shot: Dictionary = reports.back()
+	if shot.get("species","")=="headless_horseman":
+		review_horseman(shot); return
 	if shot.get("species","")=="creeper":
 		review_creeper(shot); return
 	if shot.get("species","") not in ["deer","moose","duck","goose","mink","bear","rabbit","wererabbit","crow"]: return
@@ -128,3 +130,28 @@ func review_creeper(shot: Dictionary) -> void:
 func creeper_box(center: Vector3,size: Vector3,mat: Material) -> void:
 	var node:=MeshInstance3D.new(); var box:=BoxMesh.new(); box.size=size
 	node.mesh=box; node.position=center; node.material_override=mat; scene.add_child(node)
+
+func review_horseman(shot: Dictionary) -> void:
+	# The cursed mount has no human vital targets. Show the mounted silhouette
+	# and actual penetration instead of inventing a skull above the empty collar.
+	species="headless_horseman"
+	for child in scene.get_children():
+		if child!=camera: child.free()
+	rods.clear()
+	var skin:=material(Color(.12,.48,.72,.22))
+	ellipsoid(Vector3(0,1.05,0),Vector3(.43,.48,.98),skin)
+	ellipsoid(Vector3(0,1.56,.80),Vector3(.25,.52,.25),skin)
+	ellipsoid(Vector3(0,1.90,1.2),Vector3(.23,.28,.40),skin)
+	creeper_box(Vector3(0,2.12,0),Vector3(.48,.73,.35),skin)
+	for side in [-1,1]:
+		for z in [-.62,.65]: creeper_box(Vector3(side*.29,.54,z),Vector3(.12,.88,.13),bone)
+		creeper_box(Vector3(side*.30,1.95,0),Vector3(.12,.62,.12),bone)
+	var beam:=MeshInstance3D.new(); var shaft:=CylinderMesh.new()
+	shaft.top_radius=.02; shaft.bottom_radius=.02; shaft.height=shot.entry.distance_to(shot.end)
+	beam.mesh=shaft; beam.position=(shot.entry+shot.end)*.5
+	if shot.entry.distance_squared_to(shot.end)>.000001: beam.quaternion=Quaternion(Vector3.UP,(shot.end-shot.entry).normalized())
+	else: beam.visible=false
+	beam.material_override=material(Color("ffc977")); scene.add_child(beam)
+	if not shot.get("unhit",false): ellipsoid(shot.entry,Vector3.ONE*.055,material(Color("ff172e")))
+	camera.size=3.5; camera.position=Vector3(0,1.4,4) if front_view else Vector3(4,1.5,.2)
+	camera.look_at(Vector3(0,1.4,0)); get_child(0).render_target_update_mode=SubViewport.UPDATE_ONCE

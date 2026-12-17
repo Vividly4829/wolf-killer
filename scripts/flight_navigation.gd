@@ -5,13 +5,20 @@ var shape: Shape3D
 var center:=Vector3.ZERO
 var detour_left:=0.0
 var detour_direction:=Vector3.ZERO
+var shape_query:=PhysicsShapeQueryParameters3D.new()
+var ray_query:=PhysicsRayQueryParameters3D.new()
+var landing_retry_left:=0.0
 func configure(owner: Node3D,volume: Shape3D,offset: Vector3) -> void:
 	actor=owner; shape=volume; center=offset
+	shape_query.shape=shape; shape_query.collision_mask=1
+	shape_query.collide_with_areas=false; shape_query.margin=.015
+	ray_query.collision_mask=1; ray_query.hit_from_inside=true
 func query_at(point: Vector3) -> PhysicsShapeQueryParameters3D:
-	var query:=PhysicsShapeQueryParameters3D.new(); query.shape=shape
-	query.collision_mask=1; query.collide_with_areas=false; query.margin=.015
-	query.transform=Transform3D(actor.global_basis,point+actor.global_basis*center)
-	return query
+	# Queries are synchronous and private to this flyer. Reuse their resources;
+	# a swarm used to allocate several new shape/ray query objects per frame.
+	shape_query.motion=Vector3.ZERO
+	shape_query.transform=Transform3D(actor.global_basis,point+actor.global_basis*center)
+	return shape_query
 func clear_at(point: Vector3) -> bool:
 	return actor.get_world_3d().direct_space_state.intersect_shape(query_at(point),1).is_empty()
 func safe_fraction(from: Vector3,to: Vector3) -> float:
@@ -21,8 +28,8 @@ func safe_fraction(from: Vector3,to: Vector3) -> float:
 	var result:=space.cast_motion(query)
 	var fraction:=clampf(result[0],0,1) if result.size()==2 else 0.0
 	var a:=from+actor.global_basis*center; var b:=to+actor.global_basis*center
-	var ray:=PhysicsRayQueryParameters3D.create(a,b,1); ray.hit_from_inside=true
-	var hit:=space.intersect_ray(ray)
+	ray_query.from=a; ray_query.to=b
+	var hit:=space.intersect_ray(ray_query)
 	if not hit.is_empty() and a.distance_to(b)>.001: fraction=minf(fraction,a.distance_to(hit.position)/a.distance_to(b))
 	return maxf(0,fraction-.002) if fraction<1 else 1.0
 func move_safely(to: Vector3) -> float:
@@ -57,9 +64,8 @@ func steer(to: Vector3,speed: float,delta: float,ceiling: float) -> bool:
 	if flat.length()<.1: flat=Vector3.FORWARD
 	var side:=Vector3(-flat.z,0,flat.x)*(1 if actor.get_instance_id()%2==0 else -1)
 	var ray_origin:=origin+actor.global_basis*center
-	var wall_ray:=PhysicsRayQueryParameters3D.create(ray_origin,ray_origin+direction*maxf(4.0,distance),1)
-	wall_ray.hit_from_inside=true
-	var wall:=actor.get_world_3d().direct_space_state.intersect_ray(wall_ray)
+	ray_query.from=ray_origin; ray_query.to=ray_origin+direction*maxf(4.0,distance)
+	var wall:=actor.get_world_3d().direct_space_state.intersect_ray(ray_query)
 	if not wall.is_empty() and absf(wall.normal.y)<.6:
 		var normal: Vector3=wall.normal
 		side=Vector3(-normal.z,0,normal.x).normalized()*(1 if actor.get_instance_id()%2==0 else -1)
@@ -79,7 +85,9 @@ func steer(to: Vector3,speed: float,delta: float,ceiling: float) -> bool:
 	var endpoint:=origin+best*distance; endpoint.y=minf(endpoint.y,step_ceiling)
 	move_safely(endpoint)
 	return actor.position.distance_to(origin)>.001
-func landing_point() -> Vector3:
+func landing_point(delta: float=0.0) -> Vector3:
+	landing_retry_left=maxf(0,landing_retry_left-delta)
+	if landing_retry_left>0: return Vector3.INF
 	var nav=actor.game.world.wolf_nav
 	for radius in [0.0,3.0,6.0,12.0,20.0,30.0]:
 		for step in (1 if radius==0 else 12):
@@ -90,6 +98,9 @@ func landing_point() -> Vector3:
 			var ground: Vector3=nav.point(cell)+Vector3.UP*.08
 			if actor.game.world.is_mob_excluded(ground): continue
 			if clear_at(ground) and safe_fraction(actor.position,ground)>.999: return ground
+	# An unreachable shore used to repeat all 61 navigation/volume searches at
+	# physics frequency for every fallen flyer. Retry slowly, staggered by actor.
+	landing_retry_left=1.5+float(actor.get_instance_id()%11)*.05
 	return Vector3.INF
 func place_in_clear_air(desired: Vector3) -> bool:
 	if actor.game.coop.client(): return false

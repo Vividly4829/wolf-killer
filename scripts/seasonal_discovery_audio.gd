@@ -1,6 +1,7 @@
 extends Node
 ## One reliable discovery event per enemy, never replayed from actor snapshots.
 const CUES := {
+	"gringe": preload("res://assets/audio/gringe_march.wav"),
 	"santa": preload("res://assets/audio/santa_discovery.wav"),
 	"sinterklaas": preload("res://assets/audio/sinterklaas_discovery.wav")
 }

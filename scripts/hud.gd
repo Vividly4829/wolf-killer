@@ -292,14 +292,14 @@ func _menu() -> void:
 		start_level.get_line_edit().text_changed.connect(func(_text): start_level.set_meta("typed",true))
 		var start_money:=SpinBox.new()
 		start_money.name="StartingMoney"; start_money.min_value=0; start_money.max_value=2000000000; start_money.step=1
-		start_money.value=game.progress.money if game.menu_start_money<0 else game.menu_start_money
+		start_money.value=0 if game.menu_start_money<0 else game.menu_start_money
 		start_money.position=Vector2(664,286); start_money.size=Vector2(216,42)
 		start_money.add_theme_font_size_override("font_size",20); overlay.add_child(start_money)
 		start_money.value_changed.connect(func(value): game.menu_start_money=int(value))
 		start_money.get_line_edit().text_changed.connect(func(_text): start_money.set_meta("typed",true))
-		_label(overlay,"Type a value or use the arrows.\nCustom credits apply to all local players.\nDeath restarts at level 1; money stays.\nJoining online uses the host's level.",Vector2(490,340),13,MUTED)
+		_label(overlay,"Type a value or use the arrows.\nCustom credits apply to all local players.\nNew runs reset money and powers.\nJoining online uses the host's level.",Vector2(490,340),13,MUTED)
 	else:
-		_label(overlay,"Level 1 / saved credits: %d"%game.progress.money,Vector2(490,265),17,PAPER)
+		_label(overlay,"New run: level 1 / 0 credits",Vector2(490,265),17,PAPER)
 		_label(overlay,"New players start with 0 credits.\nEnter the special code to change starting values.",Vector2(490,303),13,MUTED)
 		var code:=LineEdit.new(); code.name="StartCode"; code.secret=true
 		code.placeholder_text="Unlock code"; code.position=Vector2(490,351); code.size=Vector2(230,40); overlay.add_child(code)
@@ -327,7 +327,7 @@ func _menu() -> void:
 	_label(overlay,"LOCAL CO-OP: P1 keyboard/mouse · P2–4 separate controllers",Vector2(470,661),13,MUTED)
 	_label(overlay,"4 hunters · friendly fire · experimental free relay\nInvite copied when ready; paste here to join.\n"+game.coop.status,Vector2(470,565),13,MUTED)
 	_label(overlay, "BANKED  %d CR     /     BEST  LEVEL %02d" % [game.progress.money, game.progress.best_level], Vector2(50, 639 if game.progress.resume_level>0 else 596), 14, ACCENT)
-	_label(overlay, "Death costs your weapons. Your money stays.\nMouse to aim  ·  WASD to move  ·  Left click to shoot", Vector2(50, 669 if game.progress.resume_level>0 else 630), 13, MUTED)
+	_label(overlay, "Death removes half your powers. New runs reset money and powers.\nMouse to aim  ·  WASD to move  ·  Left click to shoot", Vector2(50, 669 if game.progress.resume_level>0 else 630), 13, MUTED)
 	_block(overlay, Rect2(966, 595, 265, 83), Color(0.04, 0.10, 0.12, 0.86))
 	_label(overlay, "SHELTER BEFORE THE STORM", Vector2(985, 614), 12, ACCENT)
 	_label(overlay, "Bremnesvegen 96  /  Autumn survival", Vector2(985, 639), 12, PAPER)
@@ -636,8 +636,8 @@ func _defeat() -> void:
 	_block(overlay, Rect2(0, 0, 1280, 720), Color(0.055, 0.055, 0.065, 0.9))
 	_label(overlay, "THE PACK CAUGHT UP", Vector2(392, 161), 42)
 	_label(overlay, "You reached level %02d and defeated %d wolves." % [game.death_level, game.run_kills], Vector2(442, 240), 17, MUTED)
-	_label(overlay, "%d  CREDITS KEPT" % game.progress.money, Vector2(440, 309), 35, ACCENT)
-	_label(overlay, "Purchased weapons lost. Money kept.\nRestart at level 1 with the musket.", Vector2(488, 367), 16, PAPER)
+	_label(overlay, "%d  CREDITS FOR REVIVAL" % game.progress.money, Vector2(440, 309), 35, ACCENT)
+	_label(overlay, "Death removed half your power stacks.\nTry Again resets money and powers; level 1 / musket.", Vector2(488, 367), 16, PAPER)
 	_button(overlay, "TRY AGAIN  /  LEVEL 01", Rect2(450, 453, 380, 56), game.start_run, true)
 	_button(overlay, "MAIN MENU", Rect2(450, 530, 380, 45), game.return_to_menu)
 	_paid_revive_button(Vector2(450,592))

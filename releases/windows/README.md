@@ -1,6 +1,8 @@
-# Windows build
+# Windows build — 0.2.5
 
-[Download WolfIsland-Windows-x64.zip](https://github.com/Vividly4829/wolf-killer/raw/refs/heads/main/releases/windows/WolfIsland-Windows-x64.zip)
+[WolfIsland-Windows-x64.zip](WolfIsland-Windows-x64.zip)
+
+Includes all-player run resets, death power loss, gentler stacking, Gringe armies, the Headless Horseman finale, and flying-enemy performance improvements. See [validation](../../qa/run-update/README.md).
 
 1. Download and extract the ZIP.
 2. Double-click **WolfIsland.exe**.

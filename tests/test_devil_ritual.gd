@@ -44,10 +44,10 @@ func run() -> void:
  game.coop.award(100)
  check(game.progress.money-before==150,"one stack gives 50 percent extra credits")
  game.rituals.grant("devil",0); before=game.progress.money; game.coop.award(100)
- check(game.progress.money-before==200,"two stacks double earned credits")
+ check(game.progress.money-before==188,"two stacks give 87.5 percent extra credits, rounded")
  var remote:=Node3D.new(); game.add_child(remote); remote.set_meta("ritual_boons",{"devil":3}); game.coop.avatars[42]=remote
- check(game.coop.reward_amount(100,42)==250 and game.coop.reward_amount(100,1)==200,"each player uses their own ritual stacks")
+ check(game.coop.reward_amount(100,42)==216 and game.coop.reward_amount(100,1)==188,"each player uses their own ritual stacks")
  game.coop.avatars.erase(42); remote.queue_free()
- check(game.rituals.status_entries()[0].description=="+100% earned credits","status explains total bonus")
+ check(game.rituals.status_entries()[0].description=="+88% earned credits","status explains total bonus")
  print("DEVIL_RITUAL_COMPLETE failures=",failures)
  quit(1 if failures else 0)

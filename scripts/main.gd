@@ -39,7 +39,7 @@ var level: int = 1
 var start_options_unlocked := false
 const START_OPTIONS_CODE := "WOLFMASTER"
 var menu_start_level := 1
-var menu_start_money := -1 # Unchanged means preserve the saved wallet.
+var menu_start_money := -1 # Unchanged means the default zero-credit new run.
 var session_start_money := -1
 var health: float = 100.0
 var affliction: Node
@@ -348,6 +348,8 @@ func _notification(what: int) -> void:
 
 func set_mode(value: String) -> void:
 	if value == "victory" and mode != "victory" and not free_play:
+		rituals.clear()
+		for avatar in coop.avatars.values(): avatar.set_meta("ritual_boons",{})
 		progress.complete_expedition()
 		menu_start_money = -1
 	mode = value
@@ -368,6 +370,10 @@ func start_from_menu() -> void:
 	start_run(false,true)
 
 func start_run(sandbox: bool = false, use_menu_settings: bool = false, resumed_level: int = 0) -> void:
+	if is_instance_valid(coop) and coop.client() and mode in ["dead","victory"]:
+		coop.send_to(1,"restart_run",[])
+		return
+	set_meta("resuming_run",resumed_level>0)
 	if mode=="dead" and resumed_level==0:
 		progress.owned.assign([0]); progress.stowed.clear()
 	coop.reset_round_earnings()
@@ -383,6 +389,11 @@ func start_run(sandbox: bool = false, use_menu_settings: bool = false, resumed_l
 		progress = ProgressScript.new()
 		progress.transient = true
 		progress.owned.assign(range(WEAPONS.size()))
+	session_start_money=0
+	if not sandbox and resumed_level==0:
+		if use_menu_settings and menu_start_money>=0: session_start_money=clampi(menu_start_money,0,2000000000)
+		progress.begin_expedition(session_start_money)
+		menu_start_money=-1
 	if affliction:
 		affliction.infected_wave = -1
 		affliction.psychedelic = false
@@ -390,9 +401,6 @@ func start_run(sandbox: bool = false, use_menu_settings: bool = false, resumed_l
 		supernatural.reset_run()
 		rituals.restore_boons()
 	for animal in nodes_in_group("wildlife"): animal.queue_free()
-	if is_instance_valid(coop) and coop.client() and mode in ["dead","victory"]:
-		coop.send_to(1,"restart_run",[])
-		return
 	end_wolf_struggle(false)
 	focused_wolf = null
 	_clear_projectiles()
@@ -411,13 +419,6 @@ func start_run(sandbox: bool = false, use_menu_settings: bool = false, resumed_l
 	struggle_grace = 0.0
 	level = clampi(menu_start_level,1,30) if use_menu_settings and not sandbox else 1
 	if resumed_level>0: level=clampi(resumed_level,1,30)
-	session_start_money=-1
-	set_meta("applying_start_wallet",use_menu_settings and not sandbox and menu_start_money>=0)
-	if use_menu_settings and not sandbox and menu_start_money>=0:
-		session_start_money=clampi(menu_start_money,0,2000000000)
-		progress.money=session_start_money
-		progress.save_progress()
-		menu_start_money=-1
 	health = maximum_health()
 	world.weather.wake(level)
 	shot_review.reset_history()
@@ -1042,6 +1043,7 @@ func _apply_health_damage(amount: float, impact: bool = true) -> void:
 		player.play_hurt()
 		sounds.play("hurt", -14)
 	if health <= 0:
+		rituals.lose_half()
 		end_wolf_struggle(false)
 		bandage_left = 0.0
 		death_level = level
@@ -1512,4 +1514,4 @@ func start_split(count: int = 2, resume: bool = false) -> void:
 	session.launch.call_deferred(self,count,resume)
 
 func radar_dangerous(animal: Node3D) -> bool:
-	return animal is IslandWolf or str(animal.get("species")) in ["moose","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","creeper","crow"] or animal.get("alerted")==true
+	return animal is IslandWolf or str(animal.get("species")) in ["moose","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman","creeper","crow"] or animal.get("alerted")==true

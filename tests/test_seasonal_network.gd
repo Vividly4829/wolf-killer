@@ -55,9 +55,8 @@ func run_host() -> void:
 	if not await wait_report("joined"): return
 	var id: int=reports.joined.peer
 	if not check(game.coop.avatars.has(id),"real ENet peer has authority avatar"): return
-	if not await wait_for(func():return game.rituals.count("zombie",id)==1):
-		check(false,"saved zombie perk RPC reached host"); return
-	check(is_equal_approx(game.coop.avatar_maximum(game.coop.avatars[id]),120.0) and is_equal_approx(game.coop.avatars[id].health,120.0),"saved health perk agrees with host authority")
+	check(game.rituals.count("zombie",id)==0,"join cannot import perks from an older run")
+	check(is_equal_approx(game.coop.avatar_maximum(game.coop.avatars[id]),100.0) and is_equal_approx(game.coop.avatars[id].health,100.0),"fresh join health agrees with host authority")
 	var point: Vector3=game.world.exterior_rally_point+Vector3(15,0,15)
 	var ids: Dictionary={}
 	var enemies: Array=[]
@@ -94,7 +93,7 @@ func run_guest() -> void:
 	if not await wait_for(func():return game.coop.client() and not game.coop.awaiting_spawn and game.coop.avatars.has(1)):
 		check(false,"guest ENet join completed"); return
 	var joined:=check(game.coop.local_peer_id==0 and game.coop.multiplayer.multiplayer_peer is ENetMultiplayerPeer,"guest uses a real ENet network peer")
-	joined=check(is_equal_approx(game.health,120.0) and game.rituals.count("zombie")==1,"guest starts with saved zombie health perk") and joined
+	joined=check(is_equal_approx(game.health,100.0) and game.rituals.boons.is_empty(),"guest joins without powers from an older run") and joined
 	probe.rpc_id(1,"report","joined",joined,{})
 	while true:
 		if not await wait_for(func():return not commands.is_empty()): check(false,"host command timeout"); return

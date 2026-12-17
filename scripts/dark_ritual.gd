@@ -1,17 +1,18 @@
 extends Node
 const BOONS := {
-	"creeper":{"name":"BLAST WARD","effect":"blast_resistance","factor":.75,"description":"25% less explosion damage; later stacks halve"},
-	"pumpkin_man":{"name":"HARVEST MENDING","effect":"bandage","factor":.75,"description":"25% shorter bandaging; later stacks halve"},
-	"crow":{"name":"CROW'S FOCUS","effect":"accuracy","factor":.85,"description":"15% less weapon spread; later stacks halve"},
-	"sinterklaas":{"name":"GENEROUS PATRON","effect":"earnings","factor":1.2,"description":"20% more earned credits; later stacks halve"},
-	"piet":{"name":"CHIMNEY AGILITY","effect":"sneak","factor":1.25,"description":"25% faster crouched movement; later stacks halve"},
-	"santa":{"name":"SLEIGHRUNNER","effect":"stamina","factor":.8,"description":"20% less sprint stamina use; later stacks halve"},
-	"zombie":{"name":"UNYIELDING","effect":"health","factor":1.2,"description":"20% more maximum health; later stacks halve"},
-	"troll":{"name":"STONEBLOOD","effect":"resistance","factor":.9,"description":"10% less incoming damage; later stacks halve"},
+	"gringe":{"name":"STOLEN MOMENTUM","effect":"sprint_speed","factor":1.1,"description":"10% faster sprinting; later stacks diminish"},
+	"creeper":{"name":"BLAST WARD","effect":"blast_resistance","factor":.75,"description":"25% less explosion damage; later stacks diminish"},
+	"pumpkin_man":{"name":"HARVEST MENDING","effect":"bandage","factor":.75,"description":"25% shorter bandaging; later stacks diminish"},
+	"crow":{"name":"CROW'S FOCUS","effect":"accuracy","factor":.85,"description":"15% less weapon spread; later stacks diminish"},
+	"sinterklaas":{"name":"GENEROUS PATRON","effect":"earnings","factor":1.2,"description":"20% more earned credits; later stacks diminish"},
+	"piet":{"name":"CHIMNEY AGILITY","effect":"sneak","factor":1.25,"description":"25% faster crouched movement; later stacks diminish"},
+	"santa":{"name":"SLEIGHRUNNER","effect":"stamina","factor":.8,"description":"20% less sprint stamina use; later stacks diminish"},
+	"zombie":{"name":"UNYIELDING","effect":"health","factor":1.2,"description":"20% more maximum health; later stacks diminish"},
+	"troll":{"name":"STONEBLOOD","effect":"resistance","factor":.9,"description":"10% less incoming damage; later stacks diminish"},
 	"wererabbit":{"name":"BLOODMOON BOUND","effect":"jump","factor":1.5,"description":"50% higher jumps per stack"},
 	"rabbit":{"name":"LIGHTFOOT","effect":"jump_speed","factor":1.2,"description":"20% faster airborne movement per stack"},
 	"devil":{"name":"INFERNAL FORTUNE","effect":"earnings","factor":1.5,"description":"50% more earned credits per stack"},
-	"angel":{"name":"ANGEL DESTROYER","effect":"flat_damage","factor":21.0,"description":"+20 damage per hit; later stacks halve"},
+	"angel":{"name":"ANGEL DESTROYER","effect":"flat_damage","factor":21.0,"description":"+20 damage per hit; later stacks diminish"},
 	"moose":{"name":"TITAN'S ENDURANCE","effect":"stamina_regen","factor":2.0,"description":"Double stamina recovery"},
 	"deer":{"name":"HART'S VIGOUR","effect":"stamina","factor":.65,"description":"35% less sprint stamina use"},
 	"duck":{"name":"MARSH VEIL","effect":"noise","factor":.6,"description":"40% quieter movement"},
@@ -55,9 +56,12 @@ func count(species: String,peer: int=0) -> int:
 		entries=game.coop.avatars[peer].get_meta("ritual_boons",{})
 	return int(entries.get(species,0))
 static func stack_weight(stacks: int) -> float:
-	return 2.0*(1.0-pow(.5,maxi(0,stacks)))
+	return 4.0*(1.0-pow(.75,maxi(0,stacks)))
 func boon_factor(species: String,peer: int=0) -> float:
-	return maxf(.01,1.0+(float(BOONS[species].factor)-1.0)*stack_weight(count(species,peer)))
+	var value: float=float(BOONS[species].factor)
+	var weight:=stack_weight(count(species,peer))
+	# Reductions compound the remaining cost, so repeated perks never become negative.
+	return pow(value,weight) if value<1.0 else 1.0+(value-1.0)*weight
 func factor(effect: String,peer: int=0) -> float:
 	var result:=1.0
 	for species in BOONS:
@@ -75,6 +79,29 @@ func restore_boons() -> void:
 	for species in BOONS:
 		var stacks: Variant=game.progress.ritual_boons.get(species,0)
 		if stacks is int and stacks>0: boons[species]=clampi(stacks,1,100000)
+## Retain floor(total / 2) stacks. Split each kind fairly, then keep the odd
+## remainder from the most-stacked kinds (alphabetical ties), without random rerolls.
+static func surviving_boons(entries: Dictionary) -> Dictionary:
+	var keys: Array=entries.keys()
+	keys.sort_custom(func(a,b): return str(a)<str(b) if int(entries[a])==int(entries[b]) else int(entries[a])>int(entries[b]))
+	var result: Dictionary={}
+	var total:=0
+	var kept:=0
+	for species in keys:
+		var stacks:=maxi(0,int(entries[species]))
+		total+=stacks
+		var half:=stacks/2
+		if half>0: result[species]=half; kept+=half
+	var remainder:=total/2-kept
+	for species in keys:
+		if remainder<=0: break
+		if int(entries[species])%2==1:
+			result[species]=int(result.get(species,0))+1
+			remainder-=1
+	return result
+func lose_half() -> void:
+	boons=surviving_boons(boons)
+	save_boons()
 func give(peer: int,species: String) -> void:
 	if peer==1: grant(species,0)
 	elif game.coop.avatars.has(peer):
@@ -211,7 +238,7 @@ func ribbon(parent: Node3D,a: Vector3,b: Vector3,material: Material,width: float
 	var line:=MeshInstance3D.new(); var mesh:=CylinderMesh.new(); mesh.top_radius=width; mesh.bottom_radius=width; mesh.height=a.distance_to(b); mesh.radial_segments=5
 	line.mesh=mesh; line.material_override=material; line.position=(a+b)*.5; line.quaternion=Quaternion(Vector3.UP,(b-a).normalized()); parent.add_child(line)
 
-## Descriptions show the accumulated bonus, including diminishing returns (100%, 50%, 25%, ...).
+## Descriptions show the accumulated bonus, including diminishing returns (100%, 75%, 56.25%, ...).
 func status_entries() -> Array[Dictionary]:
 	var entries: Array[Dictionary]=[]
 	for species in BOONS:
@@ -222,6 +249,7 @@ func status_entries() -> Array[Dictionary]:
 		var description: String={
 			"jump":"+%d%% jump height"%bonus,
 			"jump_speed":"+%d%% airborne movement speed"%bonus,
+			"sprint_speed":"+%d%% sprint speed"%bonus,
 			"earnings":"+%d%% earned credits"%bonus,
 			"flat_damage":"+%d damage per hit"%roundi(flat_damage()),
 			"stamina_regen":"+%d%% stamina recovery"%bonus,

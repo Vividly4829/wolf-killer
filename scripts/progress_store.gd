@@ -78,12 +78,22 @@ func save_progress() -> bool:
 	last_save_ok = DirAccess.rename_absolute(ProjectSettings.globalize_path(temporary), absolute) == OK
 	return last_save_ok
 
+func begin_expedition(credits: int = 0) -> bool:
+	money=clampi(credits,0,2000000000)
+	ritual_boons.clear()
+	resume_level=0
+	return seal_progress()
+
 func complete_expedition() -> bool:
 	money = 0
+	ritual_boons.clear()
 	resume_level = 0
+	return seal_progress()
+
+func seal_progress() -> bool:
 	if not save_progress(): return false
 	if transient: return true
-	# Recovery from a damaged primary save must not resurrect the finished wallet.
+	# Recovery from a damaged primary save must not resurrect resources from an earlier run.
 	var absolute := ProjectSettings.globalize_path(save_path)
 	return DirAccess.copy_absolute(absolute, absolute + ".bak") == OK
 

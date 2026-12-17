@@ -29,6 +29,16 @@ static func species_icon(canvas: Control,species: String,p: Vector2,c: Color) ->
 			else: canvas.draw_colored_polygon(PackedVector2Array([p+Vector2(side*2,-2),p+Vector2(side*5,-6),p+Vector2(side*5,1)]),c)
 		canvas.draw_circle(p+Vector2(0,3),1.5,Color("19212a"))
 		if species == "werewolf": canvas.draw_line(p+Vector2(-6,6),p+Vector2(6,6),c,2)
+	elif species=="headless_horseman":
+		ellipse(canvas,p+Vector2(0,2),Vector2(5,2.5),c)
+		canvas.draw_line(p+Vector2(3,2),p+Vector2(4,-3),c,2)
+		canvas.draw_line(p+Vector2(4,-3),p+Vector2(7,-2),c,2)
+		canvas.draw_line(p+Vector2(-1,0),p+Vector2(-1,-5),c,3)
+		for side in [-1,1]: canvas.draw_line(p+Vector2(side*3,3),p+Vector2(side*4,6),c,1.5)
+	elif species=="gringe":
+		ellipse(canvas,p+Vector2(0,2),Vector2(4,4),c)
+		canvas.draw_colored_polygon(PackedVector2Array([p+Vector2(-5,-1),p+Vector2(0,-7),p+Vector2(5,-2)]),c)
+		canvas.draw_polyline(PackedVector2Array([p+Vector2(-3,2),p+Vector2(0,4),p+Vector2(3,1)]),Color("19212a"),1.5)
 	elif species in ["sinterklaas","piet","santa"]:
 		canvas.draw_circle(p+Vector2(0,2),3.5,c)
 		if species=="sinterklaas":
