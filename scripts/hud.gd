@@ -316,7 +316,9 @@ func _menu() -> void:
 	_button(overlay,"2 LOCAL + ONLINE FRIENDS",Rect2(935,511,300,38),func(): game.start_split(2,false,true))
 	_button(overlay,"3 LOCAL + ONLINE FRIEND",Rect2(935,553,300,38),func(): game.start_split(3,false,true))
 	_button(overlay, "QUIT", Rect2(800, 511, 100, 42), game.quit_game)
-	_button(overlay,"HOST INTERNET / 4 PLAYERS",Rect2(470,453,295,48),game.coop.internet.host)
+	_button(overlay,"HOST INTERNET",Rect2(470,453,210,48),game.coop.internet.host)
+	var backup:=_button(overlay,"USE BACKUP RELAY",Rect2(690,453,210,48),Callable(game.coop.internet,"host_backup"))
+	backup.name="HostBackup"; backup.add_theme_font_size_override("font_size",15)
 	var address := LineEdit.new()
 	address.text = ""
 	address.placeholder_text = "Paste invite link / LAN IP"
@@ -623,17 +625,29 @@ func _pause() -> void:
 	_button(overlay, "RESUME", Rect2(450, 302, 380, 54), game.set_mode.bind("playing"), true)
 	_button(overlay, "MAIN MENU", Rect2(450, 376, 380, 48), game.return_to_menu)
 	if not game.coop.internet.invite.is_empty():
-		_button(overlay,"COPY INTERNET INVITE",Rect2(880,302,340,54),game.coop.internet.copy_invite)
+		var copy:=_button(overlay,"COPY INTERNET INVITE",Rect2(880,302,340,48),game.coop.internet.copy_invite)
+		copy.name="CopyInvite"
 	elif game.coop.local_peer_id==1:
-		var host_button:=_button(overlay,"HOST INTERNET / INVITE FRIEND",Rect2(880,302,340,54),game.coop.internet.host)
+		var host_button:=_button(overlay,"HOST INTERNET / INVITE FRIEND",Rect2(880,302,340,48),game.coop.internet.host)
 		host_button.name="HostOnline"
 		host_button.disabled=game.coop.network_hosting() or game.coop.internet.starting or game.coop.local_partners.size()>=3
 	if game.coop.local_peer_id==1:
-		if game.coop.network_hosting() or game.coop.internet.starting:
-			_button(overlay,"CLOSE ONLINE ACCESS",Rect2(880,376,340,48),game.coop.stop_network_host)
-		var online_status:=_label(overlay,game.coop.status,Vector2(880,440),14,MUTED)
-		online_status.name="HostOnlineStatus"; online_status.size=Vector2(340,86); online_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-		_label(overlay,"Four hunters total, including local players.\nInviting friends keeps your current run.",Vector2(880,540),13,MUTED)
+		var online_open: bool=game.coop.network_hosting() or game.coop.internet.starting
+		var room_available: bool=game.coop.local_partners.size()<3
+		if room_available and game.coop.internet.invite.is_empty() and (not online_open or game.coop.internet.starting):
+			var backup:=_button(overlay,"USE BACKUP RELAY",Rect2(880,358,340,44),Callable(game.coop.internet,"host_backup"))
+			backup.name="HostBackup"
+		if online_open:
+			var close:=_button(overlay,"CLOSE ONLINE ACCESS",Rect2(880,410,340,44),game.coop.stop_network_host)
+			close.name="CloseOnline"
+		elif room_available:
+			var lan:=_button(overlay,"HOST LAN / VPN",Rect2(880,410,340,44),game.coop.host_session)
+			lan.name="HostLAN"
+		var online_status:=_label(overlay,"",Vector2(880,474),14,MUTED)
+		online_status.name="HostOnlineStatus"; online_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; online_status.size=Vector2(340,104); online_status.text=game.coop.status
+		var help_text: String="RESUME to keep playing while the invite opens.\nFour hunters total, including local players." if game.coop.internet.starting else ("Four local hunters fill this session." if not room_available else "Four hunters total, including local players.\nInviting friends keeps your current run.")
+		var host_help:=_label(overlay,"",Vector2(880,590),13,MUTED)
+		host_help.name="HostOnlineHelp"; host_help.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; host_help.size=Vector2(340,60); host_help.text=help_text
 	elif game.coop.local_peer_id>1:
 		_label(overlay,"Player 1 can invite online friends from Pause.\nYour controller and personal progress stay separate.",Vector2(880,302),13,MUTED)
 	_button(overlay, "SAVE & QUIT", Rect2(450, 441, 380, 48), game.quit_game)
@@ -867,14 +881,19 @@ func _victory() -> void:
 
 func _connection() -> void:
 	var failed: bool=game.mode=="connection_error"
+	var hosting: bool=game.coop.requested_host
 	_block(overlay,Rect2(0,0,1280,720),Color(.025,.055,.065,.96))
-	_label(overlay,"COULD NOT JOIN THE SESSION" if failed else "JOINING THE ACTIVE SESSION",Vector2(285,210),32)
-	var message: String=game.coop.connection_error if failed else game.coop.status+"\nPlease wait; the first internet host downloads a 55 MB relay helper."
-	var detail:=_label(overlay,message,Vector2(300,285),20,PAPER)
+	var title: String=("COULD NOT OPEN ONLINE HOST" if failed else "OPENING ONLINE HOST") if hosting else ("COULD NOT JOIN THE SESSION" if failed else "JOINING THE ACTIVE SESSION")
+	_label(overlay,title,Vector2(285,210),32)
+	var message: String=game.coop.connection_error if failed else game.coop.status
+	var detail:=_label(overlay,"",Vector2(300,285),20,PAPER)
 	detail.name="ConnectionDetail"
-	detail.size=Vector2(680,130); detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; detail.size=Vector2(680,130); detail.text=message
 	if failed: _button(overlay,"RETRY / CONTROLLER A",Rect2(430,440,420,55),game.coop.retry_connection,true)
-	_button(overlay,"MAIN MENU / CONTROLLER Y",Rect2(430,515,420,48),game.return_to_menu)
+	if hosting:
+		var backup:=_button(overlay,"USE BACKUP RELAY",Rect2(430,505 if failed else 440,420,55),Callable(game.coop.internet,"host_backup"))
+		backup.name="HostBackup"
+	_button(overlay,"MAIN MENU / CONTROLLER Y",Rect2(430,575,420,48),game.return_to_menu)
 
 func open_weapon_stats() -> void:
 	commit_start_options()

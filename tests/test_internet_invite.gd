@@ -14,7 +14,8 @@ func run() -> void:
 	game.player.set_physics_process(false)
 	if host:
 		game.coop.internet.host()
-		check(await wait_for(func(): return not game.coop.internet.invite.is_empty(),175),"public TLS invite ready")
+		var ready:=await wait_for(func(): return not game.coop.internet.invite.is_empty() or not game.coop.connection_error.is_empty(),2200)
+		check(ready and not game.coop.internet.invite.is_empty(),"public TLS invite ready")
 		if failed: await finish(); return
 		var file:=FileAccess.open("res://qa/test-invite.txt",FileAccess.WRITE); file.store_string(game.coop.internet.invite); file.close()
 		check(await wait_for(func(): return game.coop.avatars.size()==3 and game.coop.avatars.values().all(func(a): return a.has_meta("start_money_applied")),80),"host plus three internet clients joined")

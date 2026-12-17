@@ -1,10 +1,12 @@
-# Windows build — 0.2.6
+# Windows build — 0.2.7
 
 [WolfIsland-Windows-x64.zip](WolfIsland-Windows-x64.zip)
 
-Includes split-screen hosting with online friends, four Christmas hat colors and late-level armoured polar bears, plus the 0.2.5 run resets, Gringe armies, Horseman boss and flying-enemy optimizations. See [validation and co-op instructions](../../qa/holiday-coop/README.md).
+For two players on one PC and a friend online, install this version on both PCs. Connect a controller and choose **2 LOCAL + ONLINE FRIENDS**. Press **RESUME** to play while hosting starts. Share **COPY INTERNET INVITE** from Player 1’s pause menu. Your friend pastes the complete link into **JOIN**.
 
-**Split screen + a friend:** choose **2 LOCAL + ONLINE FRIENDS**, then share P1's pause-menu invite. Public hosting waits up to three minutes for the relay address. Public-internet validation hit relay DNS failures; mixed networking passed local WebSocket/LAN checks. Details are in the validation report above.
+If Cloudflare is slow, the game starts an independent LocalTunnel connection after eight seconds. The original address has a 30-minute DNS timeout. To skip Cloudflare entirely, choose local **2 PLAYERS** and select **USE BACKUP RELAY** from Player 1’s pause menu. The new route checks the host certificate against the invite and encrypts game traffic between PCs. No separate client, account or router setup is needed for the public relays.
+
+**HOST LAN / VPN** is also available from the local pause menu. A friend on the same private network enters the displayed IP address in **JOIN**. [Play instructions and test results](../../qa/relay-update/README.md).
 
 1. Download and extract the ZIP.
 2. Double-click **WolfIsland.exe**.

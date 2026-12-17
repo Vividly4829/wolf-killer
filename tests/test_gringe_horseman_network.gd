@@ -76,7 +76,7 @@ func run_guest() -> void:
 			"music":
 				var manager=Discovery.manager_for(game)
 				check(await wait_for(func():return manager.event_count==1,8),"one Gringe music event arrives despite duplicate reliable send")
-				check(manager.last_event.species=="gringe" and Discovery.CUES.gringe.get_length()>17,"guest selects original Gringe march")
+				check(manager.last_event.species=="gringe" and absf(Discovery.CUES.gringe.get_length()-(32.0*60.0/138.0+.08))<.001,"guest selects historical Grieg score excerpt")
 			"polar":
 				if not check(await wait_for(func():return game.coop.replicas.has(request.data.id),12),"polar bear arrives over ENet"): return
 				var polar=game.coop.replicas[request.data.id]

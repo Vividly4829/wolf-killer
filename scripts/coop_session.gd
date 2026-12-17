@@ -41,6 +41,7 @@ var join_deadline := 0
 var connection_error := ""
 var requested_host := false
 var internet_host_requested:=false
+var backup_host_requested:=false
 func _ready() -> void:
 	name = "Coop"
 	internet=preload("res://scripts/internet_invite.gd").new(); internet.coop=self; add_child(internet)
@@ -94,12 +95,32 @@ func network_hosting() -> bool:
 	return active and server() and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer
 func can_accept_network_peer(id: int) -> bool:
 	return id!=1 and not local_partners.has(id) and not avatars.has(id) and avatars.size()<3
+func direct_addresses() -> String:
+	var addresses: Array[String]=[]
+	for ip in IP.get_local_addresses():
+		if ":" in ip or not ip.is_valid_ip_address(): continue
+		var parts:=ip.split(".")
+		var second:=int(parts[1])
+		if parts[0]=="100" and second>=64 and second<=127:
+			addresses.push_front(ip) # Shared address space used by private mesh VPNs.
+		elif parts[0]=="10" or ip.begins_with("192.168.") or (parts[0]=="172" and second>=16 and second<=31):
+			addresses.append(ip)
+	return ", ".join(addresses.slice(0,4))
+
 func update_host_status() -> void:
 	if not server(): return
 	var local_count:=1+local_partners.size()
 	if network_hosting():
-		var kind: String="INTERNET" if internet_host_requested or not internet.invite.is_empty() else "LAN / UDP %d"%port
-		status="%s / %d LOCAL / %d OF 4"%[kind,local_count,avatars.size()+1]
+		var kind: String="LAN / VPN"
+		if internet_host_requested: kind=internet.provider if not internet.provider.is_empty() else "INTERNET"
+		var total_limit:=4
+		if internet.provider=="BACKUP" and is_instance_valid(internet.backup.tunnel):
+			total_limit=mini(4,local_count+internet.backup.tunnel.guest_limit())
+		status="%s / %d LOCAL / %d OF %d"%[kind,local_count,avatars.size()+1,total_limit]
+		if not internet_host_requested:
+			var addresses:=direct_addresses()
+			status+="\nFriend enters your LAN or VPN IP in JOIN (UDP %d)."%port
+			if not addresses.is_empty(): status+="\n"+addresses
 	else: status="LOCAL CO-OP / %d OF 4 / FRIENDLY FIRE ON"%(avatars.size()+1) if local_peer_id>0 else "Solo"
 func prepare_host_transport() -> bool:
 	if local_peer_id>1:
@@ -109,8 +130,8 @@ func prepare_host_transport() -> bool:
 	if local_peer_id==1:
 		if local_partners.size()>=3:
 			game.show_notice("Four local hunters fill this session. Use two or three local players to invite a friend.",6); return false
-		connection_error=""
 	else: leave()
+	connection_error=""
 	requested_host=true
 	return true
 func activate_host_transport(peer: MultiplayerPeer) -> void:
@@ -195,13 +216,16 @@ func leave() -> void:
 	status = "Solo"
 	previous_wave = -1
 func _failed() -> void:
+	if join_address.begins_with("https://") or join_address.begins_with("wss://"):
+		fail_connection("Internet connection ended. Check the host is still playing and ask for the latest invite.")
+		return
 	fail_connection("Connection to %s ended. Check that the host is still running and has a free player slot (LAN port %d)." % [join_address,port])
 func fail_connection(message: String) -> void:
 	if local_peer_id==1 and is_instance_valid(game.split_session):
 		stop_network_host()
 		connection_error=message; status=message
 		game.show_notice(message,10)
-		game.set_mode("paused")
+		if game.mode=="paused": game.hud.refresh_panel()
 		return
 	leave()
 	connection_error=message
@@ -209,8 +233,9 @@ func fail_connection(message: String) -> void:
 	game.set_mode("connection_error")
 func retry_connection() -> void:
 	if requested_host:
-		if internet_host_requested: internet.host()
-		else: host_session()
+		if not internet_host_requested: host_session()
+		elif backup_host_requested: internet.host_backup()
+		else: internet.host()
 	else: join_session(join_address)
 func _connected() -> void:
 	status = "CONNECTED / WAITING FOR HOST SPAWN"
@@ -459,7 +484,7 @@ func anyone_outside() -> bool:
 	return false
 func _process(delta: float) -> void:
 	if awaiting_spawn and Time.get_ticks_msec()>join_deadline:
-		fail_connection("The host did not finish joining within 30 seconds. Ask for a fresh invite or check the LAN address and free slots (port %d)." % port)
+		fail_connection("The host did not finish joining. Ask for a fresh invite or check the LAN / VPN address and free slots (UDP %d)." % port)
 		return
 	if not active: return
 	if is_instance_valid(local_area):

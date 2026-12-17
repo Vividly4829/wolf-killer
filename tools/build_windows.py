@@ -14,7 +14,7 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.2.6"
+VERSION = "0.2.7"
 
 
 def sha256(path):
@@ -57,14 +57,18 @@ def main():
     for notice in sorted((ROOT / "assets").rglob("*.md")):
         shutil.copy2(notice, credits / "_".join(notice.relative_to(ROOT / "assets").parts))
     (build / "PLAY.txt").write_text(
-        "WOLF ISLAND 0.2.6 - WINDOWS X64\n\n"
+        "WOLF ISLAND 0.2.7 - WINDOWS X64\n\n"
         "Extract this ZIP and run WolfIsland.exe. Godot is not required.\n"
         "Keep asset-credits and GODOT-LICENSE.txt with the game.\n"
         "Local split screen supports 2-4 players (P1 keyboard/mouse; others controllers).\n"
-        "Internet co-op: HOST INTERNET / 4 PLAYERS, then share the invite with JOIN.\n"
+        "Internet co-op: HOST INTERNET, then share the invite with JOIN.\n"
         "Split screen + online: choose 2 LOCAL + ONLINE FRIENDS; share P1 pause invite.\n"
         "Up to four players total. P1 keyboard/mouse, P2-P4 separate controllers.\n"
-        "First internet host downloads the verified Cloudflare helper.\n"
+        "If the invite is delayed, a separate relay starts automatically after 8 seconds.\n"
+        "P1 can also choose USE BACKUP RELAY to skip Cloudflare entirely.\n"
+        "Resume and play while waiting. Copy the complete invite from P1's pause menu.\n"
+        "HOST LAN / VPN lets a friend on your private network join by IP (UDP 27896).\n"
+        "Cloudflare downloads a verified helper on first use and allows 30 minutes for DNS.\n"
         "Progress is in %APPDATA%\\Wolf Island, outside this folder.\n"
         "New runs reset money and powers. Death removes half of total power stacks.\n"
         "This build is unsigned. Source: https://github.com/Vividly4829/wolf-killer\n",

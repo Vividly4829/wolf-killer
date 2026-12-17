@@ -2,6 +2,16 @@
 
 **[Download the Windows game](https://github.com/Vividly4829/wolf-killer/raw/refs/heads/main/releases/windows/WolfIsland-Windows-x64.zip)** — extract the ZIP and run **WolfIsland.exe**. No Godot installation is needed for this build. [Build details and checksums](releases/windows/README.md).
 
+## Playing with an online friend — version 0.2.7
+
+1. Install this version on both PCs. Plug a controller into the split-screen PC and choose **2 LOCAL + ONLINE FRIENDS**. Player 1 uses keyboard and mouse. Player 2 uses the controller.
+2. Press **RESUME** to keep playing together. If the first invite is still pending after eight seconds, the game starts an independent backup relay. The original Cloudflare address can take up to 30 minutes to appear.
+3. From Player 1’s pause menu, choose **COPY INTERNET INVITE**. Send the entire link, including the code after the #, to your friend. They paste it into **JOIN** in Wolf Island. Keep the host game open.
+
+To skip Cloudflare, start a local session with **2 PLAYERS**, then choose **USE BACKUP RELAY** in Player 1’s pause menu. This also works in an existing run. The backup uses LocalTunnel and a session certificate checked against your invite. It requires no extra software or account. If the PCs share a local network or private VPN, **HOST LAN / VPN** and the displayed IP address let you connect directly on UDP 27896.
+
+Public relays can be unavailable. The backup service provided two remote slots in testing, enough for two local players and two friends. Closing online access keeps local play running. [Release checks](qa/relay-update/README.md) cover hosting, joining and player limits.
+
 ## Christmas co-op — version 0.2.6
 
 - **Play split screen and invite online friends together.** Choose **2 LOCAL + ONLINE FRIENDS**, then share the internet invite from Player 1's pause menu. P1 uses keyboard/mouse, P2 uses a controller, and your friend pastes the invite into **JOIN**. Up to four hunters total; three local hunters can also invite one friend.
@@ -16,7 +26,7 @@ See [co-op validation and play instructions](qa/holiday-coop/README.md).
 - Every new expedition resets **every hunter to 0 credits and no powers**, including wipe retries and starts after victory. Explicit unlocked Starting Credits apply to that new run only. Continue resumes the active expedition; ordinary cabin recovery preserves resources.
 - Every death immediately removes **half the total power stacks, rounding loss up**, once per life. Paid and end-of-wave resurrection retain only the remainder.
 - Stacks diminish more gently: **100%, 75%, 56.25%, 42.19%…**. Reduction perks compound remaining costs, keeping resistance, reloads and stamina use above zero.
-- From wave 5, optional **Gringe armies of 6–12** arrive with a warning and an original bell-and-drum march. Sacrifice a wounded Gringe for **Stolen Momentum**, adding 10% sprint speed at the first stack.
+- From wave 5, optional **Gringe armies of 6–12** arrive with a warning and a [Grieg melody from the 1888 score](assets/audio/GRINGE_SCORE.md). Sacrifice a wounded Gringe for **Stolen Momentum**, adding 10% sprint speed at the first stack.
 - Wave 30 adds a required **Headless Horseman with 2,400 HP** alongside its wolves, werewolves and trolls. The mounted boss warns for 1.4 seconds, then commits to a straight 10-metre gallop at 8 m/s. Sidestep and attack during recovery.
 - Angel/Santa batching cuts draw calls by **72%** in the fixed 48-flyer benchmark; collision-query allocations and repeated landing searches are reduced. See [performance checks](docs/flyer_performance.md).
 
@@ -299,7 +309,7 @@ Solo play pauses when it loses focus. In multiplayer, the world continues while 
 
 
 
-Choose **HOST INTERNET / 4 PLAYERS**. The first host downloads a verified 55 MB Cloudflare helper. The game copies an invite link when ready; friends paste the complete link into **JOIN**. The pause menu can copy it again. Keep the host running; links expire when hosting stops. No account, inbound firewall rule, port forwarding or router configuration is required. Everyone needs the same game version. This uses Cloudflare Quick Tunnels, a free **experimental/playtest service without an uptime guarantee**. An external service outage can prevent a session; retry hosting for a new link. Four game processes were tested through the public TLS relay, including shared animal health, deaths and ritual stacks; they ran on one PC, not four separate household connections.
+Choose **HOST INTERNET** for one local hunter, or **2 LOCAL + ONLINE FRIENDS** for split screen. Share the copied game invite with your friend, who pastes it into **JOIN** on the same version. If Cloudflare is delayed, an independent relay starts automatically. **USE BACKUP RELAY** starts that route immediately. See the [multiplayer instructions](#playing-with-an-online-friend--version-027).
 
 
 
@@ -506,7 +516,7 @@ Choose **LOCAL SPLIT SCREEN / 2 PLAYERS**. Both hunters start immediately in the
 
 Player 2 retains a separate saved wallet (`progress_local_controller.cfg`). Each hunter has independent inventory, injuries, X-ray and a building assignment. Friendly fire, shared objectives, survivor completion, round revival and team-wipe restart remain active. The views exchange gameplay state directly inside the game process, without network sockets. A controller can be connected after starting; player 2's view remains ready and displays a connection reminder.
 
-For split screen plus online friends, choose **2 LOCAL + ONLINE FRIENDS** or **3 LOCAL + ONLINE FRIEND**. Player 1 can also select **HOST INTERNET / INVITE FRIEND** from an existing local game's pause menu. Share the copied invite with friends, who paste it into **JOIN** on their own PCs. The limit is four hunters total, including local seats. Split-screen PCs host the session; joining an existing remote session uses a single local hunter. **HOST INTERNET / 4 PLAYERS** still supports a single local host.
+For split screen plus online friends, choose **2 LOCAL + ONLINE FRIENDS** or **3 LOCAL + ONLINE FRIEND**. Player 1 can also select **HOST INTERNET / INVITE FRIEND** from an existing local game's pause menu. Share the copied invite with friends, who paste it into **JOIN** on their own PCs. The limit is four hunters total, including local seats. Split-screen PCs host the session; joining an existing remote session uses a single local hunter. **HOST INTERNET** still supports a single local host.
 
 Xbox controls work in solo and online play as well as split screen. Outside split screen, pressing a controller button or moving a stick activates that controller; using a keyboard key or mouse button switches back. Disconnecting the controller restores keyboard control. Split screen keeps the upper keyboard hunter and lower controller hunter separate.
 

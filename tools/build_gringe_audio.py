@@ -1,6 +1,8 @@
-"""Generate the original Gringe army entrance: boot/drum call and crooked march.
+"""Render Grieg's 1888 score excerpt for the Gringe discovery cue.
 
-All notes, synthesis and arrangement are original; no sampled recordings.
+Peer Gynt Suite No. 1, Op. 46, IV: In the Hall of the Mountain King,
+melody only, measures 2-9 (cello, then bassoon I). No additional music.
+See assets/audio/GRINGE_SCORE.md for the scanned score and transcription.
 """
 from pathlib import Path
 import json
@@ -10,66 +12,82 @@ import numpy as np
 
 RATE = 22050
 ROOT = Path(__file__).resolve().parents[1]
+BPM = 138  # The quarter-note metronome mark printed in the historical score.
+
+# Written pitch, duration in quarter notes. R denotes the printed quarter rest.
+# The first chord/rest bar is outside this excerpt. All pitches are untransposed.
+# E#3 in m.3/7 is intentional; the following E3 and C3 have natural signs.
+SCORE_BARS = (
+    (("B2", .5), ("C#3", .5), ("D3", .5), ("E3", .5),
+     ("F#3", .5), ("D3", .5), ("F#3", 1)),                         # m.2, cello
+    (("E#3", .5), ("C#3", .5), ("E#3", 1),
+     ("E3", .5), ("C3", .5), ("E3", 1)),                         # m.3
+    (("B2", .5), ("C#3", .5), ("D3", .5), ("E3", .5),
+     ("F#3", .5), ("D3", .5), ("F#3", .5), ("B3", .5)),         # m.4
+    (("A3", .5), ("F#3", .5), ("D3", .5), ("F#3", .5),
+     ("A3", 1), ("R", 1)),                                     # m.5
+    (("B2", .5), ("C#3", .5), ("D3", .5), ("E3", .5),
+     ("F#3", .5), ("D3", .5), ("F#3", 1)),                         # m.6, bassoon I
+    (("E#3", .5), ("C#3", .5), ("E#3", 1),
+     ("E3", .5), ("C3", .5), ("E3", 1)),                         # m.7
+    (("B2", .5), ("C#3", .5), ("D3", .5), ("E3", .5),
+     ("F#3", .5), ("D3", .5), ("F#3", .5), ("B3", .5)),         # m.8
+    (("A3", .5), ("F#3", .5), ("D3", .5), ("F#3", .5),
+     ("A3", 1), ("R", 1)),                                     # m.9
+)
+ACCENTS = ({4}, {0, 3}, set(), {0, 4})
+
+
+def midi_pitch(written_pitch):
+    note, octave = written_pitch[:-1], int(written_pitch[-1])
+    semitone = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}[note[0]]
+    return (octave + 1) * 12 + semitone + (1 if "#" in note else 0)
+
+
+def render():
+    beat = 60 / BPM
+    # Includes both written rests, followed by 80 ms of silence; no added cadence.
+    data = np.zeros(math.ceil((32 * beat + .08) * RATE))
+    at_beat = 0
+    for bar_index, bar in enumerate(SCORE_BARS):
+        for note_index, (pitch, beats) in enumerate(bar):
+            if pitch != "R":
+                duration = beats * beat
+                # Pizzicato first, staccato reed second, as in the source parts.
+                sounding = duration * (.90 if bar_index < 4 else .68)
+                t = np.arange(round(sounding * RATE)) / RATE
+                frequency = 440 * 2 ** ((midi_pitch(pitch) - 69) / 12)
+                if bar_index < 4:
+                    tone = sum(weight * np.sin(2 * np.pi * frequency * harmonic * t)
+                               for harmonic, weight in ((1, 1), (2, .20), (3, .12)))
+                    envelope = np.exp(-t * 7) * np.minimum(1, t / .004)
+                    gain = .42
+                else:
+                    tone = sum(weight * np.sin(2 * np.pi * frequency * harmonic * t)
+                               for harmonic, weight in ((1, 1), (2, .12), (3, .25), (5, .08)))
+                    envelope = np.minimum(1, t / .012)
+                    gain = .32
+                envelope *= np.clip((sounding - t) / .018, 0, 1)
+                if note_index in ACCENTS[bar_index % 4]:
+                    gain *= 1.15
+                start = round(at_beat * beat * RATE)
+                data[start:start + len(t)] = tone * envelope * gain
+            at_beat += beats
+    return data
 
 
 def build():
-    beat = 60 / 128
-    intro = 1.8
-    length = intro + 32 * beat + .9
-    data = np.zeros(math.ceil(length * RATE))
-    rng = np.random.default_rng(4829)
-
-    def mix(start, values):
-        index = round(start * RATE)
-        count = min(len(values), len(data) - index)
-        if count > 0:
-            data[index:index + count] += values[:count]
-
-    def drum(start, accent=1):
-        t = np.arange(round(.20 * RATE)) / RATE
-        # A descending low drum, short boot impact, and dry snare rattle.
-        hit = np.sin(2 * np.pi * (82 * t - 100 * t * t)) * np.exp(-t * 24)
-        hit += rng.normal(0, .25, len(t)) * np.exp(-t * 44)
-        mix(start, hit * .22 * accent * np.minimum(1, t / .003))
-
-    def note(start, pitch, duration, gain, bell=True):
-        t = np.arange(round((duration + .3) * RATE)) / RATE
-        freq = 440 * 2 ** ((pitch - 69) / 12)
-        if bell:
-            tone = np.sin(2 * np.pi * freq * t) * np.exp(-t * 4)
-            tone += .24 * np.sin(2 * np.pi * freq * 2.015 * t) * np.exp(-t * 8)
-            envelope = np.minimum(1, t / .007)
-        else:
-            tone = np.sin(2 * np.pi * freq * t) + .25 * np.sin(2 * np.pi * freq * 3 * t)
-            envelope = np.minimum(1, t / .025) * np.clip((duration + .09 - t) / .12, 0, 1)
-        mix(start, tone * envelope * gain)
-
-    for i in range(6):
-        drum(.08 + i * .24, 1.25 if i in (0, 3, 5) else .7)
-    # An original angular minor-key melody; the final bar closes the entrance.
-    phrases = [
-        [64, 67, 66, 64, 71, 70, 67, 66],
-        [64, 67, 72, 71, 66, 67, 63, 64],
-        [76, 74, 71, 72, 70, 67, 66, 63],
-        [64, 71, 67, 66, 63, 66, 64, 64],
-    ]
-    for bar, pitches in enumerate(phrases):
-        for i, pitch in enumerate(pitches):
-            start = intro + (bar * 8 + i) * beat
-            note(start, pitch, beat * .7, .25)
-            drum(start, 1 if i % 2 == 0 else .50)
-            if i % 2 == 0:
-                note(start, [40, 47, 43, 47][i // 2], beat * 1.4, .11, False)
-    data[-int(.3 * RATE):] *= np.linspace(1, 0, int(.3 * RATE))
-    peak = np.max(np.abs(data))
-    if peak > .90:
-        data *= .90 / peak
+    data = render()
     path = ROOT / "assets/audio/gringe_march.wav"
     with wave.open(str(path), "wb") as output:
-        output.setnchannels(1); output.setsampwidth(2); output.setframerate(RATE)
+        output.setnchannels(1)
+        output.setsampwidth(2)
+        output.setframerate(RATE)
         output.writeframes(np.round(data * 32767).astype("<i2").tobytes())
     print(json.dumps({"file": str(path), "duration": len(data) / RATE,
-                      "peak": float(np.max(np.abs(data))), "rms": float(np.sqrt(np.mean(data ** 2)))}))
+                      "peak": float(np.max(np.abs(data))),
+                      "rms": float(np.sqrt(np.mean(data ** 2))),
+                      "score": "Grieg, Op.46 IV, C.F. Peters 1888, mm.2-9, melody only"}))
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ Implemented in a fresh checkout of `Vividly4829/wolf-killer`, based on 0.2.4 com
 - `run_resources_network.py`: separate host/client ENet processes; stale joining profile cleared; 11 → 5 → 2 stacks across death/resurrection; duplicate down notification; wipe restart; victory and late rewards.
 - `test_continue_wallet.gd` and `test_supernatural_update.gd`: Continue and power scaling regression coverage.
 - `test_dark_ritual.gd` and `test_devil_ritual.gd`: all-boon live modifiers, ritual completion, per-hunter earnings and status descriptions. Related legacy scaling expectations were updated.
-- `test_gringe.gd`: Gringe identity, health, model batching, warned attacks, shelter, client authority, distinct consumed boon and original music.
+- `test_gringe.gd`: Gringe identity, health, model batching, warned attacks, shelter, client authority, distinct consumed boon and discovery music. The current release uses the [historical Grieg excerpt](../../assets/audio/GRINGE_SCORE.md).
 - `test_seasonal_discovery_audio.gd`: one-time discovery cues, pause/reset behavior and split-screen audio deduplication.
 - `run_gringe_horseman_network.py`: both new enemies, attack poses, HP, deaths, Gringe power and one shared march; real Horseman weapon hit and shot-report delivery to the remote player.
 - `test_headless_horseman.gd`: one boss for 1–4 hunters, no phantom head, 2,400 HP, warned committed gallop, dodge/recovery, one contact per charge, walls, shelter and host authority.

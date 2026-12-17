@@ -80,7 +80,7 @@ func run() -> void:
 	var frames:=playback.mix_audio(1.0,4096); var power:=0.0; var peak:=0.0
 	for sample in frames: power+=sample.x*sample.x; peak=maxf(peak,absf(sample.x))
 	playback.stop()
-	check(cue.get_length()>17 and cue.get_length()<18 and sqrt(power/4096)>.02 and peak<.98,"Original Gringe march decodes to audible unclipped music")
+	check(absf(cue.get_length()-(32.0*60.0/138.0+.08))<.001 and sqrt(power/4096)>.02 and peak<.98,"Historical Grieg excerpt decodes at its score duration without clipping")
 	actor.warning=0; actor.cooldown=0; actor.sense_left=1
 	var start: Vector3=actor.position
 	actor._physics_process(.01)

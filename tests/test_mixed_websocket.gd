@@ -14,6 +14,7 @@ var port:=27898
 var marker_root:="res://qa/mixed-websocket"
 var save_paths: Array[String]=[]
 var smoke:=false
+const PUBLIC_ROUTES := ["public", "backup", "auto"]
 class Probe extends Node:
 	var test: SceneTree
 	@rpc("authority","reliable")
@@ -38,15 +39,36 @@ func wait_report(stage: String,guest_role: String) -> bool:
 func freeze(owner_game: Node3D) -> void:
 	owner_game.set_process(false); owner_game.player.set_physics_process(false)
 	owner_game.campaign.set_process(false); owner_game.supernatural.set_process(false); owner_game.rituals.set_process(false)
+func quiesce_after_gameplay() -> void:
+	# Only called once gameplay assertions have finished. Keep Internet processing
+	# alive so TLS bridges can flush the reliable shutdown handshake.
+	var seats: Array=session.games if is_instance_valid(session) else [game]
+	for seat in seats:
+		var internet: Node=seat.coop.internet
+		var nodes: Array=[seat]
+		nodes.append_array(seat.find_children("*","",true,false))
+		for node in nodes:
+			if node==internet or internet.is_ancestor_of(node): continue
+			node.set_process(false); node.set_physics_process(false)
+func finish_guests(guests: Dictionary) -> void:
+	# Stop snapshots before guests leave: ENet may still enumerate a closing peer
+	# for a frame after its channels have already been released.
+	quiesce_after_gameplay()
+	for id in guests: probe.rpc_id(id,"command","done",{})
+	for guest_role in guests.values():
+		if not await wait_report("shutdown_ready",guest_role): return
+	for id in guests: probe.rpc_id(id,"command","shutdown_release",{})
+	check(await wait_for(func():
+		for id in guests:
+			if game.coop.avatars.has(id): return false
+		return true,15),"all final guests disconnect before the host releases its transport")
 func add_probe() -> void:
 	probe=Probe.new(); probe.name="MixedNetworkProbe"; probe.test=self; game.add_child(probe)
 func connect_guest() -> void:
 	game.coop.leave(); game.coop.awaiting_spawn=true; game.coop.join_deadline=Time.get_ticks_msec()+80000
 	game.set_mode("connecting")
-	if transport=="public":
+	if transport in PUBLIC_ROUTES:
 		var invite:=FileAccess.get_file_as_string(marker_root+"/invite.txt").strip_edges()
-		var hostname:=invite.get_slice("#",0).trim_prefix("https://").trim_suffix("/")
-		print("PUBLIC_DNS address_count=",IP.resolve_hostname_addresses(hostname).size())
 		game.coop.join_session(invite); return
 	if transport=="enet":
 		game.coop.port=port; game.coop.join_session("127.0.0.1"); return
@@ -64,7 +86,7 @@ func run() -> void:
 		if argument.begins_with("--transport="): transport=argument.get_slice("=",1)
 		if argument=="--smoke": smoke=true
 	marker_root="res://qa/mixed-"+transport
-	create_timer(360).timeout.connect(func(): print("FAIL mixed-session timeout"); quit(2))
+	create_timer(2580 if transport in PUBLIC_ROUTES else 360).timeout.connect(func(): print("FAIL mixed-session timeout"); quit(2))
 	if role=="overflow": await run_overflow(); quit(1 if failures else 0); return
 	game=preload("res://scripts/main.gd").new()
 	game.progress.save_path="user://mixed_%s_%d.cfg"%[role,OS.get_process_id()]
@@ -79,6 +101,7 @@ func run() -> void:
 		add_probe(); await run_host()
 	else:
 		freeze(game); add_probe(); connect_guest(); await run_guest()
+	quiesce_after_gameplay()
 	print("MIXED_",transport.to_upper(),"_",role.to_upper()," failures=",failures)
 	if is_instance_valid(session):
 		for seat in session.games: seat.coop.leave(); set_multiplayer(null,seat.get_path())
@@ -94,15 +117,29 @@ func run_host() -> void:
 	game.rituals.give(1,"wolf"); game.rituals.give(2,"wolf")
 	var generation: int=game.coop.generation
 	if transport=="enet": game.coop.port=port; game.coop.host_session()
-	elif transport=="public":
-		game.coop.internet.host()
-		var ready:=await wait_for(func(): return not game.coop.internet.invite.is_empty() or not game.coop.connection_error.is_empty(),240)
+	elif transport in PUBLIC_ROUTES:
+		if transport=="backup":
+			game.coop.internet.host_backup()
+			check(game.coop.internet.helper_pid<0 and not is_instance_valid(game.coop.internet.request),"manual backup skips Cloudflare entirely")
+		else:
+			if transport=="public": game.coop.internet.auto_backup=false
+			game.coop.internet.host()
+		game.set_mode("playing") # Resume while the public address is still pending.
+		var ready:=await wait_for(func(): return not game.coop.internet.invite.is_empty() or not game.coop.connection_error.is_empty(),2200)
 		if not check(ready and not game.coop.internet.invite.is_empty(),"production public relay invite opens for split host"):
 			print("TRANSPORT_DIAGNOSTIC ",game.coop.connection_error)
 			return
+		var is_cloudflare: bool=game.coop.internet.invite.get_slice("#",0).ends_with(".trycloudflare.com")
+		print("PUBLIC_ROUTE ", "cloudflare" if is_cloudflare else "backup")
+		if not is_cloudflare:
+			print("RELAY_CAPACITY ",game.coop.internet.backup.tunnel.guest_limit())
+			check(game.coop.internet.helper_pid<0 and game.coop.internet.resolver_id==IP.RESOLVER_INVALID_ID,"backup closes the Cloudflare helper and pending DNS")
+		check(game.coop.avatars.size()==1 and game.coop.avatars.has(2),"public readiness check never takes a guest seat")
+		check(game.mode=="playing" and local_game.mode=="playing","both seats continue playing as the invite becomes ready")
+		if transport!="auto":
+			check(is_cloudflare==(transport=="public"),"invite used the requested public route")
 		var invite_file:=FileAccess.open(marker_root+"/invite.txt",FileAccess.WRITE)
 		invite_file.store_string(game.coop.internet.invite); invite_file.close()
-		game.set_mode("playing") # The host's normal Resume action after copying its invite.
 	else:
 		check(game.coop.prepare_host_transport(),"split host can prepare a network listener")
 		game.coop.internet.token=TOKEN; game.coop.internet.configure_auth()
@@ -115,14 +152,22 @@ func run_host() -> void:
 	if not await wait_report("joined","A"): return
 	if smoke:
 		check(game.coop.avatars.size()==2 and local_game.coop.active,"production public connection joins host with its local partner intact")
-		probe.rpc_id(reports["joined:A"].peer,"command","done",{})
-		await create_timer(.3).timeout; return
+		game.coop.award(1250); game.rituals.give(reports["joined:A"].peer,"wolf")
+		probe.rpc_id(reports["joined:A"].peer,"command","resources",{})
+		if not await wait_report("resources","A"): return
+		await finish_guests({reports["joined:A"].peer:"A"})
+		return
 	if not await wait_report("joined","B"): return
 	var a: int=reports["joined:A"].peer; var b: int=reports["joined:B"].peer
 	check(game.coop.avatars.size()==3 and game.coop.connected_peers().size()==3,"two local plus two online hunters fill exactly four seats")
 	var a_slot: int=game.coop.slots[a]+1; var b_slot: int=game.coop.slots[b]+1
 	check(a_slot!=b_slot and a_slot in [3,4] and b_slot in [3,4] and hat_ok(game.coop.avatars[2],2),"online slots avoid reserved local seat and hats match stable slots")
 	for id in [a,b]: check(hat_ok(game.coop.avatars[id],game.coop.slots[id]+1),"authority hat identifies online slot")
+	if game.coop.internet.provider=="BACKUP":
+		var relay=game.coop.internet.backup.tunnel
+		if relay.guest_limit()==2:
+			check(relay._accepted.size()==2 and game.coop.connected_peers().size()==3,"both allocated public streams belong to accepted guests")
+			print("PUBLIC_STREAMS_FULL")
 	print("MIXED_CAPACITY_READY")
 	check(await wait_for(func(): return FileAccess.file_exists(marker_root+"/overflow.done")),"fifth process attempted the full session")
 	check(game.coop.avatars.size()==3 and local_game.coop.active,"capacity rejection preserves both local and accepted online hunters")
@@ -158,8 +203,7 @@ func run_host() -> void:
 	if not await wait_report("roster","A") or not await wait_report("roster","C"): return
 	game.coop.award(50)
 	check(local_game.progress.money==50,"local seat remains playable after online leave and rejoin")
-	for id in [a,c]: probe.rpc_id(id,"command","done",{})
-	await create_timer(.3).timeout
+	await finish_guests({a:"A",c:"C"})
 func combat_line() -> Array[Vector3]:
 	var nav=game.world.nav
 	var stride:=maxi(1,nav.reachable.size()/160)
@@ -224,26 +268,47 @@ func run_guest() -> void:
 					if int(peer)==game.coop.peer_id(): continue
 					check(game.coop.avatars.has(peer) and hat_ok(game.coop.avatars[peer],request.data.slots[peer]),"replicated hat stays tied to stable player slot")
 			"disconnect": game.coop.leave(); return
-			"done": return
+			"done":
+				quiesce_after_gameplay()
+				probe.rpc_id(1,"report","shutdown_ready",role,failures==0,{})
+				check(await wait_for(func(): return commands.any(func(command): return command.stage=="shutdown_release"),15),"host acknowledges final shutdown before guest closes its transport")
+				return
 		probe.rpc_id(1,"report",request.stage,role,failures==before,{})
 func run_overflow() -> void:
 	var api: SceneMultiplayer=get_multiplayer()
+	var bridge: RefCounted
 	var rejected:=[false]; var accepted:=[false]
 	api.connection_failed.connect(func(): rejected[0]=true)
 	api.server_disconnected.connect(func(): rejected[0]=true)
 	api.connected_to_server.connect(func(): accepted[0]=true)
-	if transport in ["websocket","public"]:
+	if transport=="websocket" or transport in PUBLIC_ROUTES:
 		var address:="ws://127.0.0.1:%d"%port
 		var auth_token:=TOKEN
-		if transport=="public":
+		if transport in PUBLIC_ROUTES:
 			var invite:=FileAccess.get_file_as_string(marker_root+"/invite.txt").strip_edges().split("#")
-			address=invite[0].replace("https://","wss://"); auth_token=invite[1]
+			address=invite[0].replace("https://","wss://"); auth_token=invite[1].get_slice(".",0)
+			if ".loca.lt" in address:
+				bridge=preload("res://scripts/relay_guest.gd").new()
+				bridge.start(invite[0],invite[1].get_slice(".",1))
+				var verified:=await wait_for(func(): bridge.poll(); return bridge.peer!=null or not bridge.error.is_empty(),22)
+				if "--public-streams-full" in OS.get_cmdline_user_args() and not bridge.peer:
+					# LocalTunnel can allocate exactly two upstream connections.
+					# Both were verified occupied before this fifth process started.
+					check(verified and not bridge.error.is_empty() and not accepted[0],"fifth hunter cannot enter a saturated two-stream relay")
+					bridge.stop()
+					print("MIXED_",transport.to_upper(),"_OVERFLOW failures=",failures)
+					return
+				if not check(verified and bridge.peer!=null,"fifth hunter reaches verified relay"):
+					print("RELAY_OVERFLOW_DIAGNOSTIC ",str(bridge.error).replace(invite[0],"[relay]"))
+					bridge.stop(); return
 		api.auth_timeout=15
 		api.peer_authentication_failed.connect(func(_id): rejected[0]=true)
 		api.peer_authenticating.connect(func(id): api.send_auth(id,auth_token.to_utf8_buffer()))
 		api.auth_callback=func(id,data):
 			if data=="wolf-island-v1".to_utf8_buffer(): api.complete_auth(id)
-		var peer:=WebSocketMultiplayerPeer.new(); peer.create_client(address); api.multiplayer_peer=peer
+		if bridge: api.multiplayer_peer=bridge.peer
+		else:
+			var peer:=WebSocketMultiplayerPeer.new(); peer.handshake_timeout=15; peer.create_client(address); api.multiplayer_peer=peer
 	else:
 		var peer:=ENetMultiplayerPeer.new(); peer.create_client("127.0.0.1",port); api.multiplayer_peer=peer
 	if transport=="enet":
@@ -251,11 +316,16 @@ func run_overflow() -> void:
 		# there is no established peer to disconnect or authenticate at game level.
 		await wait_for(func(): return rejected[0],8)
 		check(rejected[0] or not accepted[0],"full ENet peer budget refuses the fifth hunter")
-	else: check(await wait_for(func(): return rejected[0],25),"fifth hunter is rejected from four-player mixed session")
-	if transport in ["websocket","public"]: check(not accepted[0],"full WebSocket session refuses authentication before gameplay join")
+	else:
+		var refused:=await wait_for(func():
+			if bridge: bridge.poll()
+			return rejected[0],25)
+		check(refused,"fifth hunter is rejected from four-player mixed session")
+	if transport=="websocket" or transport in PUBLIC_ROUTES: check(not accepted[0],"full WebSocket session refuses authentication before gameplay join")
 	api.auth_callback=Callable()
 	for connection in api.peer_authenticating.get_connections(): api.peer_authenticating.disconnect(connection.callable)
 	api.multiplayer_peer.close()
 	api.multiplayer_peer=OfflineMultiplayerPeer.new()
+	if bridge: bridge.stop()
 	await process_frame
 	print("MIXED_",transport.to_upper(),"_OVERFLOW failures=",failures)

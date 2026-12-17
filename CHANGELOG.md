@@ -1,5 +1,13 @@
 # Wolf Island release notes
 
+## 0.2.7 — Internet invites for split-screen hosts
+
+- Cloudflare address publication can take up to 30 minutes. Hosts can resume local play while the elapsed time updates in Pause.
+- After eight seconds, the game tries LocalTunnel automatically. **USE BACKUP RELAY** starts it immediately, even on a PC without the Cloudflare helper. A public check verifies the encrypted connection before the game copies the backup invite.
+- The backup uses a fresh host certificate and checks its SHA-256 fingerprint against the private invite. Player data and the invite code travel inside the encrypted game connection.
+- **HOST LAN / VPN** opens a direct connection from a two- or three-player split-screen game and displays the host’s private addresses. Closing or losing a relay leaves the local run intact.
+- The Gringe discovery cue now uses [measures 2–9 from the 1888 Grieg score](assets/audio/GRINGE_SCORE.md), played once per army.
+
 ## 0.2.6 — Christmas co-op and armoured polar bears
 
 - Two or three local split-screen hunters can host online friends, with a shared four-player limit. Main-menu shortcuts and P1 pause controls open/copy/close internet access while preserving the local expedition.
@@ -14,7 +22,7 @@
 - Every new expedition resets **every hunter to 0 credits and no powers**, including wipe retries and starts after victory. Explicit unlocked Starting Credits apply to that new run only. Continue resumes the active expedition; ordinary cabin recovery preserves resources.
 - Every death immediately removes **half the total power stacks, rounding loss up**, once per life. Paid and end-of-wave resurrection retain only the remainder.
 - Stacks diminish more gently: **100%, 75%, 56.25%, 42.19%…**. Reduction perks compound remaining costs, keeping resistance, reloads and stamina use above zero.
-- From wave 5, optional **Gringe armies of 6–12** arrive with a warning and an original bell-and-drum march. Sacrifice a wounded Gringe for **Stolen Momentum**, adding 10% sprint speed at the first stack.
+- From wave 5, optional **Gringe armies of 6–12** arrive with a warning and a discovery cue. Sacrifice a wounded Gringe for **Stolen Momentum**, adding 10% sprint speed at the first stack.
 - Wave 30 adds a required **Headless Horseman with 2,400 HP** alongside its wolves, werewolves and trolls. The mounted boss warns for 1.4 seconds, then commits to a straight 10-metre gallop at 8 m/s. Sidestep and attack during recovery.
 - Angel/Santa batching cuts draw calls by **72%** in the fixed 48-flyer benchmark; collision-query allocations and repeated landing searches are reduced. See [performance checks](docs/flyer_performance.md).
 

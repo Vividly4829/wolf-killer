@@ -111,7 +111,7 @@ Test artifacts and current results are in `qa/campaign/` and `qa/campaign-*.log`
 Public-internet connections, a physical controller and a complete human 30-round run
 remain outside this automated validation.
 
-From wave 5, optional Gringe armies bring six to twelve troops after a warning, with an original march playing once per army. Their Stolen Momentum boon grants 10% faster sprinting at the first stack. The finale Horseman raises its sword for 1.4 seconds before committing to a straight ten-metre gallop: sidestep and use its recovery opening.
+From wave 5, optional Gringe armies bring six to twelve troops after a warning, with an excerpt from Grieg’s *In the Hall of the Mountain King* playing once per army. Their Stolen Momentum boon grants 10% faster sprinting at the first stack. The finale Horseman raises its sword for 1.4 seconds before committing to a straight ten-metre gallop: sidestep and use its recovery opening.
 
 ## Armoured polar bears
 

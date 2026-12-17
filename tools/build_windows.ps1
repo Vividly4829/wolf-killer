@@ -32,10 +32,13 @@ WOLF ISLAND - WINDOWS X64
 
 Extract this entire ZIP, then double-click WolfIsland.exe.
 Godot is not required. Game data is embedded in the executable.
-INTERNET CO-OP: choose HOST INTERNET / 4 PLAYERS. First hosting downloads a
+INTERNET CO-OP: choose HOST INTERNET. First hosting downloads a
 verified 55 MB Cloudflare helper. Invite copies automatically; friends paste
 it into JOIN. Pause > COPY INTERNET INVITE copies it again. No port forwarding.
-Experimental free playtest relay: availability is not guaranteed. Host must stay open.
+Automatic backup starts after 8 seconds. P1 can also choose USE BACKUP RELAY
+to skip Cloudflare entirely. Resume to keep playing while the invite opens.
+Cloudflare DNS may take up to 30 minutes. Keep the host game open.
+HOST LAN / VPN lets a friend on your private network join by IP (UDP 27896).
 Progress is stored in %APPDATA%\Wolf Island, outside this folder.
 The build is unsigned. Local split screen supports 2, 3 or 4 players. P1 uses keyboard/mouse;
 P2-P4 each use a separate controller. Select the player count in the main menu.
@@ -48,7 +51,7 @@ $archivePath = Join-Path $releaseRoot 'WolfIsland-Windows-x64.zip'
 Compress-Archive -Path (Join-Path $buildRoot '*') -DestinationPath $archivePath -CompressionLevel Optimal -Force
 $sourceCommit = (& git -C $projectRoot rev-parse HEAD).Trim()
 $manifest = [ordered]@{
-    name = 'Wolf Island'; version = '0.2.6'; platform = 'Windows x86_64'
+    name = 'Wolf Island'; version = '0.2.7'; platform = 'Windows x86_64'
     engine = 'Godot 4.6.2 stable'; source_commit = $sourceCommit
     built_utc = [DateTime]::UtcNow.ToString('o')
     archive = 'WolfIsland-Windows-x64.zip'

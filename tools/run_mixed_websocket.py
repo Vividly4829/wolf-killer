@@ -2,7 +2,8 @@
 
 Default uses authenticated localhost WebSockets. --transport enet runs the same
 scenario against ENet; --transport public uses the production Cloudflare invite
-and verified installed helper. The temporary invite is never printed and is
+and verified installed helper. --transport backup tests the independent relay.
+--transport auto exercises normal automatic fallback. The temporary invite is never printed and is
 removed on exit. Profiles and markers are unique or confined to ignored QA.
 """
 from __future__ import annotations
@@ -18,7 +19,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
-parser.add_argument("--transport", choices=("websocket", "enet", "public"), default="websocket")
+parser.add_argument("--transport", choices=("websocket", "enet", "public", "backup", "auto"), default="websocket")
 parser.add_argument("--smoke", action="store_true", help="Only connect one remote guest to the split host.")
 args = parser.parse_args()
 engine_candidates = (ROOT / "tools/Godot_v4.6.2-stable_win64_console.exe",
@@ -43,7 +44,10 @@ if args.smoke:
 
 def start(role: str) -> None:
     handles[role] = (log_dir / f"{role}.log").open("w", encoding="utf-8")
-    processes[role] = subprocess.Popen(base + [f"--role={role}"], stdout=handles[role], stderr=subprocess.STDOUT,
+    command = base + [f"--role={role}"]
+    if role == "overflow" and "PUBLIC_STREAMS_FULL" in (log_dir / "host.log").read_text(encoding="utf-8"):
+        command.append("--public-streams-full")
+    processes[role] = subprocess.Popen(command, stdout=handles[role], stderr=subprocess.STDOUT,
                                      creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
 
 def wait_marker(value: str, timeout: float = 180) -> None:
@@ -60,13 +64,13 @@ def wait_marker(value: str, timeout: float = 180) -> None:
 failed = False
 try:
     start("host")
-    wait_marker("MIXED_HOST_LISTENING", 320 if args.transport == "public" else 240)
+    wait_marker("MIXED_HOST_LISTENING", 2290 if args.transport in ("public", "auto") else 240)
     start("A")
     if not args.smoke:
         start("B")
         wait_marker("MIXED_CAPACITY_READY", 180)
         start("overflow")
-        overflow_code = processes["overflow"].wait(timeout=40)
+        overflow_code = processes["overflow"].wait(timeout=55)
         failed |= overflow_code != 0
         marker.write_text("attempted", encoding="utf-8")
         wait_marker("MIXED_REJOIN_READY", 180)
