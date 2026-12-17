@@ -51,6 +51,10 @@ func run() -> void:
 	await process_frame; await physics_frame
 	var lower=host.world.tower_access
 	var upper=guest.world.tower_access
+	for game in session.games:
+		var decor := game.world.get_node_or_null("ApprovedTowerHouse/ChristmasDecor") as Node3D
+		check(decor != null and decor.has_node("HouseInterior/Stars") and decor.has_node("TowerExterior/Lights"),
+			"split player sees Christmas trim on the house and tower")
 	check(lower.enabled and upper.enabled,"both local worlds load the exported upper floor and ladder")
 	if not lower.enabled or not upper.enabled:
 		await cleanup(); finish(); return

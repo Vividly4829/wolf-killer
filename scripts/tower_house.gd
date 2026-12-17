@@ -35,14 +35,17 @@ static func _reserve_recovery_bed(grid: Dictionary) -> void:
 		var local := inverse*Vector3(x,3.85,z)
 		if absf(local.x)<1.16 and absf(local.z)<.72:grid.blocked[index]=1
 
+static func _cabin_transform() -> Transform3D:
+	var matrix: Array = data().cabin_transform
+	var yaw := atan2(float(matrix[1][0]), float(matrix[0][0]))
+	return Transform3D(Basis(Vector3.UP, yaw), Vector3(matrix[0][3], matrix[2][3], -float(matrix[1][3])))
+
 static func clear_old_architecture(mesh: Mesh, world_transform: Transform3D) -> Mesh:
 	var key := str(mesh.get_instance_id())+":"+str(world_transform)
 	if _architecture_mesh_cache.has(key):return _architecture_mesh_cache[key] as Mesh
 	var info := data()
 	var limits: Array = info.replace_local_bounds
-	var matrix: Array = info.cabin_transform
-	var yaw := atan2(float(matrix[1][0]), float(matrix[0][0]))
-	var cabin := Transform3D(Basis(Vector3.UP, yaw), Vector3(matrix[0][3],matrix[2][3],-float(matrix[1][3])))
+	var cabin := _cabin_transform()
 	var center := Vector3((float(limits[0])+float(limits[1]))*.5,3.0,-(float(limits[2])+float(limits[3]))*.5)
 	var extent := Vector3((float(limits[1])-float(limits[0]))*.5,8.0,(float(limits[3])-float(limits[2]))*.5)
 	var cleared: Mesh = preload("res://scripts/cabin_portal.gd").cut(mesh,world_transform,Transform3D(cabin.basis,cabin*center),extent)
@@ -97,10 +100,7 @@ static func _clear_legacy_terrace_fixtures(mesh: Mesh, world: Transform3D) -> Me
 
 static func replaces_position(point: Vector3, radius: float = 0.0) -> bool:
 	var info := data()
-	var matrix: Array = info.cabin_transform
-	var yaw := atan2(float(matrix[1][0]), float(matrix[0][0]))
-	var cabin := Transform3D(Basis(Vector3.UP,yaw),Vector3(matrix[0][3],matrix[2][3],-float(matrix[1][3])))
-	var p := cabin.affine_inverse()*point
+	var p := _cabin_transform().affine_inverse()*point
 	var limits: Array = info.replace_local_bounds
 	return p.x+radius>float(limits[0]) and p.x-radius<float(limits[1]) and -p.z+radius>float(limits[2]) and -p.z-radius<float(limits[3])
 
@@ -110,6 +110,7 @@ static func add_to(world: Node3D) -> Node3D:
 	world.add_child(house)
 	_prepare(house)
 	_add_access_floors(house)
+	preload("res://scripts/christmas_decor.gd").new().build(house, _cabin_transform())
 	return house
 
 static func _open_thresholds(grid: Dictionary) -> void:

@@ -1,6 +1,8 @@
-# Windows build — 0.2.7
+# Windows build — 0.2.8
 
 [WolfIsland-Windows-x64.zip](WolfIsland-Windows-x64.zip)
+
+This build adds Christmas decorations inside and outside the main house and lighthouse. The trees, presents and stockings are decorative and leave your inventory and progress unchanged.
 
 For two players on one PC and a friend online, install this version on both PCs. Connect a controller and choose **2 LOCAL + ONLINE FRIENDS**. Press **RESUME** to play while hosting starts. Share **COPY INTERNET INVITE** from Player 1’s pause menu. Your friend pastes the complete link into **JOIN**.
 

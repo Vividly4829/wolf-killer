@@ -1,5 +1,11 @@
 # Wolf Island release notes
 
+## 0.2.8 — Christmas at the lighthouse
+
+- Added trees and presents to the terrace and living room, stockings by the stove, wreaths by the bed and doors, and strings of lights along the rooflines.
+- Decorated the lighthouse windows, balcony, armory and lantern room with evergreen garlands, bows, ornaments and folded stars.
+- The decorations share 20 rendering batches and two short-range lights. They have no collision or gameplay effects.
+
 ## 0.2.7 — Internet invites for split-screen hosts
 
 - Cloudflare address publication can take up to 30 minutes. Hosts can resume local play while the elapsed time updates in Pause.
