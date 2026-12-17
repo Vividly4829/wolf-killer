@@ -1,6 +1,6 @@
 extends SceneTree
 var failures:=0
-const TYPES := ["sinterklaas","piet","santa","zombie","snowman","troll"]
+const TYPES := ["sinterklaas","piet","santa","zombie","troll","snowman"]
 func _initialize() -> void: call_deferred("run")
 func check(ok: bool,label: String) -> void:
 	print("PASS " if ok else "FAIL ",label)
@@ -52,10 +52,14 @@ func run() -> void:
 		var copy=guest.coop.replicas.get(enemy.get_instance_id())
 		check(is_instance_valid(copy) and copy.species==enemy.species and is_equal_approx(copy.health,enemy.health),enemy.species+" type and HP reach guest")
 		check(is_instance_valid(copy) and copy.model.get_child(0).has_method("set_motion"),enemy.species+" has replicated animated model")
-	var troll=enemies.back()
+	var troll=enemies[TYPES.find("troll")]
 	troll.attack_windup=.6
 	host.coop.clock+=1; host.coop._process(.1)
 	check(guest.coop.replicas[troll.get_instance_id()].model.get_child(0).attacking,"guest receives the troll attack warning animation")
+	# Keep the contact test in reach and clear of scenery even if the spawn
+	# search moved an enemy to a different shore.
+	point=host.world.exterior_rally_point
+	troll.position=point+Vector3.BACK*.75
 	guest.player.position=point; host.coop.avatars[2].position=point
 	var before_hit: float=guest.health
 	troll.strike(host.coop.avatars[2],10.0)
