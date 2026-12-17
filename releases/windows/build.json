@@ -1,14 +1,14 @@
 {
   "name": "Wolf Island",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "platform": "Windows x86_64",
   "engine": "Godot 4.6.2 stable",
-  "source_commit": "87ef451d840556732c47588162d05e4585fa3e5d",
-  "built_utc": "2026-12-05T16:48:43.409412+00:00",
+  "source_commit": "18e0797a6cee12ffd3cf9561307a098678b5ea03",
+  "built_utc": "2026-12-17T18:10:21.444214+00:00",
   "archive": "WolfIsland-Windows-x64.zip",
-  "archive_bytes": 68848034,
-  "archive_sha256": "fe0d60f4fc1d79daafdea1f2bca0e4dc2469bdcd2c083cb27b3ab5c4fce1d129",
+  "archive_bytes": 68917351,
+  "archive_sha256": "7201e8affd93f54dba2a84e482c5135e2ace08ce69d7e8c1dd1157cbfa8dff2c",
   "executable": "WolfIsland.exe",
-  "executable_bytes": 144208072,
-  "executable_sha256": "a09d779ec889d0b8d32fd50a79d3be07259468a472fe55cfe18dd1adbe8c620d"
+  "executable_bytes": 144391688,
+  "executable_sha256": "3a95d28763acf88ad5f6bf222dd14af082be278449de5de6641b063d6a71d2bf"
 }

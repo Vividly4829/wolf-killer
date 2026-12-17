@@ -26,3 +26,7 @@ The fixed 32-angel/16-Santa scene drops from 3,232 to 912 draw calls. On this ma
 All 66 checks across `test_flying_ai.gd`, `test_flying_island.gd`, and `test_flyer_swarm_budget.gd` passed. [Detailed measurements](../../docs/flyer_performance.md) describe the fixture and optimizations.
 
 Tests used isolated/transient profiles. Online validation used real localhost ENet processes, not the public internet relay or physical controllers.
+
+## Windows package
+
+`tools/build_windows.py` successfully imported resources, verified the navigation cache, exported Windows x64, and checked every ZIP member's CRC. The source commit is `18e0797`; `releases/windows/build.json` records SHA-256 checksums. The exported executable reports version `0.2.5.0` and completed a headless startup smoke check with exit code 0 and no script/runtime errors. Forced smoke-test shutdown emitted Godot's ObjectDB cleanup warning; the log is `qa/release/export-smoke.log`.
