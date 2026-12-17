@@ -3,6 +3,7 @@
 ## 0.2.6 — Christmas co-op and armoured polar bears
 
 - Two or three local split-screen hunters can host online friends, with a shared four-player limit. Main-menu shortcuts and P1 pause controls open/copy/close internet access while preserving the local expedition.
+- Internet hosting waits for a fresh relay address to resolve before copying the invite, avoiding failures during DNS propagation. Startup remains cancellable and leaves local play intact.
 - Unified local/network event delivery preserves per-player rewards, powers, friendly fire, death/revival and all-player run resets. Disconnecting online guests leaves local play intact.
 - Reserved body-clear cabin spawns keep all four hunters at least 1.2 metres apart, fixing overlapping players and hats blocking a teammate's camera.
 - Hunters wear Christmas hats in stable player-slot colors: red, blue, green and purple. Hats remain visible in werewolf form and after revival; each uses two batched meshes.

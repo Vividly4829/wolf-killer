@@ -13,12 +13,20 @@ var starting:=false
 var deadline:=0
 var request: HTTPRequest
 var epoch:=0
+const INVITE_READY_TIMEOUT_MS := 180000
+const DNS_RETRY_MS := 2000
+var dns: Object = IP
+var pending_public_url := ""
+var pending_hostname := ""
+var resolver_id := IP.RESOLVER_INVALID_ID
+var dns_retry_at := 0
 func _ready() -> void:
 	coop.multiplayer.peer_authenticating.connect(auth_begin)
 	coop.multiplayer.peer_authentication_failed.connect(func(_id):
 		if not coop.server() and coop.active: coop.fail_connection("Invite authentication failed or session is full. Ask the host for a fresh invite."))
 func stop() -> void:
 	epoch+=1; starting=false; invite=""; token=""
+	clear_pending_resolution()
 	if is_instance_valid(request): request.cancel_request(); request.queue_free()
 	if helper_pid>0 and OS.is_process_running(helper_pid): OS.kill(helper_pid)
 	helper_pid=-1
@@ -53,7 +61,7 @@ func host() -> void:
 	log_path="user://relay/session-%d.log"%Time.get_ticks_msec()
 	helper_pid=OS.create_process(ProjectSettings.globalize_path(helper_path),["tunnel","--no-autoupdate","--protocol","http2","--url","http://127.0.0.1:%d"%listen_port,"--logfile",ProjectSettings.globalize_path(log_path)],false)
 	if helper_pid<=0: coop.fail_connection("Could not launch the relay helper."); return
-	coop.status="Opening public invite..."; deadline=Time.get_ticks_msec()+60000
+	coop.status="Opening public invite..."; deadline=Time.get_ticks_msec()+INVITE_READY_TIMEOUT_MS
 func configure_auth() -> void:
 	coop.multiplayer.auth_timeout=15
 	coop.multiplayer.server_relay=false
@@ -82,13 +90,46 @@ func join_invite(link: String) -> void:
 func copy_invite() -> void:
 	if not invite.is_empty():
 		DisplayServer.clipboard_set(invite); coop.game.show_notice("Invite copied. Friends paste it into JOIN in the same game version.",6)
+func clear_pending_resolution() -> void:
+	if resolver_id!=IP.RESOLVER_INVALID_ID: dns.erase_resolve_item(resolver_id)
+	resolver_id=IP.RESOLVER_INVALID_ID
+	pending_public_url=""; pending_hostname=""; dns_retry_at=0
+func begin_public_readiness(url: String) -> void:
+	pending_public_url=url
+	pending_hostname=url.trim_prefix("https://")
+	dns_retry_at=Time.get_ticks_msec()
+	coop.status="Relay connected. Waiting for the public invite address to become ready..."
+func poll_public_readiness(now: int) -> void:
+	if resolver_id==IP.RESOLVER_INVALID_ID:
+		if now<dns_retry_at: return
+		# Failed lookups are cached. A new quick-tunnel hostname can take a minute
+		# to propagate; refresh only this hostname before each nonblocking retry.
+		dns.clear_cache(pending_hostname)
+		resolver_id=dns.resolve_hostname_queue_item(pending_hostname,IP.TYPE_ANY)
+		dns_retry_at=now+DNS_RETRY_MS
+		return
+	var state: int=dns.get_resolve_item_status(resolver_id)
+	if state==IP.RESOLVER_STATUS_WAITING: return
+	var resolved: bool=state==IP.RESOLVER_STATUS_DONE and not dns.get_resolve_item_addresses(resolver_id).is_empty()
+	dns.erase_resolve_item(resolver_id); resolver_id=IP.RESOLVER_INVALID_ID
+	if not resolved:
+		dns_retry_at=now+DNS_RETRY_MS
+		return
+	invite=pending_public_url+"#"+token
+	clear_pending_resolution(); starting=false
+	coop.finish_host_transport(); copy_invite()
 func _process(_delta: float) -> void:
 	if not starting: return
-	if Time.get_ticks_msec()>deadline: coop.fail_connection("Internet relay timed out. Retry hosting; the free playtest service may be unavailable."); return
+	var now:=Time.get_ticks_msec()
+	if now>deadline:
+		coop.fail_connection("Internet invite was not ready within three minutes. Retry hosting; the free relay may be unavailable.")
+		return
+	if not pending_public_url.is_empty():
+		poll_public_readiness(now)
+		return
 	if helper_pid<=0 or not FileAccess.file_exists(log_path): return
 	var log:=FileAccess.get_file_as_string(log_path)
 	var pattern:=RegEx.new(); pattern.compile("https://[a-z0-9-]+\\.trycloudflare\\.com")
 	var found:=pattern.search(log)
 	if found and "Registered tunnel connection" in log:
-		invite=found.get_string()+"#"+token; starting=false
-		coop.finish_host_transport(); copy_invite()
+		begin_public_readiness(found.get_string())
