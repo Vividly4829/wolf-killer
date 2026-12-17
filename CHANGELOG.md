@@ -1,4 +1,12 @@
-# Wolf Island 0.2.4 — 5 December 2026
+# Wolf Island release notes
+
+## 0.2.6 — Christmas co-op and armoured polar bears
+
+- Two or three local split-screen hunters can host online friends, with a shared four-player limit. Main-menu shortcuts and P1 pause controls open/copy/close internet access while preserving the local expedition.
+- Unified local/network event delivery preserves per-player rewards, powers, friendly fire, death/revival and all-player run resets. Disconnecting online guests leaves local play intact.
+- Reserved body-clear cabin spawns keep all four hunters at least 1.2 metres apart, fixing overlapping players and hats blocking a teammate's camera.
+- Hunters wear Christmas hats in stable player-slot colors: red, blue, green and purple. Hats remain visible in werewolf form and after revival; each uses two batched meshes.
+- Added optional armoured polar bear patrols from level 18: 1–3 white bears with 520 HP, real steel armor and exposed head, legs and rear. Armor reduces ordinary damage by 65%, or 35% for high-penetration ammunition; each awards 60 credits.
 
 ## 0.2.5 — Run resets and new enemies
 
@@ -9,6 +17,8 @@
 - Wave 30 adds a required **Headless Horseman with 2,400 HP** alongside its wolves, werewolves and trolls. The mounted boss warns for 1.4 seconds, then commits to a straight 10-metre gallop at 8 m/s. Sidestep and attack during recovery.
 - Angel/Santa batching cuts draw calls by **72%** in the fixed 48-flyer benchmark; collision-query allocations and repeated landing searches are reduced. See [performance checks](docs/flyer_performance.md).
 
+
+## 0.2.4 — Navigation and enemy behavior
 
 - Reviewed navigation and behavior across wolves/werewolves, wildlife, guardians, ground combatants and flying enemies.
 - Corrected asymmetric slope links, sparse edges that crossed blocked ground, bridge recovery between graph nodes, disconnected searches and reused search state.

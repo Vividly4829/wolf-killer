@@ -1,6 +1,7 @@
 extends Node3D
 var status_label: Label3D
 var peer_id := 1
+var player_slot := 1
 var health := 100.0
 var is_crouching := false
 var is_climbing := false
@@ -34,11 +35,12 @@ func get_visibility() -> float: return visibility_factor
 func get_noise_level() -> float: return noise
 func _ready() -> void:
 	character=preload("res://scripts/field_character.gd").new()
+	character.player_slot=player_slot
 	character.coat_color=Color("52675c") if peer_id%2 else Color("876449")
 	add_child(character)
 	area = hitbox(self,peer_id)
 	var label := Label3D.new(); status_label=label
-	label.text = "HUNTER"
+	label.text = "P%d"%player_slot
 	label.font_size = 32
 	label.pixel_size = .004
 	label.position.y = 2.05
@@ -61,8 +63,8 @@ static func hitbox(parent: Node3D,id: int) -> Area3D:
 
 func _process(delta: float) -> void:
 	var remaining: float=get_parent().coop.revive_seconds_left(peer_id) if health<=0 else 0.0
-	status_label.text=("DOWN / REVIVE %ds"%ceili(remaining) if remaining>0 else "DOWN / PAID REVIVE") if health<=0 else "HUNTER"
-	status_label.modulate=Color("ffbb77") if health<=0 else Color.WHITE
+	status_label.text="P%d / "%player_slot+(("DOWN / REVIVE %ds"%ceili(remaining) if remaining>0 else "DOWN / PAID REVIVE") if health<=0 else "HUNTER")
+	status_label.modulate=Color("ffbb77") if health<=0 else preload("res://scripts/christmas_hat.gd").color_for(player_slot)
 	if is_instance_valid(weapon): weapon.visible=health>0 and not is_climbing
 	if not previous_position.is_finite(): previous_position=position
 	var moved:=Vector2(position.x-previous_position.x,position.z-previous_position.z).length()/maxf(delta,.001)
@@ -102,6 +104,21 @@ func set_beast(value: bool) -> void:
 	if not is_instance_valid(character) or character.beast == value: return
 	character.queue_free()
 	character=preload("res://scripts/field_character.gd").new(); character.beast=value
+	character.player_slot=player_slot
+	add_child(character)
+
+func set_player_slot(slot: int) -> void:
+	slot=clampi(slot,1,4)
+	if player_slot==slot: return
+	player_slot=slot
+	if not is_instance_valid(character): return
+	# Used when an authoritative roster first assigns a slot. Rebuild once so
+	# old baked hat colours cannot linger after a disconnect/rejoin.
+	var beast_value: bool=character.beast
+	character.queue_free()
+	character=preload("res://scripts/field_character.gd").new()
+	character.beast=beast_value; character.player_slot=player_slot
+	character.coat_color=Color("52675c") if peer_id%2 else Color("876449")
 	add_child(character)
 
 func set_network_pose(point: Vector3,heading: float) -> void:

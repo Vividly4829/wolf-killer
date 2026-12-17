@@ -1,5 +1,5 @@
 extends Control
-## Local-only two-to-four-player session. Direct in-process state, no network connection.
+## Two-to-four local seats; the first seat can also host online hunters, four total.
 var games: Array[Node] = []
 var views: Array[SubViewport] = []
 var screens: Array[TextureRect] = []
@@ -8,7 +8,7 @@ var secondary_save_path := "user://progress_local_controller.cfg"
 const HUD_SIZE := Vector2i(1280,360)
 var player_count := 2
 var devices: Array[int] = []
-func launch(original: Node,count: int = 2,resume: bool = false) -> void:
+func launch(original: Node,count: int = 2,resume: bool = false,host_online: bool = false) -> void:
 	player_count=clampi(count,2,4)
 	devices.assign(Input.get_connected_joypads().slice(0,player_count-1))
 	while devices.size()<player_count-1:
@@ -74,6 +74,7 @@ func launch(original: Node,count: int = 2,resume: bool = false) -> void:
 	_process(0) # Establish view rectangles before accepting the first mouse event.
 	views[0].notify_mouse_entered()
 	Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+	if host_online: games[0].coop.internet.host.call_deferred()
 func _process(_delta: float) -> void:
 	if closing: return
 	var area:=get_viewport_rect().size

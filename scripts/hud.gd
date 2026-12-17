@@ -313,6 +313,8 @@ func _menu() -> void:
 	_button(overlay, "WAKE IN THE CABIN    →", Rect2(50, 453, 390, 55), game.start_from_menu, true)
 	_button(overlay, "FREE PLAY / ALL WEAPONS", Rect2(50, 518, 390, 48), game.start_free_play)
 	_button(overlay, "WEAPON STATS & PRICES", Rect2(935, 453, 300, 48), open_weapon_stats)
+	_button(overlay,"2 LOCAL + ONLINE FRIENDS",Rect2(935,511,300,38),func(): game.start_split(2,false,true))
+	_button(overlay,"3 LOCAL + ONLINE FRIEND",Rect2(935,553,300,38),func(): game.start_split(3,false,true))
 	_button(overlay, "QUIT", Rect2(800, 511, 100, 42), game.quit_game)
 	_button(overlay,"HOST INTERNET / 4 PLAYERS",Rect2(470,453,295,48),game.coop.internet.host)
 	var address := LineEdit.new()
@@ -324,8 +326,8 @@ func _menu() -> void:
 	_button(overlay,"JOIN",Rect2(665,511,100,42),func(): game.coop.join_session(address.text))
 	for count in [2,3,4]:
 		_button(overlay,"%d PLAYERS"%count,Rect2(470+(count-2)*132,612,126,40),func(): game.start_split(count))
-	_label(overlay,"LOCAL CO-OP: P1 keyboard/mouse · P2–4 separate controllers",Vector2(470,661),13,MUTED)
-	_label(overlay,"4 hunters · friendly fire · experimental free relay\nInvite copied when ready; paste here to join.\n"+game.coop.status,Vector2(470,565),13,MUTED)
+	_label(overlay,"LOCAL: P1 keyboard/mouse · P2–4 controllers\nWith 2–3 local players, P1 can invite online friends from Pause.",Vector2(470,657),12,MUTED)
+	_label(overlay,"4 hunters · friendly fire · experimental free relay\nInvite copied when ready; paste here to join.",Vector2(470,565),13,MUTED)
 	_label(overlay, "BANKED  %d CR     /     BEST  LEVEL %02d" % [game.progress.money, game.progress.best_level], Vector2(50, 639 if game.progress.resume_level>0 else 596), 14, ACCENT)
 	_label(overlay, "Death removes half your powers. New runs reset money and powers.\nMouse to aim  ·  WASD to move  ·  Left click to shoot", Vector2(50, 669 if game.progress.resume_level>0 else 630), 13, MUTED)
 	_block(overlay, Rect2(966, 595, 265, 83), Color(0.04, 0.10, 0.12, 0.86))
@@ -620,7 +622,20 @@ func _pause() -> void:
 	_label(overlay, "Your teammates keep playing." if is_instance_valid(game.split_session) else ("Online world keeps running." if game.coop.active else "The island can wait."), Vector2(470, 237), 17, MUTED)
 	_button(overlay, "RESUME", Rect2(450, 302, 380, 54), game.set_mode.bind("playing"), true)
 	_button(overlay, "MAIN MENU", Rect2(450, 376, 380, 48), game.return_to_menu)
-	if not game.coop.internet.invite.is_empty(): _button(overlay,"COPY INTERNET INVITE",Rect2(880,302,340,54),game.coop.internet.copy_invite)
+	if not game.coop.internet.invite.is_empty():
+		_button(overlay,"COPY INTERNET INVITE",Rect2(880,302,340,54),game.coop.internet.copy_invite)
+	elif game.coop.local_peer_id==1:
+		var host_button:=_button(overlay,"HOST INTERNET / INVITE FRIEND",Rect2(880,302,340,54),game.coop.internet.host)
+		host_button.name="HostOnline"
+		host_button.disabled=game.coop.network_hosting() or game.coop.internet.starting or game.coop.local_partners.size()>=3
+	if game.coop.local_peer_id==1:
+		if game.coop.network_hosting() or game.coop.internet.starting:
+			_button(overlay,"CLOSE ONLINE ACCESS",Rect2(880,376,340,48),game.coop.stop_network_host)
+		var online_status:=_label(overlay,game.coop.status,Vector2(880,440),14,MUTED)
+		online_status.name="HostOnlineStatus"; online_status.size=Vector2(340,86); online_status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		_label(overlay,"Four hunters total, including local players.\nInviting friends keeps your current run.",Vector2(880,540),13,MUTED)
+	elif game.coop.local_peer_id>1:
+		_label(overlay,"Player 1 can invite online friends from Pause.\nYour controller and personal progress stay separate.",Vector2(880,302),13,MUTED)
 	_button(overlay, "SAVE & QUIT", Rect2(450, 441, 380, 48), game.quit_game)
 	_label(overlay, "LS move · RS look · LT aim · RT fire/fight · X reload\nY pick up / interact / store · LB/RB switch weapon\nA jump · B sneak · L3 sprint · D-pad up bandage\nD-pad left fire mode · D-pad down X-ray\nMenu / A / B resume · Y main menu" if game.controller_device>=0 else "WASD move · Mouse aim · Click fire · R reload\nCtrl sneak · B bandage · E interact · V fire mode\n1–9 quick slots · Q / wheel cycle weapons\nHold F or left mouse to fight off a wolf\nShift sprint · Space jump · F11 fullscreen", Vector2(414, 534), 15, MUTED)
 
@@ -643,6 +658,10 @@ func _defeat() -> void:
 	_paid_revive_button(Vector2(450,592))
 
 func _process(_delta: float) -> void:
+	var host_status=overlay.get_node_or_null("HostOnlineStatus")
+	if host_status: host_status.text=game.coop.status
+	var host_button=overlay.get_node_or_null("HostOnline")
+	if host_button: host_button.disabled=game.coop.network_hosting() or game.coop.internet.starting or game.coop.local_partners.size()>=3
 	if game.split_session and game.mode=="playing": return
 	var revive_button=overlay.get_node_or_null("PaidRevive")
 	if revive_button: revive_button.disabled=game.progress.money<1000 or game.coop.paid_revive_pending

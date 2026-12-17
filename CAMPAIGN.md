@@ -17,7 +17,7 @@ Ammo purchases remain available.
 
 Death loses paid weapons and half the hunter's total power stacks (loss rounded up), even when they resurrect. Money stays available for revival in the same run. A surviving co-op hunter
 can finish the remaining objectives, reviving everyone in their assigned buildings.
-A team-wipe retry starts at wave 1 with all wallets and powers cleared. Objectives support up to four hunters in local split screen or online play. Split screen cannot join or host online players.
+A team-wipe retry starts at wave 1 with all wallets and powers cleared. Objectives support up to four hunters total across local split screen and online play. A two- or three-player split-screen host can invite online friends; choose **2 LOCAL + ONLINE FRIENDS** or use P1's pause-menu **HOST INTERNET / INVITE FRIEND**.
 Additional hunters increase later food quotas, ordinary wolves and raider counts;
 they do not increase enemy hit points. Required vital hits are still fatal.
 
@@ -112,3 +112,7 @@ Public-internet connections, a physical controller and a complete human 30-round
 remain outside this automated validation.
 
 From wave 5, optional Gringe armies bring six to twelve troops after a warning, with an original march playing once per army. Their Stolen Momentum boon grants 10% faster sprinting at the first stack. The finale Horseman raises its sword for 1.4 seconds before committing to a straight ten-metre gallop: sidestep and use its recovery opening.
+
+## Armoured polar bears
+
+From wave 18, optional patrols can bring 1–3 armoured polar bears (outside the finale). Each has 520 HP and a 60-credit bounty. Steel plates reduce ordinary bullet damage by 65%, or 35% for high-penetration rounds. The head, legs and rear remain exposed; leg injuries can incapacitate them. These patrols do not change the mission quota.

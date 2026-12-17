@@ -14,6 +14,8 @@ var round_earnings: Dictionary = {1: 0}
 var earning_slots: Dictionary = {1: 1}
 var local_spawn := Vector3.ZERO
 var local_yaw := 0.0
+var sheltered_spawns: Array[Vector3]=[]
+const SPAWN_SEPARATION := 1.3
 var revive_revision := 0
 const REVIVE_WINDOW := 60.0
 var down_since: Dictionary = {}
@@ -47,10 +49,11 @@ func _ready() -> void:
 	multiplayer.connected_to_server.connect(_connected)
 	multiplayer.connection_failed.connect(_failed)
 	multiplayer.server_disconnected.connect(_failed)
-# Local split screen uses no network peer, socket, handshake or public slot.
+# Local seats and online peers share one authoritative roster and four-player budget.
 var local_partners: Dictionary = {}
 var local_peer_id := 0
 var local_sender := 0
+var rejected_network_peers: Dictionary = {}
 func server() -> bool:
 	if local_peer_id>0: return local_peer_id==1
 	var peer:=multiplayer.multiplayer_peer
@@ -61,22 +64,18 @@ func peer_id() -> int:
 	var peer:=multiplayer.multiplayer_peer
 	if peer and peer.get_connection_status()==MultiplayerPeer.CONNECTION_DISCONNECTED: return 0 if active else 1
 	return multiplayer.get_unique_id()
-func sender_id() -> int: return local_sender if local_peer_id>0 else multiplayer.get_remote_sender_id()
+func sender_id() -> int: return local_sender if local_sender>0 else multiplayer.get_remote_sender_id()
 func client() -> bool: return active and not server()
 func send_to(id: int,method: String,args: Array = []) -> void:
-	if local_peer_id>0:
-		var partner = local_partners.get(id)
-		if is_instance_valid(partner) and partner.active:
-			partner.receive_local(method,args.duplicate(true),local_peer_id)
+	var partner = local_partners.get(id)
+	if local_partners.has(id):
+		if is_instance_valid(partner) and partner.active: partner.receive_local(method,args.duplicate(true),peer_id())
 		return
+	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer: return
 	callv("rpc_id",[id,method]+args)
 func send_all(method: String,args: Array = [],include_self: bool = false) -> void:
-	if local_peer_id>0:
-		for id in connected_peers(): send_to(id,method,args)
-		if include_self: callv(method,args)
-		return
-	# Existing @rpc annotations retain authority, reliability and call_local.
-	callv("rpc",[method]+args)
+	for id in connected_peers(): send_to(id,method,args)
+	if include_self: callv(method,args)
 func receive_local(method: String,args: Array,source: int) -> void:
 	if not active or not local_partners.has(source): return
 	var previous:=local_sender
@@ -91,21 +90,61 @@ func setup_local(partner: Variant,id: int) -> void:
 		if other != self: local_partners[partners.find(other)+1 if partner is Array else (2 if id==1 else 1)] = other
 	status="LOCAL CO-OP / FRIENDLY FIRE ON"
 	local_area=Avatar.hitbox(game.player,id)
-func host_session() -> void:
-	internet_host_requested=false
-	if is_instance_valid(game.split_session): return
-	leave()
+func network_hosting() -> bool:
+	return active and server() and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer
+func can_accept_network_peer(id: int) -> bool:
+	return id!=1 and not local_partners.has(id) and not avatars.has(id) and avatars.size()<3
+func update_host_status() -> void:
+	if not server(): return
+	var local_count:=1+local_partners.size()
+	if network_hosting():
+		var kind: String="INTERNET" if internet_host_requested or not internet.invite.is_empty() else "LAN / UDP %d"%port
+		status="%s / %d LOCAL / %d OF 4"%[kind,local_count,avatars.size()+1]
+	else: status="LOCAL CO-OP / %d OF 4 / FRIENDLY FIRE ON"%(avatars.size()+1) if local_peer_id>0 else "Solo"
+func prepare_host_transport() -> bool:
+	if local_peer_id>1:
+		game.show_notice("Player 1 opens online hosting from their pause menu.",5); return false
+	if network_hosting() or internet.starting:
+		game.show_notice("Online hosting is already open or starting.",4); return false
+	if local_peer_id==1:
+		if local_partners.size()>=3:
+			game.show_notice("Four local hunters fill this session. Use two or three local players to invite a friend.",6); return false
+		connection_error=""
+	else: leave()
 	requested_host=true
+	return true
+func activate_host_transport(peer: MultiplayerPeer) -> void:
+	multiplayer.multiplayer_peer=peer
+	active=true
+	if not is_instance_valid(local_area): local_area=Avatar.hitbox(game.player,1)
+	update_host_status()
+func finish_host_transport() -> void:
+	if local_peer_id==0: game.start_from_menu()
+	update_host_status()
+	if game.mode=="paused": game.hud.refresh_panel()
+func stop_network_host() -> void:
+	if internet: internet.stop()
+	var remote_ids: Array=[]
+	for id in avatars:
+		if not local_partners.has(id): remote_ids.append(id)
+	if multiplayer.multiplayer_peer and not multiplayer.multiplayer_peer is OfflineMultiplayerPeer: multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
+	multiplayer.auth_callback=Callable(); multiplayer.server_relay=true; multiplayer.refuse_new_connections=false
+	for id in remote_ids: _peer_left(id)
+	rejected_network_peers.clear()
+	active=local_peer_id>0
+	update_host_status()
+	if game.mode=="paused": game.hud.refresh_panel()
+func host_session() -> void:
+	if not prepare_host_transport(): return
+	internet_host_requested=false
 	var peer := ENetMultiplayerPeer.new()
-	var result := peer.create_server(port,3)
+	var result := peer.create_server(port,maxi(1,3-local_partners.size()))
 	if result!=OK:
 		fail_connection("Could not host on UDP %d: %s. Close another hosted game before retrying." % [port,error_string(result)])
 		return
-	multiplayer.multiplayer_peer = peer
-	active = true
-	status = "HOST / UDP %d / 1 OF 4" % port
-	local_area = Avatar.hitbox(game.player,1)
-	game.start_from_menu()
+	activate_host_transport(peer)
+	finish_host_transport()
 func join_session(address: String) -> void:
 	if is_instance_valid(game.split_session): return
 	leave()
@@ -137,7 +176,7 @@ func leave() -> void:
 	multiplayer.auth_callback=Callable()
 	multiplayer.refuse_new_connections=false
 	multiplayer.server_relay=true
-	local_partners.clear(); local_peer_id=0; local_sender=0
+	local_partners.clear(); local_peer_id=0; local_sender=0; rejected_network_peers.clear()
 	active = false
 	reward_serial=0; received_reward_serial=-1; finished_generation=-1
 	awaiting_spawn=false
@@ -158,6 +197,12 @@ func leave() -> void:
 func _failed() -> void:
 	fail_connection("Connection to %s ended. Check that the host is still running and has a free player slot (LAN port %d)." % [join_address,port])
 func fail_connection(message: String) -> void:
+	if local_peer_id==1 and is_instance_valid(game.split_session):
+		stop_network_host()
+		connection_error=message; status=message
+		game.show_notice(message,10)
+		game.set_mode("paused")
+		return
 	leave()
 	connection_error=message
 	status=message
@@ -175,22 +220,28 @@ func _connected() -> void:
 	send_to(1,"ready_player",[])
 func _peer_connected(id: int) -> void:
 	if not server(): return
+	# Local seats are created before opening the listener. An online ID must not replace one.
+	if avatars.has(id) or (network_hosting() and local_partners.has(id)):
+		rejected_network_peers[id]=true; multiplayer.disconnect_peer(id); return
 	if game.mode=="victory":
 		send_to(id,"expedition_closed",[]); return
 	if avatars.size()>=3:
-		multiplayer.disconnect_peer(id); return
+		rejected_network_peers[id]=true; multiplayer.disconnect_peer(id); return
 	var avatar = Avatar.new()
 	avatar.peer_id = id
 	var slot := 1
 	while slots.values().has(slot): slot += 1
 	slots[id] = slot
+	avatar.player_slot=slot+1
 	round_earnings[id] = 0
 	earning_slots[id] = slot+1
 	avatar.position = spawn_point(id)
 	game.add_child(avatar)
 	avatars[id] = avatar
-	status = "LOCAL CO-OP / FRIENDLY FIRE ON" if local_peer_id>0 else ("INTERNET / %d OF 4"%(avatars.size()+1) if not internet.invite.is_empty() else "HOST / UDP %d / %d OF 4" % [port,avatars.size()+1])
+	update_host_status()
 func _peer_left(id: int) -> void:
+	if rejected_network_peers.has(id):
+		rejected_network_peers.erase(id); return
 	down_since.erase(id)
 	if avatars.has(id): release_remote_maul(id)
 	if avatars.has(id): avatars[id].queue_free(); avatars.erase(id)
@@ -198,6 +249,7 @@ func _peer_left(id: int) -> void:
 	slots.erase(id)
 	round_earnings.erase(id)
 	earning_slots.erase(id)
+	update_host_status()
 	check_team_wipe()
 @rpc("any_peer","reliable")
 func ready_player() -> void:
@@ -229,10 +281,32 @@ func starting_wallet(amount: int) -> void:
 	game.progress.save_progress()
 
 func spawn_point(id: int) -> Vector3:
-	var offset:=Vector3(0,0,(int(slots.get(id,0)))*.85)
-	var p: Vector3=game.world.bed_wake_position+offset
-	var cell: int=game.world.nav.nearest(p.x,p.z,.6)
-	return game.world.nav.point(cell) if cell>=0 else game.world.bed_wake_position
+	if sheltered_spawns.is_empty(): build_sheltered_spawns()
+	return sheltered_spawns[clampi(int(slots.get(id,0)),0,sheltered_spawns.size()-1)]
+func build_sheltered_spawns() -> void:
+	# Snapping a line beside the bed previously put P1/P2 only 25 cm apart.
+	# Reserve separate body-clear floor cells for all four stable seat slots.
+	var nav: RefCounted=game.world.nav
+	for anchor: Vector3 in [game.world.bed_wake_position,game.world.spawn_position]:
+		for radius in [0.0,1.5,2.0,2.8,3.6,4.5,6.0]:
+			for step in 24:
+				var sample: Vector3=anchor+Vector3(cos(step*TAU/24.0),0,sin(step*TAU/24.0))*radius
+				var cell: int=nav.nearest(sample.x,sample.z,.65)
+				if cell<0 or nav.distances[cell]<0: continue
+				var point: Vector3=nav.point(cell)
+				if not game.world.is_safe_position(point): continue
+				if sheltered_spawns.any(func(existing): return Vector2(existing.x,existing.z).distance_to(Vector2(point.x,point.z))<SPAWN_SEPARATION): continue
+				if not spawn_body_clear(point): continue
+				sheltered_spawns.append(point)
+				if sheltered_spawns.size()==4: return
+	# Authored cabin has ample clear floor; retain a safe fallback if an asset is missing.
+	if sheltered_spawns.is_empty(): sheltered_spawns.append(game.world.spawn_position)
+	push_warning("Sheltered spawn search found only %d clear seats"%sheltered_spawns.size())
+func spawn_body_clear(point: Vector3) -> bool:
+	var shape:=CapsuleShape3D.new(); shape.radius=.3; shape.height=1.9
+	var query:=PhysicsShapeQueryParameters3D.new(); query.shape=shape; query.collision_mask=1
+	query.transform=Transform3D(Basis.IDENTITY,point+Vector3.UP*.98)
+	return game.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
 func paid_spawn_point(id: int) -> Vector3:
 	# Paid revival always returns to reachable outdoor terrain, even before first exit.
 	var anchor: Vector3=game.world.exterior_rally_point
@@ -537,8 +611,10 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 		if not avatars.has(id):
 			var avatar = Avatar.new()
 			avatar.peer_id = id
+			avatar.player_slot=int(hunter.get("slot",1))
 			game.add_child(avatar)
 			avatars[id] = avatar
+		avatars[id].set_player_slot(int(hunter.get("slot",1)))
 		avatars[id].set_network_pose(hunter.p,hunter.yaw)
 		avatars[id].is_crouching=bool(hunter.get("crouch",false))
 		avatars[id].jump_height=float(hunter.get("jump",0))
@@ -566,8 +642,8 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 				node=preload("res://scripts/creeper_enemy.gd").new(); node.game=game
 			elif animal.type=="crow":
 				node=preload("res://scripts/crow_enemy.gd").new(); node.game=game
-			elif animal.type in ["bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"]:
-				node=preload("res://scripts/headless_horseman.gd").new() if animal.type=="headless_horseman" else preload("res://scripts/gringe.gd").new() if animal.type=="gringe" else preload("res://scripts/pumpkin_man.gd").new() if animal.type=="pumpkin_man" else preload("res://scripts/seasonal_enemy.gd").new() if animal.type in ["sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"] else preload("res://scripts/supernatural_actor.gd").new() if animal.type in ["angel","devil"] else preload("res://scripts/period_soldier.gd").new() if animal.type in ["confederate","nazi"] else preload("res://scripts/musketeer.gd").new() if animal.type=="musketeer" else preload("res://scripts/legionary.gd").new() if animal.type=="legionary" else preload("res://scripts/campaign_threat.gd").new()
+			elif animal.type in ["armoured_polar_bear","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"]:
+				node=preload("res://scripts/armoured_polar_bear.gd").new() if animal.type=="armoured_polar_bear" else preload("res://scripts/headless_horseman.gd").new() if animal.type=="headless_horseman" else preload("res://scripts/gringe.gd").new() if animal.type=="gringe" else preload("res://scripts/pumpkin_man.gd").new() if animal.type=="pumpkin_man" else preload("res://scripts/seasonal_enemy.gd").new() if animal.type in ["sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"] else preload("res://scripts/supernatural_actor.gd").new() if animal.type in ["angel","devil"] else preload("res://scripts/period_soldier.gd").new() if animal.type in ["confederate","nazi"] else preload("res://scripts/musketeer.gd").new() if animal.type=="musketeer" else preload("res://scripts/legionary.gd").new() if animal.type=="legionary" else preload("res://scripts/campaign_threat.gd").new()
 				node.game=game; node.species=animal.type
 				node.raider_weapon=int(animal.get("weapon",21))
 			else:
@@ -586,6 +662,7 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			node.position = animal.p
 			node.rotation.y = animal.yaw
 		apply_animal_life(node,animal)
+		if animal.type=="armoured_polar_bear": node.apply_network_motion(float(animal.get("move",0)))
 		if animal.type=="creeper":
 			node.apply_network_fuse(str(animal.get("creeper_state","idle")),float(animal.get("fuse_progress",0)))
 			node.model.get_child(0).set_motion(float(animal.get("move",0)),false,false,false)
@@ -599,7 +676,7 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			node.model.get_child(0).set_process(not node.dead)
 		if animal.type=="musketeer": node.model.get_child(0).reloading=animal.get("reload",false)
 		if animal.type=="wolf" and node.werewolf: node.model.set_process(not node.dead)
-		if animal.type not in ["creeper","crow","wolf","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"]:
+		if animal.type not in ["creeper","crow","wolf","armoured_polar_bear","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"]:
 			node.aquatic = animal.get("aquatic",false)
 			if animal.get("bleed",0)>0 and not node.aquatic and clock-float(node.get_meta("last_trail",-10))>.55:
 				game.gore.blood_pool(node.position,.13)
@@ -831,19 +908,17 @@ func animal_voice(kind: String,p: Vector3,volume: float,pitch: float) -> void:
 
 
 func connected_peers() -> Array[int]:
-	if local_peer_id>0:
-		var peers: Array[int]=[]
-		for id in local_partners:
-			if active and is_instance_valid(local_partners[id]) and local_partners[id].active: peers.append(id)
-		return peers
-	var result: Array[int] = []
+	var result: Array[int]=[]
 	if not active: return result
+	for id in local_partners:
+		if is_instance_valid(local_partners[id]) and local_partners[id].active: result.append(id)
 	var transport := multiplayer.multiplayer_peer as ENetMultiplayerPeer
-	if not transport:
-		result.assign(multiplayer.get_peers()); return result
 	for id in multiplayer.get_peers():
-		var peer := transport.get_peer(id)
-		if peer and peer.get_state()==ENetPacketPeer.STATE_CONNECTED: result.append(id)
+		if result.has(id) or rejected_network_peers.has(id): continue
+		if transport:
+			var peer:=transport.get_peer(id)
+			if not peer or peer.get_state()!=ENetPacketPeer.STATE_CONNECTED: continue
+		result.append(id)
 	return result
 
 @rpc("any_peer","reliable")

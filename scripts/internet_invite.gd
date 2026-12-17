@@ -24,10 +24,11 @@ func stop() -> void:
 	helper_pid=-1
 func _exit_tree() -> void: stop()
 func host() -> void:
-	if is_instance_valid(coop.game.split_session): return
-	coop.leave(); coop.requested_host=true; coop.internet_host_requested=true
-	coop.game.set_mode("connecting"); coop.status="Preparing experimental internet invite..."
+	if not coop.prepare_host_transport(): return
+	coop.requested_host=true; coop.internet_host_requested=true
+	coop.game.set_mode("paused" if coop.local_peer_id==1 else "connecting"); coop.status="Preparing experimental internet invite..."
 	starting=true; deadline=Time.get_ticks_msec()+180000
+	if coop.local_peer_id==1: coop.game.hud.refresh_panel() # Expose cancellation during download and tunnel startup.
 	var current:=epoch
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://relay"))
 	if not FileAccess.file_exists(helper_path) or FileAccess.get_sha256(helper_path)!=SHA:
@@ -48,8 +49,7 @@ func host() -> void:
 		listen_port=randi_range(30000,55000); result=peer.create_server(listen_port,"127.0.0.1")
 		if result==OK: break
 	if result!=OK: coop.fail_connection("Could not create local relay listener."); return
-	configure_auth(); coop.multiplayer.multiplayer_peer=peer; coop.active=true
-	coop.local_area=coop.Avatar.hitbox(coop.game.player,1)
+	configure_auth(); coop.activate_host_transport(peer)
 	log_path="user://relay/session-%d.log"%Time.get_ticks_msec()
 	helper_pid=OS.create_process(ProjectSettings.globalize_path(helper_path),["tunnel","--no-autoupdate","--protocol","http2","--url","http://127.0.0.1:%d"%listen_port,"--logfile",ProjectSettings.globalize_path(log_path)],false)
 	if helper_pid<=0: coop.fail_connection("Could not launch the relay helper."); return
@@ -60,10 +60,10 @@ func configure_auth() -> void:
 	coop.multiplayer.auth_callback=authenticate
 func auth_begin(id: int) -> void:
 	if token.is_empty(): return
-	if coop.server() and coop.avatars.size()>=3: coop.multiplayer.disconnect_peer(id); return
+	if coop.server() and not coop.can_accept_network_peer(id): coop.multiplayer.disconnect_peer(id); return
 	coop.multiplayer.send_auth(id,("wolf-island-v1" if coop.server() else token).to_utf8_buffer())
 func authenticate(id: int,data: PackedByteArray) -> void:
-	if data==(token if coop.server() else "wolf-island-v1").to_utf8_buffer() and not token.is_empty() and (not coop.server() or coop.avatars.size()<3): coop.multiplayer.complete_auth(id)
+	if data==(token if coop.server() else "wolf-island-v1").to_utf8_buffer() and not token.is_empty() and (not coop.server() or coop.can_accept_network_peer(id)): coop.multiplayer.complete_auth(id)
 	else: coop.multiplayer.disconnect_peer(id)
 func join_invite(link: String) -> void:
 	var parts:=link.strip_edges().split("#")
@@ -91,4 +91,4 @@ func _process(_delta: float) -> void:
 	var found:=pattern.search(log)
 	if found and "Registered tunnel connection" in log:
 		invite=found.get_string()+"#"+token; starting=false
-		coop.status="INTERNET INVITE / 1 OF 4"; coop.game.start_from_menu(); copy_invite()
+		coop.finish_host_transport(); copy_invite()

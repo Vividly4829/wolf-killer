@@ -1,8 +1,8 @@
-# Windows build — 0.2.5
+# Windows build — 0.2.6
 
 [WolfIsland-Windows-x64.zip](WolfIsland-Windows-x64.zip)
 
-Includes all-player run resets, death power loss, gentler stacking, Gringe armies, the Headless Horseman finale, and flying-enemy performance improvements. See [validation](../../qa/run-update/README.md).
+Includes split-screen hosting with online friends, four Christmas hat colors and late-level armoured polar bears, plus the 0.2.5 run resets, Gringe armies, Horseman boss and flying-enemy optimizations. See [validation and co-op instructions](../../qa/holiday-coop/README.md).
 
 1. Download and extract the ZIP.
 2. Double-click **WolfIsland.exe**.

@@ -30,7 +30,8 @@ func _draw() -> void:
 	if not is_instance_valid(game.player): return
 	draw_rect(Rect2(Vector2.ZERO,size),Color(.035,.055,.045,.88))
 	draw_rect(Rect2(Vector2.ZERO,size),Color("63705a"),false,1)
-	draw_string(font,Vector2(12,18),"FIELD CONDITION",HORIZONTAL_ALIGNMENT_LEFT,220,11,OK)
+	var slot: int=int(game.coop.earning_slots.get(game.coop.peer_id(),1))
+	draw_string(font,Vector2(12,18),"P%d / FIELD CONDITION"%slot,HORIZONTAL_ALIGNMENT_LEFT,220,11,OK)
 	var p=game.player
 	draw_circle(Vector2(51,44),12,region(p.concussion))
 	if game.affliction.transformed():
@@ -38,9 +39,10 @@ func _draw() -> void:
 			draw_colored_polygon(PackedVector2Array([Vector2(51+side*7,36),Vector2(51+side*14,22),Vector2(51+side*16,43)]),OK)
 			draw_circle(Vector2(51+side*5,42),2,Color("ff643b"))
 		draw_colored_polygon(PackedVector2Array([Vector2(42,48),Vector2(60,48),Vector2(51,60)]),OK)
-	else:
-		draw_line(Vector2(35,34),Vector2(68,34),OK,4,true)
-		draw_line(Vector2(42,28),Vector2(60,28),OK,7,true)
+	var hat_color:=preload("res://scripts/christmas_hat.gd").color_for(slot)
+	draw_colored_polygon(PackedVector2Array([Vector2(37,33),Vector2(50,22),Vector2(65,28),Vector2(61,34)]),hat_color)
+	draw_line(Vector2(37,34),Vector2(63,34),Color("fff4df"),4,true)
+	draw_circle(Vector2(65,29),3,Color("fff4df"))
 	line(Vector2(51,62),Vector2(51,98),region(p.bleeding_rate),23)
 	for side in [-1,1]:
 		line(Vector2(51+side*16,63),Vector2(51+side*23,85),region(p.arm_injury),8)
@@ -56,7 +58,7 @@ func _draw() -> void:
 	var powers: Array[Dictionary]=game.rituals.status_entries()
 	if not powers.is_empty():
 		draw_line(Vector2(244,10),Vector2(244,148),Color("63705a"),1)
-		draw_string(font,Vector2(256,18),"POWERS / PERMANENT / TOTAL BONUS",HORIZONTAL_ALIGNMENT_LEFT,size.x-268,10,OK)
+		draw_string(font,Vector2(256,18),"POWERS / STACKS / TOTAL BONUS",HORIZONTAL_ALIGNMENT_LEFT,size.x-268,10,OK)
 		for i in powers.size():
 			var power: Dictionary=powers[i]
 			var origin:=Vector2(256+floori(float(i)/7.0)*244,30+(i%7)*19)

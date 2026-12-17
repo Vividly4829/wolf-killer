@@ -21,16 +21,16 @@ func review(reports: Array[Dictionary]) -> void:
 		review_horseman(shot); return
 	if shot.get("species","")=="creeper":
 		review_creeper(shot); return
-	if shot.get("species","") not in ["deer","moose","duck","goose","mink","bear","rabbit","wererabbit","crow"]: return
+	if shot.get("species","") not in ["deer","moose","duck","goose","mink","bear","armoured_polar_bear","rabbit","wererabbit","crow"]: return
 	species = shot.species
 	for child in scene.get_children():
 		if child!=camera: child.free()
 	rods.clear()
-	var deer := species in ["deer","moose","bear"]
+	var deer := species in ["deer","moose","bear","armoured_polar_bear"]
 	var bird := species in ["duck","goose","crow"]
 	var height := 1.7 if species=="moose" else .95 if deer else (.28 if bird else .15)
-	var length := 1.1 if species=="moose" else 1.0 if species=="bear" else .65 if deer else (.27 if bird else .24)
-	var width := .45 if species=="moose" else .36 if species=="bear" else .19 if deer else (.14 if bird else .06)
+	var length := 1.1 if species=="moose" else 1.0 if species in ["bear","armoured_polar_bear"] else .65 if deer else (.27 if bird else .24)
+	var width := .45 if species=="moose" else .36 if species in ["bear","armoured_polar_bear"] else .19 if deer else (.14 if bird else .06)
 	if species=="crow": height=.40; length=.36; width=.18
 	if species in ["rabbit","wererabbit"]:
 		var k:=2.2 if species=="wererabbit" else 1.0
@@ -94,7 +94,7 @@ func review(reports: Array[Dictionary]) -> void:
 	beam.material_override=material(Color("ffc977")); scene.add_child(beam)
 	if not shot.get("unhit",false): ellipsoid(shot.entry,Vector3.ONE*.04,material(Color("ff172e")))
 	var middle := .34 if species=="crow" else 1.4 if species=="moose" else .94 if deer else (.40 if species=="goose" else (.26 if species=="duck" else .15))
-	camera.size=(2.1 if front_view else 1.1) if species=="crow" else 3.8 if species=="moose" else 3.0 if species=="bear" else 2.15 if deer else (1.0 if species=="goose" else .72)
+	camera.size=(2.1 if front_view else 1.1) if species=="crow" else 3.8 if species=="moose" else 3.0 if species in ["bear","armoured_polar_bear"] else 2.15 if deer else (1.0 if species=="goose" else .72)
 	camera.position=Vector3(0,middle,3) if front_view else Vector3(3,middle+.10,.2); camera.look_at(Vector3(0,middle,0))
 	get_child(0).render_target_update_mode=SubViewport.UPDATE_ONCE
 

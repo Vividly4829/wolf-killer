@@ -36,6 +36,13 @@ func run() -> void:
 	for game in session.games:
 		freeze(game); paths.append(game.progress.save_path)
 		check(game.progress.money==0 and game.rituals.boons.is_empty(),"Every fresh local seat starts at zero money and powers")
+	await physics_frame; await physics_frame
+	check(host.coop.sheltered_spawns.size()==4,"All four seats have a reserved clear sheltered spawn")
+	for index in session.games.size():
+		var point: Vector3=session.games[index].player.position
+		check(host.coop.spawn_body_clear(point) and host.world.is_safe_position(point),"Each default spawn has body clearance inside shelter")
+		for other in range(index):
+			check(point.distance_to(session.games[other].player.position)>=host.coop.SPAWN_SEPARATION,"Default seats cannot overlap bodies, cameras or hats")
 	for index in session.games.size(): seed_resources(session.games[index],host,index+1,{"wolf":3,"bear":1,"angel":1})
 	var guest=session.games[1]
 	guest._apply_health_damage(100000)

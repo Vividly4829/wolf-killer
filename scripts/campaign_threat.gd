@@ -1,5 +1,6 @@
 extends Node3D
 ## Host-authoritative bear / human opponent. Cover and LOS are world collisions.
+const BEARS := ["bear","armoured_polar_bear"]
 const HUMANOIDS := ["raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"]
 const Route = preload("res://scripts/animal_route.gd")
 var appearance_seed: int = 0
@@ -39,13 +40,13 @@ var _ground_stuck:=0.0
 func _ready() -> void:
 	add_to_group("campaign_threats")
 	if appearance_seed==0: appearance_seed=randi_range(1,2147483646)
-	if species in ["bear","moose"]:
+	if species in ["bear","armoured_polar_bear","moose"]:
 		var visual_rng:=RandomNumberGenerator.new(); visual_rng.seed=appearance_seed
 		scale=Vector3.ONE*visual_rng.randf_range(.85,1.23)
 	max_health=110 if species in HUMANOIDS else 260
 	health=max_health; cover_side=-1 if randf()<.5 else 1
 	model=Node3D.new(); add_child(model)
-	if species=="bear": build_bear()
+	if species in BEARS: build_bear()
 	else: build_raider()
 	reaction=preload("res://scripts/animal_reaction.gd").new(); reaction.animal=self; add_child(reaction)
 	var hit:=Area3D.new(); hit.collision_layer=2; hit.collision_mask=0
@@ -53,13 +54,13 @@ func _ready() -> void:
 	var shape:=CollisionShape3D.new(); var body:=CapsuleShape3D.new()
 	body.radius=.30 if species in HUMANOIDS else .52; body.height=1.8 if species in HUMANOIDS else 2.0
 	shape.shape=body; shape.position.y=.90
-	if species=="bear": shape.rotation.x=PI/2
+	if species in BEARS: shape.rotation.x=PI/2
 	hit.add_child(shape)
 	var organs: Array=preload("res://scripts/human_xray.gd").ORGANS if species in HUMANOIDS else preload("res://scripts/wildlife_anatomy.gd").organs("bear")
 	for organ in organs:
 		var extra:=CollisionShape3D.new(); var volume:=SphereShape3D.new(); volume.radius=1
 		extra.shape=volume; extra.position=organ.center; extra.scale=organ.radii*1.1; hit.add_child(extra)
-	if species=="bear":
+	if species in BEARS:
 		limbs=preload("res://scripts/animal_limbs.gd").new(); limbs.animal=self; add_child(limbs)
 func ellipsoid(p: Vector3,r: Vector3,color: Color) -> MeshInstance3D:
 	var node:=MeshInstance3D.new(); var sphere:=SphereMesh.new(); sphere.radius=1; sphere.height=2
@@ -106,9 +107,9 @@ func hear(origin: Vector3) -> void:
 	if dead: return
 	memory=origin; memory_left=24
 	if not alerted:
-		alerted=true; warning=2.5 if species=="bear" else 1.7
-		if species=="bear": bear_voice()
-		if position.distance_to(game.player.position)<45: game.show_notice("A bear huffs and stamps." if species=="bear" else "Shields raised! Legionaries advance." if species=="legionary" else "Muskets raised! Take cover." if species=="musketeer" else "A raider shouts: Who's there?",3)
+		alerted=true; warning=2.5 if species in BEARS else 1.7
+		if species in BEARS: bear_voice()
+		if position.distance_to(game.player.position)<45: game.show_notice("A bear huffs and stamps." if species in BEARS else "Shields raised! Legionaries advance." if species=="legionary" else "Muskets raised! Take cover." if species=="musketeer" else "A raider shouts: Who's there?",3)
 func bear_voice() -> void:
 	voice_left=randf_range(2.5,4.5)
 	game.sounds.play_at("bear_growl",position,-3,.98)
@@ -221,7 +222,7 @@ func _physics_process(delta: float) -> void:
 	var recovered: Vector3=game.world.wolf_nav.recover_position(position)
 	if not recovered.is_equal_approx(position): position=recovered; clear_ground_path(); think=0
 	voice_left=maxf(0,voice_left-delta)
-	if species=="bear" and alerted and voice_left<=0: bear_voice()
+	if species in BEARS and alerted and voice_left<=0: bear_voice()
 	phase+=delta; cooldown=maxf(0,cooldown-delta); warning=maxf(0,warning-delta); memory_left-=delta
 	if wounded or bleeding_rate>0:
 		trail-=delta
@@ -256,11 +257,11 @@ func _physics_process(delta: float) -> void:
 		var range_to:=position.distance_to(target.position)
 		if species in ["raider","musketeer","confederate","nazi"] and range_to<(65 if species=="musketeer" else 42): shoot()
 		elif species=="legionary" and range_to<1.9: strike(target,24.0); cooldown=1.25
-		elif species=="bear" and range_to<2.25: strike(target,36.0); cooldown=1.55
+		elif species in BEARS and range_to<2.25: strike(target,36.0); cooldown=1.55
 	var moving:=false
-	var holding_melee:=combat_target_valid(target) and species in ["bear","legionary"] and position.distance_to(target.position)<(1.55 if species=="bear" else 1.3) and visible_to(target.position)
+	var holding_melee:=combat_target_valid(target) and species in ["bear","armoured_polar_bear","legionary"] and position.distance_to(target.position)<(1.55 if species in BEARS else 1.3) and visible_to(target.position)
 	if warning<=0 and not holding_melee:
-		var speed: float=(6.1 if species=="bear" else 2.6) if alerted else .85
+		var speed: float=(6.1 if species in BEARS else 2.6) if alerted else .85
 		if limbs: speed*=limbs.speed_factor()
 		moving=move_ground_path(speed,delta)
 	if species in HUMANOIDS: model.get_child(0).set_motion(ground_motion_speed,false,alerted,species=="legionary" and cooldown>.85)
@@ -294,7 +295,7 @@ func apply_projectile_hit(victim: Node3D,amount: float) -> void:
 	# A released projectile owns its swept LOS; the shooter can move or die later.
 	if game.coop.client() or not combat_target_valid(victim): return
 	if victim==game.player:
-		if species=="bear": game.receive_wolf_bite(amount,position)
+		if species in BEARS: game.receive_wolf_bite(amount,position)
 		else: game.receive_gunshot(amount)
 	elif victim.get("peer_id")!=null:
 		var shooter: int=game.coop.shooter; game.coop.shooter=0; game.coop.friendly_hit(victim.peer_id,amount); game.coop.shooter=shooter
@@ -305,7 +306,7 @@ func receive_ballistic_hit(amount: float,point: Vector3,direction: Vector3,_zone
 		return limbs.hit(_zone,amount,_force,point,direction)
 	var entry: Vector3 = reaction.anatomy_transform().affine_inverse()*point; var ray: Vector3=(reaction.anatomy_transform().basis.inverse()*direction).normalized()
 	var report: Dictionary=preload("res://scripts/human_xray.gd").trace(entry,ray,amount,penetration) if species in HUMANOIDS else preload("res://scripts/wildlife_anatomy.gd").trace("bear",entry,ray,penetration*.75)
-	report.species=species if species in ["sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"] else "raider" if species in HUMANOIDS else "bear"; report.zone="BODY"
+	report.species=species if species in ["sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"] else "raider" if species in HUMANOIDS else species if species in BEARS else "bear"; report.zone="BODY"
 	report.instant_fatal=report.organs.has("brain") or report.organs.has("heart")
 	var before:=health; var mult: float=report.multiplier*vital_bonus
 	paid=true; bleeding_rate=maxf(bleeding_rate,.8 if report.organs.is_empty() else 2.2)
@@ -327,8 +328,8 @@ func damage(amount: float,reward_hunter: bool=false) -> void:
 		dead=true; reaction.die()
 		if species in HUMANOIDS: model.get_child(0).set_process(false)
 		for area in find_children("*","Area3D",true,false): area.set_deferred("collision_layer",0)
-		if paid: game.kill_board.killed(self,535 if species=="devil" else 60 if species=="bear" else 35)
-		if paid: game.coop.award(60 if species=="bear" else 35)
+		if paid: game.kill_board.killed(self,535 if species=="devil" else 60 if species in BEARS else 35)
+		if paid: game.coop.award(60 if species in BEARS else 35)
 		# Required threats count even when the player engineers an animal fight.
 		game.campaign.animal_killed(self,true)
 		game.gore.blood_pool(position,.4)

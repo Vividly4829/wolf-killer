@@ -2,6 +2,15 @@
 
 **[Download the Windows game](https://github.com/Vividly4829/wolf-killer/raw/refs/heads/main/releases/windows/WolfIsland-Windows-x64.zip)** — extract the ZIP and run **WolfIsland.exe**. No Godot installation is needed for this build. [Build details and checksums](releases/windows/README.md).
 
+## Christmas co-op — version 0.2.6
+
+- **Play split screen and invite online friends together.** Choose **2 LOCAL + ONLINE FRIENDS**, then share the internet invite from Player 1's pause menu. P1 uses keyboard/mouse, P2 uses a controller, and your friend pastes the invite into **JOIN**. Up to four hunters total; three local hunters can also invite one friend.
+- Existing two- or three-player local games can open internet access from P1's pause menu without restarting the run. Closing internet access keeps the local game running.
+- Player hats have stable seat colors: **P1 red, P2 blue, P3 green, P4 purple**, including after resurrection and werewolf transformation.
+- From level 18, optional **armoured polar bear patrols of 1–3** can arrive. Steel plates protect the body; aim for the exposed head, legs or rear.
+
+See [co-op validation and play instructions](qa/holiday-coop/README.md).
+
 ## Run resets and new enemies — version 0.2.5
 
 - Every new expedition resets **every hunter to 0 credits and no powers**, including wipe retries and starts after victory. Explicit unlocked Starting Credits apply to that new run only. Continue resumes the active expedition; ordinary cabin recovery preserves resources.
@@ -493,11 +502,11 @@ Sprint capacity is **300**, three times the original 100. Jump with **Space**. T
 
 ### Local two-player split screen
 
-Choose **LOCAL SPLIT SCREEN / 2 PLAYERS**. Both hunters start immediately in their assigned buildings after the map loads. Player 1 always uses keyboard/mouse in the upper view; player 2 always uses the first connected controller in the lower view. There is no host/join step, IP address, port, connection screen or additional Start/A press.
+Choose **LOCAL SPLIT SCREEN / 2 PLAYERS**. Both hunters start immediately in the cabin after the map loads. Player 1 always uses keyboard/mouse in the upper view; player 2 always uses the first connected controller in the lower view. There is no host/join step, IP address, port, connection screen or additional Start/A press.
 
 Player 2 retains a separate saved wallet (`progress_local_controller.cfg`). Each hunter has independent inventory, injuries, X-ray and a building assignment. Friendly fire, shared objectives, survivor completion, round revival and team-wipe restart remain active. The views exchange gameplay state directly inside the game process, without network sockets. A controller can be connected after starting; player 2's view remains ready and displays a connection reminder.
 
-Split screen is strictly local and cannot host or join online players. **HOST INTERNET / 4 PLAYERS** and **JOIN** remain separate, single-local-player online modes.
+For split screen plus online friends, choose **2 LOCAL + ONLINE FRIENDS** or **3 LOCAL + ONLINE FRIEND**. Player 1 can also select **HOST INTERNET / INVITE FRIEND** from an existing local game's pause menu. Share the copied invite with friends, who paste it into **JOIN** on their own PCs. The limit is four hunters total, including local seats. Split-screen PCs host the session; joining an existing remote session uses a single local hunter. **HOST INTERNET / 4 PLAYERS** still supports a single local host.
 
 Xbox controls work in solo and online play as well as split screen. Outside split screen, pressing a controller button or moving a stick activates that controller; using a keyboard key or mouse button switches back. Disconnecting the controller restores keyboard control. Split screen keeps the upper keyboard hunter and lower controller hunter separate.
 
@@ -507,7 +516,7 @@ Validation and limitations are recorded in `qa/hunting-upgrade/README.md`. Resta
 
 ## Starting split screen
 
-Restart the game after updating. Connect the Xbox controller, choose **LOCAL SPLIT SCREEN / 2 PLAYERS**, and play: top is keyboard/mouse, bottom is controller. Player 1 never switches to the pad while in this mode. See `qa/split-local-only.md` for validation. Earlier QA about online-plus-split describes the retired implementation.
+Restart the game after updating. Connect the Xbox controller, choose **LOCAL SPLIT SCREEN / 2 PLAYERS**, and play: top is keyboard/mouse, bottom is controller. Player 1 never switches to the pad while in this mode. To bring an online friend, choose **2 LOCAL + ONLINE FRIENDS** instead, then copy the invite from P1's pause menu. Keep the host game open. See [current co-op validation](qa/holiday-coop/README.md); older local-only restrictions no longer apply.
 
 ## Expedition danger and handling update
 

@@ -80,7 +80,7 @@ func hostile(enemy: Node3D) -> bool:
 	if enemy is IslandWolf: return true
 	var species: String=str(enemy.get("species"))
 	if species in ["deer","moose"]: return float(enemy.get("defensive_left"))>0
-	if species in ["bear","devil"]: return enemy.get("alerted")==true
+	if species in ["bear","armoured_polar_bear","devil"]: return enemy.get("alerted")==true
 	return species in ["wererabbit","raider","legionary","musketeer","confederate","nazi","angel","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman","creeper"]
 func candidates() -> Array:
 	return game.wolves+game.nodes_in_group("campaign_threats")+game.nodes_in_group("wildlife")
@@ -216,7 +216,7 @@ func defend_against(enemy: Node3D,delta: float) -> bool:
 	else:
 		var cooldown: float=float(enemy.get_meta("cat_attack_left",0))-delta
 		if cooldown<=0:
-			var damage: float=enemy.bite_damage if enemy is IslandWolf else (36.0 if str(enemy.get("species")) in ["bear","moose"] else 24.0)
+			var damage: float=enemy.bite_damage if enemy is IslandWolf else (36.0 if str(enemy.get("species")) in ["bear","armoured_polar_bear","moose"] else 24.0)
 			hurt(cat,damage); cooldown=1.5
 		enemy.set_meta("cat_attack_left",cooldown)
 	var velocity: Vector3=(enemy.position-before)/maxf(.001,delta)
@@ -234,7 +234,7 @@ func defend_against(enemy: Node3D,delta: float) -> bool:
 		elif enemy.has_method("update_visual"): enemy.update_visual()
 		elif enemy.get("model")!=null and enemy.model.get_child_count()>0 and enemy.model.get_child(0).has_method("set_motion"):
 			enemy.model.get_child(0).set_motion(speed,false,true,distance<=1.2)
-		if str(enemy.get("species"))=="bear" and float(enemy.get("voice_left"))<=0: enemy.bear_voice()
+		if str(enemy.get("species")) in ["bear","armoured_polar_bear"] and float(enemy.get("voice_left"))<=0: enemy.bear_voice()
 	return true
 func _physics_process(delta: float) -> void:
 	elapsed+=delta

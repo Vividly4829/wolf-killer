@@ -20,6 +20,12 @@ func run_host() -> void:
 	for actor in army: ids.append(actor.get_instance_id())
 	probe.rpc_id(id,"command","replication",{"army":ids,"gringe":gringe.get_instance_id(),"boss":boss.get_instance_id(),"position":boss.position})
 	if not await wait_report("replication"): return
+	game.level=18; game.campaign.event="armoured_polar_bears"; game.campaign.launch_event()
+	var bears=game.nodes_in_group("campaign_threats").filter(func(a):return a.species=="armoured_polar_bear")
+	if not check(bears.size()==1 and not bears[0].get_meta("mission",false) and game.wave_total==quota,"level18 optional polar patrol leaves mission quota unchanged"): return
+	var polar=bears[0]; polar.set_physics_process(false); polar.ground_motion_speed=4
+	probe.rpc_id(id,"command","polar",{"id":polar.get_instance_id()})
+	if not await wait_report("polar"): return
 	game.coop.broadcast_seasonal_discovery(gringe.get_instance_id(),"gringe",gringe.position)
 	game.coop.broadcast_seasonal_discovery(gringe.get_instance_id(),"gringe",gringe.position)
 	probe.rpc_id(id,"command","music",{})
@@ -34,14 +40,20 @@ func run_host() -> void:
 	check(boss.health>0 and boss.health<2400,"main weapon-hit pipeline damages mounted boss without phantom vital instant kill")
 	probe.rpc_id(id,"command","boss_report",{})
 	if not await wait_report("boss_report"): return
+	game.coop.shooter=id
+	game.resolve_weapon_hit({"collider":polar.get_node("SteelArmor"),"position":polar.to_global(Vector3(.595,1.02,-.4))},polar.global_basis*Vector3.LEFT,game.WeaponCatalog.weapon(0),2)
+	game.coop.shooter=1
+	check(polar.health>0 and polar.health<520,"main weapon pipeline accepts polar armor collision and applies reduced damage")
+	probe.rpc_id(id,"command","polar_report",{})
+	if not await wait_report("polar_report"): return
 	gringe.health=5; gringe.reaction.hold_incapacitated()
 	check(game.rituals.eligible(gringe),"incapacitated Gringe qualifies for its own ritual")
 	game.rituals.give(id,"gringe")
 	check(is_equal_approx(game.rituals.factor("sprint_speed",id),1.1),"host applies Gringe sprint boon to the recipient")
 	probe.rpc_id(id,"command","perk",{})
 	if not await wait_report("perk"): return
-	gringe.damage(9999,true); boss.damage(9999,true)
-	probe.rpc_id(id,"command","death",{"gringe":gringe.get_instance_id(),"boss":boss.get_instance_id()})
+	gringe.damage(9999,true); boss.damage(9999,true); polar.damage(9999,true)
+	probe.rpc_id(id,"command","death",{"gringe":gringe.get_instance_id(),"boss":boss.get_instance_id(),"polar":polar.get_instance_id()})
 	if not await wait_report("death"): return
 	probe.rpc_id(id,"command","done",{})
 	await create_timer(.3).timeout
@@ -65,6 +77,12 @@ func run_guest() -> void:
 				var manager=Discovery.manager_for(game)
 				check(await wait_for(func():return manager.event_count==1,8),"one Gringe music event arrives despite duplicate reliable send")
 				check(manager.last_event.species=="gringe" and Discovery.CUES.gringe.get_length()>17,"guest selects original Gringe march")
+			"polar":
+				if not check(await wait_for(func():return game.coop.replicas.has(request.data.id),12),"polar bear arrives over ENet"): return
+				var polar=game.coop.replicas[request.data.id]
+				check(polar.get_script().resource_path=="res://scripts/armoured_polar_bear.gd" and polar.health==520 and polar.scale.is_equal_approx(Vector3.ONE*1.15),"polar type, health and anatomy scale replicate")
+				check(polar.has_node("SteelArmor") and polar.limbs.parts.size()==4,"polar replica retains armor and limb state")
+				check(await wait_for(func():return absf(polar.legs[0].rotation.x)>.01,4),"polar replica animates its gait from authoritative snapshot movement")
 			"gallop":
 				var boss=game.coop.replicas[request.data.id]
 				check(await wait_for(func():return boss.model.get_child(0).motion>7.9 and boss.model.get_child(0).attacking,8),"boss gallop speed and attack animation reach guest")
@@ -80,5 +98,13 @@ func run_guest() -> void:
 					check(game.shot_review.wildlife.visible and not game.shot_review.human.visible,"mounted boss selects custom wildlife X-ray rather than phantom human organs")
 			"death":
 				check(await wait_for(func():return game.coop.replicas[request.data.gringe].dead and game.coop.replicas[request.data.boss].dead,8),"Gringe and boss deaths synchronize")
+				check(await wait_for(func():return game.coop.replicas[request.data.polar].dead,8),"polar bear death synchronizes")
+			"polar_report":
+				check(await wait_for(func():return not game.shot_review.reports.is_empty() and game.shot_review.reports.back().species=="armoured_polar_bear",8),"polar armor hit report returns through real RPC")
+				if not game.shot_review.reports.is_empty():
+					var report: Dictionary=game.shot_review.reports.back()
+					check(report.get("armor_reduction",0)==.65 and report.entry.is_finite() and report.end.is_finite(),"remote report preserves armor reduction and complete trajectory")
+					game.shot_review._process(0)
+					check(game.shot_review.wildlife.visible and not game.shot_review.human.visible,"polar hit selects bear anatomy X-ray")
 			"done": return
 		probe.rpc_id(1,"report",request.stage,failures==before,{})

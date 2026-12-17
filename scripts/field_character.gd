@@ -2,6 +2,7 @@ extends Node3D
 ## Original frontier ranger silhouettes: leather dusters, worn armor and field gear.
 var beast:=false
 var costume:="ranger"
+var player_slot:=0 # Zero leaves non-player costumes unchanged.
 var coat_color:=Color("52645a")
 var joints: Dictionary={}
 var materials: Dictionary={}
@@ -60,8 +61,9 @@ func _ready() -> void:
 				segment(head,Vector3(side*(.16+tuft*.016),-.04-tuft*.035,.01),Vector3(side*.10,.04,-.03),0,.045,wool)
 	elif costume=="ranger":
 		oval(head,Vector3(0,-.08,-.085),Vector3(.10,.071,.075),leather)
-		oval(head,Vector3(0,.12,.012),Vector3(.151,.085,.143),shadow)
-		oval(head,Vector3(0,.083,-.035),Vector3(.157,.025,.164),wool)
+		if player_slot<=0:
+			oval(head,Vector3(0,.12,.012),Vector3(.151,.085,.143),shadow)
+			oval(head,Vector3(0,.083,-.035),Vector3(.157,.025,.164),wool)
 		oval(torso,Vector3(0,.655,0),Vector3(.15,.075,.16),trim)
 		segment(torso,Vector3(.11,.60,-.17),Vector3(.10,.34,-.19),.042,.04,trim)
 		oval(torso,Vector3(0,.27,.18),Vector3(.19,.23,.09),leather)
@@ -90,6 +92,9 @@ func _ready() -> void:
 			for finger in 4: segment(elbow,Vector3((finger-1.5)*.026,-.37,-.045),Vector3((finger-1.5)*.026,-.49,-.11),.010,0,trim)
 			for tuft in 3: segment(elbow,Vector3(side*.14,-.10-tuft*.08,.04),Vector3(0,-.04-tuft*.06,0),0,.055,wool)
 	if not beast and costume=="ranger": ranger_details(head,leather,dark,trim)
+	if player_slot>0:
+		var hat=preload("res://scripts/christmas_hat.gd").new(); hat.player_slot=player_slot
+		head.add_child(hat)
 	# Batch static detail within each joint; retain the articulated transforms.
 	preload("res://scripts/weapon_model_builder.gd").new()._merge_group(self)
 var seated := false
@@ -135,8 +140,9 @@ func ranger_details(head: Node3D,leather: Material,dark: Material,trim: Material
 	var duster:=mat("duster",coat_color.lerp(Color("725740"),.65))
 	var armor:=mat("armor",Color("54554d"))
 	var lens:=mat("goggle",Color("af8d50"))
-	oval(head,Vector3(0,.12,.005),Vector3(.245,.014,.215),leather)
-	oval(head,Vector3(0,.18,.018),Vector3(.14,.085,.133),duster)
+	if player_slot<=0:
+		oval(head,Vector3(0,.12,.005),Vector3(.245,.014,.215),leather)
+		oval(head,Vector3(0,.18,.018),Vector3(.14,.085,.133),duster)
 	oval(head,Vector3(0,-.06,-.123),Vector3(.095,.070,.052),duster)
 	for side in [-1,1]:
 		oval(head,Vector3(side*.063,.036,-.142),Vector3(.049,.033,.022),dark)

@@ -21,7 +21,7 @@ func species_name() -> String:
 	return "werewolf" if animal is IslandWolf and animal.werewolf else "wolf" if animal is IslandWolf else str(animal.get("species"))
 func pain_voice() -> void:
 	var species:=species_name()
-	var sound:= "wolf_hurt" if species in ["wolf","werewolf"] else "bear_growl" if species=="bear" else "hurt" if species=="creeper" else "gun_pain_1" if species in ["raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"] else species+"_hurt"
+	var sound:= "wolf_hurt" if species in ["wolf","werewolf"] else "bear_growl" if species in ["bear","armoured_polar_bear"] else "hurt" if species=="creeper" else "gun_pain_1" if species in ["raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"] else species+"_hurt"
 	animal.game.sounds.play_at(sound,animal.position,-7,randf_range(.92,1.08))
 	if animal.game.coop.active and not animal.game.coop.client(): animal.game.coop.broadcast_voice(sound,animal.position,-7,1.0)
 func show_health() -> void:
@@ -78,6 +78,7 @@ func _process(delta: float) -> void:
 		"goose","duck","mink": height=.25; width=.17
 		"crow": height=.30; width=.18
 		"moose": height=1.5; width=.55
+		"armoured_polar_bear": height=.9; width=.55
 		"rabbit": height=.40; width=.36
 		"wererabbit": height=.88; width=.79
 		"werewolf": height=1.3; width=.45
@@ -92,7 +93,7 @@ func _process(delta: float) -> void:
 	if not animal.model.transform.is_equal_approx(visual_pose): animal.model.transform=visual_pose
 	# Body collision and organ coordinates share exactly the visible fall pose.
 	for child in animal.get_children():
-		if child is Area3D and child.get_meta("hit_zone","") in ["body","head"]:
+		if child is Area3D and child.get_meta("hit_zone","") in ["body","head","armor"]:
 			if not areas.has(child): areas[child]=child.transform
 			var body_pose:Transform3D=pose*areas[child]
 			if not child.transform.is_equal_approx(body_pose): child.transform=body_pose

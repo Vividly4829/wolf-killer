@@ -22,13 +22,14 @@ static func species_icon(canvas: Control,species: String,p: Vector2,c: Color) ->
 		for side in [-1,1]:
 			canvas.draw_line(p,p+Vector2(side*5,-6),c,1.5)
 			canvas.draw_line(p+Vector2(side*3,-3),p+Vector2(side*6,-3),c,1.5)
-	elif species in ["wolf","werewolf","bear"]:
+	elif species in ["wolf","werewolf","bear","armoured_polar_bear"]:
 		canvas.draw_circle(p+Vector2(0,1),4,c)
 		for side in [-1,1]:
-			if species == "bear": canvas.draw_circle(p+Vector2(side*4,-3),2.5,c)
+			if species in ["bear","armoured_polar_bear"]: canvas.draw_circle(p+Vector2(side*4,-3),2.5,c)
 			else: canvas.draw_colored_polygon(PackedVector2Array([p+Vector2(side*2,-2),p+Vector2(side*5,-6),p+Vector2(side*5,1)]),c)
 		canvas.draw_circle(p+Vector2(0,3),1.5,Color("19212a"))
 		if species == "werewolf": canvas.draw_line(p+Vector2(-6,6),p+Vector2(6,6),c,2)
+		if species=="armoured_polar_bear": canvas.draw_rect(Rect2(p+Vector2(-5,-1),Vector2(10,4)),Color("9caebd"),false,1.5)
 	elif species=="headless_horseman":
 		ellipse(canvas,p+Vector2(0,2),Vector2(5,2.5),c)
 		canvas.draw_line(p+Vector2(3,2),p+Vector2(4,-3),c,2)
