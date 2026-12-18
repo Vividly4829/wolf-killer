@@ -59,14 +59,34 @@ def vertex_colors(obj):
         return tuple(pixels[at+i] for i in range(3))+(1,)
     return sample
 
+def marking(p):
+    x,y,z=abs(p.x),p.y,p.z
+    def spot(a,b,c,rx,ry,rz):
+        return exp(-((x-a)/rx)**2-((y-b)/ry)**2-((z-c)/rz)**2)
+    saddle=spot(.21,.66,3.06,.61,1.76,.49)
+    mantle=spot(.41,-1.04,2.86,.26,.58,.51)
+    orbit=spot(.30,-2.02,3.17,.104,.127,.069)
+    blaze=spot(.14,-1.99,3.33,.16,.26,.14)
+    cheek=spot(.374,-1.91,3.014,.24,.33,.114)
+    bib=spot(.22,-1.328,2.33,.46,.42,.55)
+    brow=spot(.31,-2.,3.256,.14,.19,.064)
+    sock=spot(.3,-.8,.58,.46,.56,.48)+spot(.3,2.09,.48,.46,.51,.48)
+    shadow=min(1.,.89*saddle+.69*mantle+orbit+.67*blaze)
+    pale=min(1.,cheek+.84*bib+.84*brow+.12*sock)
+    return (.48-.395*shadow+.44*pale,.48-.408*shadow+.377*pale,.48-.405*shadow+.264*pale,1.)
+
 def coat(obj,species):
     if not obj.vertex_groups:return
-    count=3450 if species=='wolf' else 2100 if species=='deer' else 1730
+    count=7700 if species=='wolf' else 2100 if species=='deer' else 1730
     length=max(obj.dimensions)*(.009 if species=='wolf' else .0046 if species=='deer' else .006)
     surface=obj.data.uv_layers.active
     source_uv={loop.vertex_index:surface.data[loop.index].uv.copy() for loop in obj.data.loops} if surface else {}
     strand_uv=[]
     sample=vertex_colors(obj);verts=[];faces=[];colors=[];weights=[];normals=[]
+    if species=='wolf':
+        attr=obj.data.color_attributes.new(name='Mantle',type='FLOAT_COLOR',domain='POINT')
+        for v in obj.data.vertices:attr.data[v.index].color=marking(v.co)
+        obj.data.color_attributes.active_color=attr
     for i in range(count):
         v=R.choice(obj.data.vertices)
         if not v.groups:continue
@@ -77,7 +97,13 @@ def coat(obj,species):
         side=normal.cross(flow).normalized();hair=length*R.uniform(.65,1.45);p=v.co+normal*length*.05
         if species=='wolf':
             names=[obj.vertex_groups[g.group].name.lower() for g in v.groups if g.weight>.24]
-            hair*=1.75 if any("neck" in name or "tail" in name for name in names) else .43 if any("head" in name or "leg" in name for name in names) else 1
+            hair*=2.45 if any("neck" in name or "tail" in name for name in names) else .43 if any("head" in name or "leg" in name for name in names) else 1
+            if v.co.z>3.46:
+                hair*=.13
+            elif -1.98<v.co.y<-.67 and v.co.z>2.12:
+                hair*=1.26
+                flow=(flow-Vector((0,0,.58))).normalized()
+            color=marking(v.co)
             flow=(flow+side*R.uniform(-.18,.18)).normalized()
         at=len(verts)
         glaze=R.uniform(.89,1.04)
@@ -128,8 +154,9 @@ for species,path in [('wolf','assets/wolf.glb'),('deer','assets/wildlife/deer.gl
             for vertex in obj.data.vertices:
                 x,y,z=vertex.co
                 def g(a,b,c,d):return exp(-((y-a)/c)**2-((z-b)/d)**2)
-                vertex.co.x=x*(1+.118*g(-.9,2.45,.52,.61)+.157*g(-1.71,3.11,.26,.18)-.059*g(-2.31,2.79,.24,.24))
-                vertex.co.z=z+.122*g(-.71,3.20,.49,.28)+.081*g(.917,1.889,.66,.33)
+                paw=exp(-((z-.124)/.16)**2)
+                vertex.co.x=x+(x-(.317 if x>0 else -.317))*paw*.49+x*(.136*g(-1.45,2.92,.35,.41)+.118*g(-.9,2.45,.52,.61)+.157*g(-1.71,3.11,.26,.18)-.059*g(-2.31,2.79,.24,.24))
+                vertex.co.z=z+.179*g(-1.62,3.76,.32,.143)+.051*g(-1.98,3.27,.14,.064)+.122*g(-.71,3.20,.49,.28)+.081*g(.917,1.889,.66,.33)
         for face in obj.data.polygons:face.use_smooth=True
         if obj.name.lower() not in ['eyes','horns']:coat(obj,species)
     print('PRESERVED',species,[(obj.name,[bone.name for bone in obj.data.bones]) for obj in bpy.context.scene.objects if obj.type=='ARMATURE'])

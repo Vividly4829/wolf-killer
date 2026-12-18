@@ -298,7 +298,7 @@ func _physics_process(delta: float) -> void:
 	if species in HUMANOIDS: model.get_child(0).set_motion(ground_motion_speed,false,alerted,species=="legionary" and cooldown>.85)
 	if is_instance_valid(target) and species in HUMANOIDS:
 		var direction:=target.position-position; rotation.y=lerp_angle(rotation.y,atan2(direction.x,direction.z),delta*8)
-	if model.has_meta("detailed_rig"): model.get_meta("detailed_rig").update_motion(ground_motion_speed,phase,false,holding_melee)
+	if model.has_meta("detailed_rig"): model.get_meta("detailed_rig").update_motion(ground_motion_speed,phase,false,false)
 	else:
 		for i in legs.size(): legs[i].rotation.x=sin(phase*(10 if alerted else 4)+i*PI)*(.24 if moving else 0)
 func shoot() -> void:

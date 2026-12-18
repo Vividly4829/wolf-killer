@@ -752,9 +752,8 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			node.update_motion()
 		if animal.type=="unicorn": node.apply_network_motion(float(animal.get("move",0)),float(animal.get("windup",0)),float(animal.get("charge",0)),float(animal.get("recovery",0)))
 		if animal.type in ["bear","armoured_polar_bear"] and not node.dead and node.reaction.down<=0:
-			node.phase+=.08
 			if node.model.has_meta("detailed_rig"):
-				node.model.get_meta("detailed_rig").update_motion(float(animal.get("move",0)),node.phase,false,animal.get("attack",false))
+				node.model.get_meta("detailed_rig").track_remote_bear(float(animal.get("move",0)),animal.get("attack",false))
 		if animal.type=="creeper":
 			node.apply_network_fuse(str(animal.get("creeper_state","idle")),float(animal.get("fuse_progress",0)))
 			node.model.get_child(0).set_motion(float(animal.get("move",0)),false,false,false)

@@ -1,8 +1,8 @@
-# Windows build — 0.5.0
+# Windows build — 0.5.1
 
 [WolfIsland-Windows-x64.zip](WolfIsland-Windows-x64.zip)
 
-Rainbow unicorns join the hunt on levels 8 through 29. Dodge sideways when the horn dips. New mounts, metalwork, uniforms, winter clothing and photographed surfaces are included. [Watch the animation reel](../../docs/media/Wolf-Island-0.5.0-bestiary.mp4).
+[Preview the updated wolves and bears](../../docs/media/Predators-0.5.1.mp4). Rainbow unicorns join the hunt on levels 8 through 29. Dodge sideways when the horn dips. New mounts, metalwork, uniforms, winter clothing and photographed surfaces are included. [Watch the animation reel](../../docs/media/Wolf-Island-0.5.0-bestiary.mp4).
 
 The executable archive is tracked with Git LFS. Use the [direct download](https://github.com/Vividly4829/wolf-killer/raw/refs/heads/main/releases/windows/WolfIsland-Windows-x64.zip) or run `git lfs pull` in a checkout. All source assets needed to build from scratch are in regular Git.
 

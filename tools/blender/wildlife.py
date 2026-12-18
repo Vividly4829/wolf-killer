@@ -113,7 +113,20 @@ def limb(root,code,hip,upper,lower,width,coat,paw_size,claws=False,hoof=False):
     foot=empty('Paw_'+code,(0,-lower,0),lower_joint); s=Sculpt()
     x,y,z=paw_size
     hull(s,[(-z*.6,x*.65,y*.65,y*.7),(-z*.25,x,y,y),(z*.5,x*.94,y*.72,y*.8),(z,x*.55,y*.33,y*.45)],'3b3028' if hoof else coat,n=20)
-    if hoof:
+    if claws:
+        # Fuse a broad carpus and heel into the metapodials before skinning.
+        finish(s,'FoundationFoot_'+code,foot)
+        s=Sculpt()
+        s.loft([(t*lower,rx,rz) for t,rx,rz in [(-.86,.115,.117),(-.64,.132,.146),(-.29,.151,.154),(.04,.158,.174),(.44,.183,.205),(.86,.204,.229),(1.23,.215,.226)]],coat,n=22)
+        finish(s,'FoundationCarpus_'+code,lower_joint)
+        s=Sculpt()
+        for i in range(5):
+            u=(i-2)/2
+            tx=u*x*.77
+            tip=z*(1.04-.17*u*u)
+            s.ball((tx,.067,tip-.074),(.049,.061,.092),coat,n=14,m=8)
+            s.pipe([(tx,.078,tip-.025),(tx,.076,tip+.018),(tx,.056,tip+.056),(tx,.019,tip+.074)],[.024,.019,.011,.001],'30251c',n=9)
+    elif hoof:
         s.pipe([(0,y*1.9,z*.2),(0,y*.8,z*.94),(0,.01,z*.98)],.009,'171817',n=6)
         for side in [-1,1]:s.ball((side*x*.58,y*.65,-z*.56),(x*.18,y*.35,z*.15),'292623')
     else:
@@ -332,9 +345,9 @@ def mammal(kind):
         eyes(s,.24,.012,.34,.083,'a6b568');s.ball((0,-.15,.47),(.075,.048,.032),'6f4e47',n=16,m=7)
         s.pipe([(0,-.19,.48),(0,-.25,.44)],.010,'231f1c',n=5)
     else:
-        hull(s,[(-.30,.10,.13,0),(-.16,.27,.29,.01),(.03,.29,.29,0),(.20,.23,.21,-.04),(.41,.17,.14,-.12),(.65 if polar else .56,.13,.09,-.11)],coat,28,650,.026)
-        s.ball((0,-.085,.66 if polar else .57),(.099,.066,.045),'19201f',n=20,m=10)
-        for side in [-1,1]:s.ball((side*.051,-.078,.698 if polar else .608),(.028,.014,.010),'080c0c',n=12,m=6)
+        hull(s,[(-.30,.10,.13,0),(-.16,.27,.29,.01),(.03,.326,.321,.012),(.156,.286,.272,.002),(.243,.227,.196,-.032),(.312,.193,.162,-.063),(.432,.165,.155,-.091),(.586 if polar else .516,.147,.13,-.099),(.65 if polar else .56,.113,.091,-.103)],coat,28,650,.026)
+        s.ball((0,-.085,.66 if polar else .57),(.117,.077,.062),'19201f',n=20,m=10)
+        for side in [-1,1]:s.ball((side*.051,-.078,.710 if polar else .620),(.034,.021,.013),'080c0c',n=12,m=6)
         s.pipe([(-.13,-.19,.38),(0,-.205,.60 if polar else .52),(.13,-.19,.38)],.006,dark,n=5)
     finish(s,'FaceAnatomy',head)
     if moose:
@@ -344,12 +357,12 @@ def mammal(kind):
             ear(head,'Ear_'+letter,(side*.27,.23,-.05),.46,.16,coat,'9c7570',side*.16)
             e=Sculpt();e.pipe([(0,.42,0),(side*.035,.61,-.02)],[.023,.001],dark,n=5);finish(e,'EarTuft_'+letter,bpy.data.objects['Ear_'+letter])
     else:
-        for side,letter in [(-1,'L'),(1,'R')]:ear(head,'Ear_'+letter,(side*.228,.172,-.012),.166,.108,coat,'726e61',side*.049)
+        for side,letter in [(-1,'L'),(1,'R')]:ear(head,'Ear_'+letter,(side*.208,.186,-.016),.156,.112,coat,'30211b',side*.058)
     for side,letter in [(-1,'L'),(1,'R')]:
         for front,z in [(False,-.70 if moose else -.63 if not cat else -.86),(True,.64 if moose else .59 if not cat else .56)]:
             if moose:hip=(side*.289,1.35,z);a=.68;b=.66;width=.135;paw=(.135,.07,.18)
             elif cat:hip=(side*.343,1.12,z);a=.53;b=.56;width=.22;paw=(.23,.12,.29)
-            else:hip=(side*.291,.83,z);a=.41;b=.398;width=.195;paw=(.21,.10,.29)
+            else:hip=(side*.291,.83,z);a=.41;b=.398;width=.231;paw=(.169,.112,.244)
             limb(root,letter+('F' if front else 'R'),hip,a,b,width,coat,paw,not moose and not cat,moose)
     tail=empty('Tail',(0,1.38 if cat else 1.54 if moose else .96,-1.05),body);s=Sculpt()
     if cat:
@@ -362,6 +375,9 @@ def mammal(kind):
     write(kind+'_detailed')
 
 if __name__=='__main__':
+    if '--bears' in __import__('sys').argv:
+        mammal('bear');mammal('polar_bear')
+        raise SystemExit(0)
     fur_map(OUT/'directional_nap.png')
     rabbit();rabbit(True);bird();bird(True)
     for kind in ['moose','bear','polar_bear','cat_silver','cat_black']:mammal(kind)

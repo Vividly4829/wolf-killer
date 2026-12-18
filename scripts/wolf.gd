@@ -569,7 +569,11 @@ void fragment() {
     vec3 fibre=texture(nap,UV*vec2(7.,11.)).rgb-.5;
     float mask=smoothstep(.12,.42,value);
     coat=mix(coat,source,mask*.34);
-    coat*=1.+mask*(fibre.r*.38+fibre.g*.23);
+    // Mantle, cheek, bib and sock pigments are attached to rest-space roots.
+    vec3 pigment=COLOR.rgb;
+    coat*=mix(vec3(1.),clamp(.17+pigment*1.53,vec3(.22),vec3(1.72)),mask);
+    coat*=1.+mask*(fibre.r*.55+fibre.g*.27);
+    coat=mix(coat,source,.32*(1.-mask));
     NORMAL=normalize(NORMAL+vec3(fibre.b*.17,0.,0.));
     RIM=.165*mask; RIM_TINT=.76;
     SPECULAR=mix(.52,.18,mask);
@@ -1446,30 +1450,36 @@ func _animate(velocity: float, attacking: bool) -> void:
 	var phase: float = _stride_angle + _phase
 	for side: String in ["L", "R"]:
 		var offset: float = 0.0 if side == "L" else PI
-		var lead:=phase+offset*(1.0-run*.87)
+		var lead:=phase+offset*(1.0-run*.73)
 		var fore:=sin(lead)*activity
-		var rear: float = sin(lead + PI + run*.38) * activity
+		var hind:=lead+PI+run*.63
+		var rear: float = sin(hind) * activity
+		var fold:=maxf(0.,-cos(lead))*activity
+		var hock:=maxf(0.,-cos(hind))*activity
 		var front_zone: String = "front_left" if side == "L" else "front_right"
 		var rear_zone: String = "rear_left" if side == "L" else "rear_right"
 		fore *= 1.0 - float(leg_injuries.get(front_zone, 0.0)) * 0.8
 		rear *= 1.0 - float(leg_injuries.get(rear_zone, 0.0)) * 0.8
-		_pose("FrontShoulder_"+side,fore*.121)
-		_pose("FrontLeg1_" + side, fore * (.35+.13*run))
-		_pose("FrontLeg2_" + side, maxf(0.0, -cos(lead)) * absf(activity) * (0.45+.23*run))
-		_pose("FrontLeg3_" + side, -fore * 0.13)
-		_pose("BackLeg1_" + side, rear * 0.38)
-		_pose("BackLeg2_" + side, -maxf(0.0, -rear) * 0.42)
-		_pose("BackLeg3_" + side, rear * 0.18)
-		_pose("FrontToe_"+side,-fore*.11)
-		_pose("BackToe_"+side,-rear*.13)
+		_pose("FrontShoulder_"+side,fore*.164-.058*fold)
+		_pose("FrontLeg1_" + side, fore * (.35+.17*run)-fold*.19)
+		_pose("FrontLeg2_" + side, fold*(.49+.31*run))
+		_pose("FrontLeg3_" + side, -fore*.23+fold*.28)
+		_pose("BackLeg1_" + side, rear*(.41+.16*run)+.19*hock)
+		_pose("BackLeg2_" + side, -.68*hock-.12*rear)
+		_pose("BackLeg3_" + side, hock*.54-rear*.12)
+		_pose("FrontToe_"+side,-fore*.31-.42*fold)
+		_pose("BackToe_"+side,-rear*.19-.21*hock)
 	_pose("Neck2",sin(phase*2-.41)*.038*activity+sin(_time*1.85)*.029)
 	_pose("Neck3",.037*cos(_time*2.24+_phase)*(1.-activity))
 	_pose("Neck1", sin(phase * 2.0) * 0.035 * activity + (-0.32 if behavior == "maul" else (0.10 if attacking else 0.0)))
 	_pose("Head", (-0.18 if behavior == "maul" else -0.10) + sin(_time * 16.0) * 0.07 if attacking else sin(_time * 1.2 + _phase) * 0.025 + sin(phase*2-.48)*.036*activity)
-	_pose("Jaw1", (0.40 + sin(_time * 16.0) * 0.16) if behavior == "maul" else (0.15 + sin(_time * 16.0) * 0.10 if attacking else 0.015))
+	_pose("Jaw1", (0.40 + sin(_time * 16.0) * 0.16) if behavior == "maul" else (0.15 + sin(_time * 16.0) * 0.10 if attacking else .015+activity*(.084+.04*sin(_time*7.3))))
 	for i: int in range(1, 5):
 		_pose("Tail%d" % i, sin(phase * 0.5 - float(i) * 0.5) * 0.06)
-	if not severed_legs.is_empty():
+	if severed_legs.is_empty():
+		model.position.y=size_scale*activity*(.017*sin(phase*2.-.52)+run*.031*sin(phase-.63))
+		model.rotation.z=.027*activity*cos(phase)*(1.-run*.71)
+	else:
 		model.position.y = (-0.08 + absf(sin(phase * 0.7)) * 0.025 * activity) * size_scale
 		model.rotation.z = (0.12 if severed_legs[0].ends_with("left") else -0.12) + sin(phase) * 0.035 * activity
 

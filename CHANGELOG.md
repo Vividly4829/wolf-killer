@@ -1,5 +1,11 @@
 # Wolf Island release notes
 
+## 0.5.1 — Wolves and bears
+
+- Reworked wolf markings, paws, neck ruff, running stride and jaw motion.
+- Rebuilt brown and polar bear wrists, toes, claws, ears and muzzle. The swipe now follows the attack windup and recovers between blows.
+- Animated remote bears between network updates.
+
 ## 0.5.0 — Island bestiary
 
 - Rebuilt animal skins, fur, feathers, armor and costume details in Blender. Updated gait, attack and recovery motion across the cast.

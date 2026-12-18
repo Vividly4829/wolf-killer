@@ -12,6 +12,25 @@ var drivers: Array[Node3D]=[]
 var motion_phase:=0.0
 var last_phase:=0.0
 var initialized:=false
+var swipe_time:=0.
+var swipe_weight:=0.
+var swipe_progress:=0.
+var remote_speed:=0.
+var remote_attack:=false
+
+func _ready() -> void:
+	set_process(false)
+
+func track_remote_bear(speed: float,attack: bool) -> void:
+	remote_speed=speed
+	remote_attack=attack
+	set_process(true)
+
+func _process(delta: float) -> void:
+	if not is_instance_valid(actor) or actor.dead or actor.reaction.down>0 or not actor.game.is_playing():return
+	actor.phase+=delta
+	update_motion(remote_speed,actor.phase,false,remote_attack)
+
 const CODES := ["LF","LR","RF","RR"]
 
 func build(owner_actor: Node3D,species: String,variant: int=0) -> void:
@@ -113,9 +132,16 @@ func update_motion(speed: float,phase: float,aquatic: bool=false,attack: bool=fa
 	var rabbit: bool=kind in ["rabbit","wererabbit"]
 	var bird: bool=kind in ["duck","goose"]
 	var ursine:=kind in ["bear","armoured_polar_bear"]
+	if ursine:
+		swipe_time=swipe_time+dt if attack else 0.
+		swipe_weight=move_toward(swipe_weight,1. if attack else 0.,dt*7.)
+		if attack:swipe_progress=smoothstep(.16,.55 if kind=="armoured_polar_bear" else .41,swipe_time)
+	var sweep:=swipe_progress*swipe_weight
 	var feline:=kind=="guardian_cat"
 	var cadence:=12.7 if rabbit else 4.3 if kind=="moose" else 8.2 if feline else 5.3 if ursine else 7.3
-	motion_phase+=dt*(cadence+minf(speed,8)*1.25)
+	var rhythm:=cadence+minf(speed,8)*1.25
+	if ursine:rhythm=TAU*speed/lerpf(1.51,2.89,smoothstep(1.6,6.,speed))
+	motion_phase+=dt*rhythm
 	var gallop:=smoothstep(2.7,5.65,speed)
 	var step:=sin(motion_phase)
 	var weight:=moving*(.022 if ursine else .012)
@@ -130,9 +156,11 @@ func update_motion(speed: float,phase: float,aquatic: bool=false,attack: bool=fa
 			joints.Spine.position.y=breathing+(.012*sin(phase*3.35) if aquatic else .017*absf(step)*moving)
 		if rabbit:
 			joints.Spine.rotation.x=sin(motion_phase-.7)*moving*.12
-		if ursine and attack:
-			joints.Spine.rotation.z=-.131
-			joints.Spine.rotation.y=.153
+		if ursine:
+			joints.Spine.position.y+=.031*moving*sin(2.*motion_phase-.73)+.073*swipe_weight
+			joints.Spine.rotation.x+=.039*moving*sin(2.*motion_phase-.21)-.14*swipe_weight+.21*sweep
+			joints.Spine.rotation.z+=-.108*swipe_weight+.17*sweep
+			joints.Spine.rotation.y+=.15*swipe_weight-.32*sweep
 	if joints.has("Head"):
 		joints.Head.rotation.x=sin(motion_phase)*moving*.035+sin(phase*.8)*.012
 		joints.Head.rotation.y=sin(phase*.65)*.035*(1-moving)
@@ -141,7 +169,8 @@ func update_motion(speed: float,phase: float,aquatic: bool=false,attack: bool=fa
 			joints.Head.rotation.y+=.095*sin(phase*1.7)*(1.-moving)
 			joints.Head.rotation.x+=.033*sin(phase*12.4)
 		elif ursine:
-			joints.Head.rotation.y+=.09*step*moving
+			joints.Head.rotation.y+=.048*step*moving+.12*sweep
+			joints.Head.rotation.z=-.024*step*moving
 			joints.Head.rotation.x+=.065*absf(step)*moving
 		elif kind=="moose":
 			joints.Head.rotation.x+=.17*pow(maxf(0.,sin(phase*.67)),3)*(1.-moving)-.082*gallop
@@ -173,6 +202,18 @@ func update_motion(speed: float,phase: float,aquatic: bool=false,attack: bool=fa
 				joints[joint_name].rotation.x+=.45*maxf(0,-step)*moving
 				joints["LowerLeg_"+code].rotation.x-=.72*maxf(0,-step)*moving
 		if joints.has("Paw_"+code): joints["Paw_"+code].rotation.x=-cycle*amplitude*.3
+		if ursine:
+			# The foot sweeps backwards under load, then flexes and clears the ground.
+			var swing:=maxf(0.,-cos(motion_phase+offset))*moving
+			var reach:=cycle*moving*lerpf(.49,.78,gallop)
+			var compression:=moving*(.055+.135*maxf(0.,cos(motion_phase+offset)))
+			var flex:=(compression+swing*.81)*(1. if front else -1.)
+			var rake:=swipe_weight if code=="RF" else 0.
+			var strike:=sweep if code=="RF" else 0.
+			joints[joint_name].rotation.x=reach-.49*flex-1.32*rake+.91*strike
+			joints[joint_name].rotation.z=.53*rake-.82*strike
+			joints["LowerLeg_"+code].rotation.x=flex+.65*rake-.93*strike
+			joints["Paw_"+code].rotation.x=-reach-.48*flex+.36*swing+.54*rake-.62*strike
 		var zone: String=("left_leg" if code.begins_with("L") else "right_leg") if bird else ("front" if front else "rear")+("_left_leg" if code.begins_with("L") else "_right_leg")
 		if anchors.has(zone): anchors[zone].rotation.x=cycle*moving*(.35 if rabbit else .5 if kind=="moose" else .24)
 		if aquatic and bird: joints[joint_name].rotation.x=sin(motion_phase+offset)*.22

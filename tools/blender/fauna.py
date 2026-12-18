@@ -142,6 +142,13 @@ def shade(kind,co,normal,color):
         blend(.75*patch(.151,.286,.113,.182),'623c29')
     if kind=='goose':
         blend(.6*patch(.15,.29,.22,.14),'bab4aa')
+    if kind in ('bear','polar_bear'):
+        polar=kind=='polar_bear'
+        blend(.76*patch(1.132,1.215,.087,.057)*exp(-((x-.16)/.086)**2),'695648' if polar else '201712')
+        blend(.72*patch(1.098,1.292,.119,.053)*exp(-((x-.162)/.097)**2),'d7c8ac' if polar else '926e49')
+        blend(.8*patch(1.363,.906,.177,.027),'372922')
+        blend(.69*patch(.76,.614,.44,.297),'b4a795' if polar else '241d19')
+        blend(.41*patch(-.62,.41,.52,.282),'baa78d' if polar else '201612')
     if kind=='bear':
         blend(.86*patch(1.395,1.015,.239,.145),'ae845c')
         blend(.43*patch(.341,1.459,.447,.203),'a48762')
@@ -177,7 +184,7 @@ def orbital_detail(kind,body,details):
     # Locate the socket *on the final sculpt*, avoiding buried eyes when the
     # cheekbone or supraorbital ridge has changed shape during remeshing.
     profile={'werewolf':(.121,.843,.962,.039,.52),'moose':(.13,1.186,1.985,.034,.83),
-             'bear':(.119,1.025,1.19,.029,.67),'polar_bear':(.119,1.025,1.19,.029,.67),
+             'bear':(.157,1.125,1.215,.034,.65),'polar_bear':(.157,1.125,1.215,.034,.65),
              'reindeer':(.09,.6,.6*1.9,.018,.83)}
     if kind not in profile:return
     x,z,y,r,slant=profile[kind]
@@ -251,13 +258,13 @@ def bind(kind):
     source=[v.groups[0].group for v in obj.data.vertices]
     colors=[Vector(c.color_srgb[:3]) for c in obj.data.color_attributes['Color'].data]
     size=max(obj.dimensions)
-    pitch=size/131
+    pitch=size/(178 if 'bear' in kind else 131)
     mod=obj.modifiers.new('Fused anatomy','REMESH');mod.mode='VOXEL';mod.voxel_size=pitch;mod.use_smooth_shade=True
     bpy.ops.object.modifier_apply(modifier=mod.name)
     mod=obj.modifiers.new('Fascia','SMOOTH');mod.iterations=4;mod.factor=.78
     bpy.ops.object.modifier_apply(modifier=mod.name)
     mod=obj.modifiers.new('Near silhouette','DECIMATE')
-    budget=7300 if kind in ['reindeer','duck','goose'] else 17600 if kind in ['moose','bear','polar_bear','werewolf'] else 11400
+    budget=25400 if 'bear' in kind else 7300 if kind in ['reindeer','duck','goose'] else 17600 if kind in ['moose','bear','polar_bear','werewolf'] else 11400
     mod.ratio=min(1,budget/(2*len(obj.data.polygons)));mod.use_collapse_triangulate=True
     bpy.ops.object.modifier_apply(modifier=mod.name)
     obj.vertex_groups.clear()
@@ -281,7 +288,7 @@ def bind(kind):
     # Guard hairs grow from the final surface, inheriting the *smoothed* weights.
     rng=random.Random(378)
     hair=Sculpt();normals=[];roots=[]
-    total=510 if kind in ['reindeer','duck','goose'] else 3700 if kind in ['bear','polar_bear','werewolf'] else 2240
+    total=10200 if 'bear' in kind else 510 if kind in ['reindeer','duck','goose'] else 3700 if kind in ['bear','polar_bear','werewolf'] else 2240
     for _ in range(total):
         v=rng.choice(obj.data.vertices);n=v.normal.normalized();p=v.co
         if n.length<.95:continue
@@ -289,6 +296,9 @@ def bind(kind):
         flow=(flow-n*n.dot(flow)).normalized()
         right=n.cross(flow)
         h=pitch*rng.uniform(.73,2.43)*(.48 if -p.y>size*.37 else 1.)
+        if 'bear' in kind:
+            h*=1.05 if -p.y>1.06 or p.z<.26 else 2.07
+            flow=(flow+right*rng.uniform(-.28,.28)).normalized()
         color=Vector(paint.data[v.index].color_srgb[:3])*rng.uniform(.73,1.22)
         ids=[]
         for dx,dy,dz,light in [(-.109,0,-.034,.81),(.109,0,-.034,.81),(rng.uniform(-.161,.161),1,.36,1.12)]:
