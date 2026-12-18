@@ -262,10 +262,10 @@ func run() -> void:
 	host.kill_board.mark(second, "TEST MUSKET", 2)
 	second.damage(10000, true)
 	await process_frame; sync()
-	check(second.dead and host.progress.money == first_wallet + 35 and guest.progress.money == second_wallet + 35, "Pumpkin kill pays each split hunter exactly 35 credits")
+	check(second.dead and host.progress.money == first_wallet and guest.progress.money == second_wallet + 35, "Pumpkin kill pays only the split-screen shooter exactly 35 credits")
 	check(host.kill_board.rows.get(2, {}).get("species", {}).get("pumpkin_man", 0) == 1 and guest.kill_board.rows == host.kill_board.rows, "Pumpkin kill credit belongs to the shooter in both hunt ledgers")
 	second.damage(10000, true); await process_frame
-	check(host.progress.money == first_wallet + 35 and guest.progress.money == second_wallet + 35, "Repeated damage to the dead pumpkin cannot pay again")
+	check(host.progress.money == first_wallet and guest.progress.money == second_wallet + 35, "Repeated damage to the dead pumpkin cannot pay again")
 	var sacrifice: Node3D = pumpkins[0]
 	sacrifice.health = sacrifice.max_health * .05; sacrifice.reaction.hold_incapacitated()
 	check(host.rituals.start(2, sacrifice.get_instance_id()), "Guest can begin a real ritual on the weakened pumpkin")

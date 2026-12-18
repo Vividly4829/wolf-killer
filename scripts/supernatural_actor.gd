@@ -13,6 +13,13 @@ var flight_left:=0.0
 var flight_aim:=Vector3.ZERO
 var dive_direction:=Vector3.ZERO
 var dive_hit:=false
+const CHASE_SPEED:=22.0
+const DIVE_SPEED:=32.0
+const DIVE_DAMAGE:=65.0
+const WINDUP_TIME:=.85
+const TRACK_TIME:=.25
+var track_start:=Vector3.ZERO
+var aim_locked:=false
 var retreat_goal:=Vector3.ZERO
 var landing_goal:=Vector3.INF
 var flight_nav:=preload("res://scripts/flight_navigation.gd").new()
@@ -114,18 +121,26 @@ func fly(delta: float) -> void:
 	var hunter: Vector3=target.position if valid_hunter(target) else home
 	var ceiling:=hunter.y+18
 	if not valid_hunter(target) and flight_state!="recover":
-		flight_nav.steer(home,4,delta,home.y+12)
+		if get_meta("round_angel",false):
+			var patrol:=home+Vector3(cos(flight_phase),0,sin(flight_phase))*11.0
+			flight_nav.steer(patrol,CHASE_SPEED,delta,home.y+6)
+			flight_nav.turn_toward(patrol-position,delta,5)
+		else: flight_nav.steer(home,4,delta,home.y+12)
 		flight_motion_speed=position.distance_to(before)/maxf(delta,.001)
 		update_flight_visual(); return
 	match flight_state:
 		"windup":
 			flight_left-=delta
-			if flight_nav.safe_fraction(position,flight_aim)<.999: start_flight_retreat()
-			elif flight_left<=0: flight_state="dive"; flight_left=position.distance_to(flight_aim)/7.4+.35
+			if not aim_locked and flight_left<=WINDUP_TIME-TRACK_TIME:
+				if not lock_intercept():
+					start_flight_retreat()
+			if flight_state=="windup" and flight_left<=0:
+				flight_state="dive"
+				flight_left=position.distance_to(flight_aim)/DIVE_SPEED+.12
 		"dive":
 			var dive_start:=position
-			var fraction:=flight_nav.move_safely(position+dive_direction*7.4*delta)
-			flight_motion_speed=7.4
+			var fraction:=flight_nav.move_safely(position+dive_direction*minf(DIVE_SPEED*delta,position.distance_to(flight_aim)+.65))
+			flight_motion_speed=DIVE_SPEED
 			try_dive_hit(dive_start,position)
 			flight_left-=delta
 			if dive_hit or fraction<.999 or flight_left<=0 or (position-flight_aim).dot(dive_direction)>.6: start_flight_retreat()
@@ -138,7 +153,7 @@ func fly(delta: float) -> void:
 			var away:=position-hunter; away.y=0
 			if away.length()<.1: away=Vector3.RIGHT
 			var destination:=hunter+away.normalized()*7+Vector3.UP*5
-			if flight_nav.steer(destination,5.2,delta,ceiling): flight_motion_speed=5.2
+			if flight_nav.steer(destination,CHASE_SPEED,delta,ceiling): flight_motion_speed=CHASE_SPEED
 			flight_nav.turn_toward(hunter-position,delta,5)
 			if cooldown<=0 and position.distance_to(hunter)<11 and position.y>hunter.y+2:
 				begin_dive_warning(target)
@@ -149,8 +164,37 @@ func begin_dive_warning(hunter: Node3D) -> bool:
 	var aim:=hunter.position+Vector3.UP*.3
 	if flight_nav.safe_fraction(position,aim)<.999 or not visible_to(hunter.position): return false
 	target=hunter; flight_aim=aim; dive_direction=(aim-position).normalized()
-	flight_state="windup"; flight_left=1.0; dive_hit=false; flight_motion_speed=0
+	track_start=hunter.position
+	aim_locked=false
+	flight_state="windup"; flight_left=WINDUP_TIME; dive_hit=false; flight_motion_speed=0
 	flight_nav.turn_toward(dive_direction,1,5); return true
+func lock_intercept() -> bool:
+	if not valid_hunter(target) or not visible_to(target.position): return false
+	# Measure real displacement on the host, including remote hunters. Solve
+	# |offset + velocity*t| = speed*t once. No steering after the warning.
+	var velocity: Vector3=(target.position-track_start)/maxf(.01,WINDUP_TIME-flight_left)
+	velocity.y=0
+	velocity=velocity.limit_length(CHASE_SPEED)
+	var offset: Vector3=target.position+Vector3.UP*.30+velocity*maxf(0,flight_left)-position
+	var closing:=DIVE_SPEED*DIVE_SPEED-velocity.length_squared()
+	var projection:=offset.dot(velocity)
+	var travel: float=(projection+sqrt(projection*projection+closing*offset.length_squared()))/closing
+	flight_aim=position+offset+velocity*travel
+	# Aim at the predicted ground height on slopes. Keep a jump dodgeable.
+	var terrain=game.world.get("nav")
+	if terrain and velocity.length_squared()>1.0:
+		var floor_y: float=terrain.height_at(flight_aim.x,flight_aim.z)
+		if is_finite(floor_y): flight_aim.y=floor_y+.30
+	if game.world.is_mob_excluded(flight_aim) or flight_nav.safe_fraction(position,flight_aim)<.999: return false
+	dive_direction=position.direction_to(flight_aim)
+	aim_locked=true
+	flight_nav.turn_toward(dive_direction,1,5)
+	if target==game.player:
+		if game.has_method("show_notice"): game.show_notice("ANGEL DIVING / Sidestep now!",.75)
+	elif game.coop.active:
+		game.coop.send_to(target.peer_id,"angel_dive_warning",[game.coop.generation])
+	return true
+
 func try_dive_hit(from: Vector3,to: Vector3) -> void:
 	if dive_hit or not valid_hunter(target) or game.coop.client(): return
 	var chest: Vector3=target.position+Vector3.UP
@@ -158,7 +202,7 @@ func try_dive_hit(from: Vector3,to: Vector3) -> void:
 	if closest.distance_to(chest)>.85: return
 	var ray:=PhysicsRayQueryParameters3D.create(from+Vector3.UP,chest,1); ray.hit_from_inside=true
 	if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): return
-	dive_hit=true; strike(target,30)
+	dive_hit=true; strike(target,DIVE_DAMAGE)
 func start_flight_retreat() -> void:
 	flight_state="recover"; flight_left=3.2; cooldown=3.2
 	var hunter: Vector3=target.position if is_instance_valid(target) else flight_aim
@@ -205,8 +249,8 @@ func damage(amount: float,reward_hunter: bool=false) -> void:
 	if species=="angel" and (dead or reaction.incapacitated() or reaction.down>0):
 		flight_state="grounded"; flight_motion_speed=0; update_flight_visual()
 	if dead and not was_dead and paid:
-		if species=="angel": game.rituals.give(maxi(1,marked_peer),"angel")
-		else: game.coop.award(500)
+		if species=="angel":
+			if not get_meta("sacrificed",false): game.rituals.give(maxi(1,marked_peer),"angel")
 
 func _process(delta: float) -> void:
 	if is_instance_valid(pepperbox): pepperbox.visible=alerted and not dead and not reaction.incapacitated()

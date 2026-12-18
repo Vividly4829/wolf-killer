@@ -36,7 +36,9 @@ class Effects extends RefCounted:
 	var kills:=0
 	func blood_burst(_point: Vector3,_direction: Vector3,_amount: float) -> void: pass
 	func blood_pool(_point: Vector3,_size: float) -> void: pass
-	func killed(_animal: Node3D,_amount: int) -> void: kills+=1
+	func killed(animal: Node3D,amount: int) -> void:
+		kills+=1
+		animal.game.coop.award(amount)
 	func animal_killed(_animal: Node3D,_paid: bool) -> void: kills+=1
 class Game extends Node3D:
 	var player:=Hunter.new()
@@ -108,6 +110,24 @@ func run() -> void:
 		actor.queue_free(); await process_frame
 		for bolt in game.nodes_in_group("enemy_bolts"): bolt.queue_free()
 		await process_frame
+	for pace in [6.075,11.5,20.6]:
+		for dodge in [false,true]:
+			game.player.position=Vector3.ZERO
+			var attacker=flyer(game,"angel",Vector3(0,6,-24))
+			var hp: float=game.health
+			var signaled:=false
+			for step in 1200:
+				if attacker.aim_locked: signaled=true
+				var direction:=Vector3.RIGHT if dodge and signaled else Vector3.BACK
+				game.player.position+=direction*float(pace)/60.0
+				attacker._physics_process(1./60)
+				if attacker.flight_state=="recover": break
+			print("Angel trial ",pace," dodge ",dodge," damage ",hp-game.health)
+			check(signaled and attacker.flight_state=="recover","Angel catches sprint and commits to a dive")
+			check(hp-game.health==(0.0 if dodge else 195.0),"Locked dive hits straight sprint once and misses sidestep")
+			attacker.queue_free()
+			await process_frame
+	game.player.position=Vector3.ZERO
 	var zombie=flyer(game,"zombie",Vector3.ZERO)
 	game.player.position=Vector3(0,0,120)
 	check(zombie.choose_target()==null,"alerted seasonal ground mob cannot track a distant unseen hunter forever")
@@ -126,7 +146,7 @@ func run() -> void:
 	blind=wall(game,Vector3(0,4,-5),Vector3(10,8,.2))
 	await physics_frame; await physics_frame
 	gift._physics_process(.2)
-	check(game.health==shot_hp-16,"released present can hit after Santa dies behind different cover")
+	check(game.health==shot_hp-48,"released present can hit after Santa dies behind different cover")
 	gift=preload("res://scripts/present_projectile.gd").new(); gift.attacker=santa; gift.game=game; gift.power=16
 	game.add_child(gift); gift.set_physics_process(false); gift.position=Vector3(75,1,-1); gift.velocity=Vector3.BACK*8
 	game.player.position=Vector3(75,0,0); shot_hp=game.health; gift._physics_process(.2)

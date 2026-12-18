@@ -87,7 +87,7 @@ func launch(original: Node,count: int = 2,resume: bool = false,host_online: bool
 		game.hud.scale=Vector2.ONE*menu_scale; game.hud.position=Vector2((1280-1280*menu_scale)*.5,0)
 		var canvas:=CanvasLayer.new(); game.add_child(canvas)
 		var compact=load("res://scripts/split_hud.gd").new(); compact.game=game; compact.tick=.05*index/player_count; canvas.add_child(compact)
-		game.shot_review.reparent(compact); game.shot_review.scale=Vector2.ONE*.65; game.shot_review.position=Vector2(1005,125)
+		game.shot_review.reparent(compact, false)
 	var peers: Array = games.map(func(game): return game.coop)
 	for index in player_count: games[index].coop.setup_local(peers,index+1)
 	for index in range(1,player_count):

@@ -61,6 +61,10 @@ func choose_target() -> Node3D:
 		if d<distance and ((d<sight and visible_to(candidate.position)) or d<minf(8,noise*12)):
 			nearest=candidate; distance=d
 	if is_instance_valid(nearest): memory=nearest.position; memory_left=8
+	elif is_instance_valid(target) and not valid_hunter(target):
+		# Abandon the last pursuit route as soon as its hunter reaches shelter.
+		memory_left=0
+		clear_ground_path()
 	return nearest
 func _physics_process(delta: float) -> void:
 	if game.coop.client() or not game.is_playing(): return
@@ -110,6 +114,7 @@ func walk(delta: float) -> void:
 	var reach:=2.7 if species=="troll" else 1.8
 	var planted:=attack_windup>0
 	if planted:
+		follow_through(melee_target,minf(delta,attack_windup))
 		attack_windup=maxf(0,attack_windup-delta)
 		if attack_windup<=0:
 			if target==melee_target and valid_hunter(target) and distance<reach and visible_to(target.position):
@@ -118,6 +123,7 @@ func walk(delta: float) -> void:
 			cooldown={"troll":2.35,"sinterklaas":.52 if combo_index%2 else 2.1,"zombie":1.45,"piet":.34 if combo_index%3 else 2.3}.get(species,1.8)
 	elif cooldown<=0 and warning<=0 and distance<reach and visible_to(target.position):
 		attack_windup={"troll":.85,"sinterklaas":.56,"zombie":.66,"piet":.32}.get(species,.5)
+		commit_step(target)
 		melee_target=target; cooldown=attack_windup; planted=true
 	if not planted and warning<=0 and distance>reach*.70:
 		update_ground_path(intercept_goal(target.position),delta); move_ground_path(float(SPEEDS[species])*(1.54 if species=="zombie" and distance<4 else 1.0),delta)

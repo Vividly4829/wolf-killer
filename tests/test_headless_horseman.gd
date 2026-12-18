@@ -12,7 +12,7 @@ func run() -> void:
 	var catalog=preload("res://scripts/campaign_catalog.gd")
 	for hunters in range(1,5):
 		var job: Dictionary=catalog.wave(30,hunters)
-		check(job.get("defense",false) and catalog.total(job)==3,"three-wave finale for %d hunters"%hunters)
+		check(job.get("defense",false) and catalog.total(job)==1,"single-wave finale for %d hunters"%hunters)
 	var game=Fixtures.Game.new(); root.add_child(game)
 	barrier(game,Vector3(0,-.5,0),Vector3(200,1,200))
 	var boss=preload("res://scripts/headless_horseman.gd").new(); boss.game=game; game.add_child(boss)
@@ -35,14 +35,14 @@ func run() -> void:
 	check(game.health==100 and boss.recovery_left>0,"sidestep avoids boss attack and produces recovery opening")
 	game.player.position=Vector3.ZERO; boss.position=Vector3(0,0,-4); boss.recovery_left=0
 	boss.begin_rush_warning(game.player); boss._physics_process(1.41); boss._physics_process(.5)
-	check(game.health==68 and boss.rush_hit,"mounted contact deals 32 damage once")
+	check(game.health==4 and boss.rush_hit,"mounted contact deals 96 damage once")
 	boss.try_swept_hit(Vector3(0,0,-1),Vector3(0,0,1))
-	check(game.health==68,"repeat contact cannot double-hit a hunter")
+	check(game.health==4,"repeat contact cannot double-hit a hunter")
 	var wall:=barrier(game,Vector3(0,1.7,-2),Vector3(10,3.4,.1))
 	await physics_frame; await physics_frame
 	boss.position=Vector3(0,0,-6); boss.attack_victim=game.player; boss.rush_direction=Vector3.BACK; boss.rush_left=10; boss.rush_hit=false
 	boss.advance_rush(1)
-	check(boss.position.z< -3.4 and game.health==68 and boss.rush_left==0,"whole mounted body stops at a wall even during long physics frame")
+	check(boss.position.z< -3.4 and game.health==4 and boss.rush_left==0,"whole mounted body stops at a wall even during long physics frame")
 	wall.queue_free(); await physics_frame
 	boss.position=Vector3(0,0,-4); boss.recovery_left=0; boss.begin_rush_warning(game.player)
 	game.player.position.x=71; boss._physics_process(.1)

@@ -14,7 +14,7 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.5.8"
+VERSION = "0.5.9"
 
 
 def sha256(path):
@@ -73,8 +73,8 @@ def main():
         "HOST LAN / VPN lets a friend on your private network join by IP (UDP 27896).\n"
         "Cloudflare downloads a verified helper on first use and allows 30 minutes for DNS.\n"
         "Progress is in %APPDATA%\\Wolf Island, outside this folder.\n"
-        "New runs reset money and powers. Death removes half of total power stacks.\n"
-        "Death also removes half your weapon copies. The starter is protected.\n"
+        "New runs clear powers. Credits reset only after beating level 30. Death removes half of total power stacks.\n"
+        "Teammate rescue restores all weapons and ammo for free. Otherwise you lose half your weapons. Your starter is protected.\nOnly the killer earns a mob bounty. Mission bonuses are shared.\n"
         f"Install version {VERSION} on every PC for compatible multiplayer updates.\n"
         "This build is unsigned. Source: https://github.com/Vividly4829/wolf-killer\n",
         encoding="utf-8",

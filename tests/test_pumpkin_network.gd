@@ -46,7 +46,7 @@ func run_host() -> void:
 	if not await wait_report("sacrifice"): return
 	check(pumpkin.dead and game.rituals.count("pumpkin_man",id)==1 and is_equal_approx(game.rituals.factor("bandage",id),.75),"host grants distinct pumpkin bandaging perk")
 	await process_frame
-	check(game.progress.money==before_money+35 and game.coop.reward_serial==before_rewards+1,"pumpkin sacrifice pays standard kill reward exactly once")
+	check(game.progress.money==before_money and game.coop.reward_serial==before_rewards+1,"guest sacrifice issues one bounty without paying the host")
 	var slot: int=int(game.coop.slots[id])+1
 	check(game.kill_board.rows.get(slot,{}).get("species",{}).get("pumpkin_man",0)==1,"pumpkin kill is recorded for the guest in hunt ledger")
 	pumpkin.damage(9999,true)

@@ -17,7 +17,7 @@ func run() -> void:
 		check(game.health==100,kind+" cannot turn a committed attack around")
 		mob.begin_swing()
 		mob.finish_swing(.7)
-		check(game.health==100-{"bear":36,"armoured_polar_bear":43,"legionary":26}[kind],kind+" connects against a stationary target")
+		check(game.health==100-{"bear":108,"armoured_polar_bear":129,"legionary":78}[kind],kind+" connects against a stationary target")
 		check(mob.cooldown>1.5,kind+" leaves an opening after its sequence")
 		mob.flank_rank=-1
 		var destination: Vector3=mob.position+Vector3.RIGHT*8

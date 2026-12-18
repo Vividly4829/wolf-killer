@@ -216,7 +216,7 @@ func defend_against(enemy: Node3D,delta: float) -> bool:
 	else:
 		var cooldown: float=float(enemy.get_meta("cat_attack_left",0))-delta
 		if cooldown<=0:
-			var damage: float=enemy.bite_damage if enemy is IslandWolf else (36.0 if str(enemy.get("species")) in ["bear","armoured_polar_bear","moose"] else 24.0)
+			var damage: float=enemy.bite_damage if enemy is IslandWolf else (36.0 if str(enemy.get("species")) in ["bear","armoured_polar_bear","moose"] else 24.0)*preload("res://scripts/mob_damage.gd").SCALE
 			hurt(cat,damage); cooldown=1.5
 		enemy.set_meta("cat_attack_left",cooldown)
 	var velocity: Vector3=(enemy.position-before)/maxf(.001,delta)
@@ -275,9 +275,7 @@ func _physics_process(delta: float) -> void:
 func swipe(cat: Dictionary,target: Node3D) -> void:
 	if game.coop.client() or cat.hp<=0 or cat.cooldown>0 or not hostile(target): return
 	cat.cooldown=1.1; cat.swipe=.38; cat.node.attacking=.38
-	game.kill_board.mark(target,"GUARDIAN CAT",1)
-	if target is IslandWolf: target.damage(SWIPE_DAMAGE)
-	else: target.damage(SWIPE_DAMAGE,true)
+	preload("res://scripts/mob_damage.gd").uncredited_hit(game,target,SWIPE_DAMAGE)
 	game.gore.blood_burst(target.position+Vector3.UP,(target.position-cat.p).normalized(),.6)
 func snapshot() -> Array:
 	var result: Array=[]

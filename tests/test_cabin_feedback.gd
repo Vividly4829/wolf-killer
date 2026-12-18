@@ -20,7 +20,7 @@ func run() -> void:
 	check(legacy.money==0,"new hunter starts with zero credits")
 	var cfg:=ConfigFile.new(); cfg.set_value("progress","money",30); cfg.save(legacy.save_path)
 	legacy.load_progress()
-	check(legacy.money==0,"legacy wallet is cleared by the one-time expedition reset migration")
+	check(legacy.money==30,"legacy balance survives loading")
 	legacy.money=12; legacy.save_progress(); legacy.load_progress()
 	check(legacy.money==12,"earned credits survive later loads without repeating the migration")
 	var game=preload("res://scripts/main.gd").new()

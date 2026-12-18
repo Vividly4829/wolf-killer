@@ -42,13 +42,35 @@ func run() -> void:
 		host._process(2.5)
 	check(host.player.bleeding_rate==0,"Bandage still completes treatment")
 	host.level=30; host.intermission=true; host.begin_wave(); freeze(host)
-	check(host.campaign.job.get("defense",false) and host.wave_total==3,"Four-player finale is a defense")
+	check(host.campaign.job.get("defense",false) and host.wave_total==1,"Four-player finale is a defense")
 	host.campaign._process(7)
 	freeze(host)
 	var attacker=host.campaign.defense.attackers[0]
 	host.coop.clock+=1; host.coop._process(.1)
 	check(guest.coop.replicas.has(attacker.get_instance_id()),"Defense attacker replicated")
 	check(guest.campaign.objective_text()==host.campaign.objective_text(),"Same wave and remaining count on guest")
+	var old_epoch: int=host.coop.generation
+	guest._apply_health_damage(10000)
+	var inventory: Array=guest.progress.owned.duplicate()
+	var angels: int=0
+	for mob in host.campaign.defense.attackers:
+		if mob.get_meta("round_angel",false):
+			angels+=1
+			check(guest.coop.replicas.has(mob.get_instance_id()),"Round angel replicated to guest")
+		mob.damage(100000)
+	check(angels==1,"One shared angel for four hunters")
+	# Regrouping must not transfer host kill credits to the guest.
+	var funds: int=guest.progress.money
+	host.campaign._process(.1)
+	check(host.campaign.job_ready() and host.campaign.defense.countdown==0,"Single assault completes the objective")
+	var seats: Array[Vector3]=[]
+	for seat in session.games:
+		check(seat.mode=="playing" and seat.health==seat.maximum_health() and seat.is_player_safe(),"All hunters regroup inside at full health")
+		check(not seats.has(seat.player.position),"Separate respawn slots")
+		seats.append(seat.player.position)
+	check(guest.progress.money==funds and guest.progress.owned==inventory,"Free defense respawn preserves post-death inventory and wallet")
+	host.coop.receive_local("report_down",[old_epoch,guest.coop.revive_revision],2)
+	check(host.coop.avatars[2].health>0 and host.coop.downed.is_empty(),"Ignore stale down reports")
 	host.guardians.reset_round(); host.guardians.set_physics_process(false)
 	var cat: Dictionary=host.guardians.cats[0]
 	host.coop.avatars[2].position=cat.p; guest.player.position=cat.p

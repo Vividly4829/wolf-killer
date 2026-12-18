@@ -22,9 +22,9 @@ func run_host() -> void:
 	if not await wait_report("replication"): return
 	game.level=18; game.campaign.event="armoured_polar_bears"; game.campaign.launch_event()
 	var bears=game.nodes_in_group("campaign_threats").filter(func(a):return a.species=="armoured_polar_bear")
-	if not check(bears.size()==1 and not bears[0].get_meta("mission",false) and game.wave_total==quota,"level18 optional polar patrol leaves mission quota unchanged"): return
+	if not check(bears.size()==2 and bears.all(func(a):return not a.get_meta("mission",false) and a.pack_members.size()==2) and game.wave_total==quota,"level18 optional polar patrol leaves mission quota unchanged"): return
 	var polar=bears[0]; polar.set_physics_process(false); polar.ground_motion_speed=4
-	probe.rpc_id(id,"command","polar",{"id":polar.get_instance_id()})
+	probe.rpc_id(id,"command","polar",{"id":polar.get_instance_id(),"wing":bears[1].get_instance_id()})
 	if not await wait_report("polar"): return
 	game.coop.broadcast_seasonal_discovery(gringe.get_instance_id(),"gringe",gringe.position)
 	game.coop.broadcast_seasonal_discovery(gringe.get_instance_id(),"gringe",gringe.position)
@@ -78,7 +78,7 @@ func run_guest() -> void:
 				check(await wait_for(func():return manager.event_count==1,8),"one Gringe music event arrives despite duplicate reliable send")
 				check(manager.last_event.species=="gringe" and absf(Discovery.CUES.gringe.get_length()-(32.0*60.0/138.0+.08))<.001,"guest selects historical Grieg score excerpt")
 			"polar":
-				if not check(await wait_for(func():return game.coop.replicas.has(request.data.id),12),"polar bear arrives over ENet"): return
+				if not check(await wait_for(func():return game.coop.replicas.has(request.data.id) and game.coop.replicas.has(request.data.wing),12),"polar pack arrives over ENet"): return
 				var polar=game.coop.replicas[request.data.id]
 				check(polar.get_script().resource_path=="res://scripts/armoured_polar_bear.gd" and polar.health==520 and polar.scale.is_equal_approx(Vector3.ONE*1.15),"polar type, health and anatomy scale replicate")
 				check(polar.has_node("SteelArmor") and polar.limbs.parts.size()==4,"polar replica retains armor and limb state")
@@ -103,7 +103,7 @@ func run_guest() -> void:
 				check(await wait_for(func():return not game.shot_review.reports.is_empty() and game.shot_review.reports.back().species=="armoured_polar_bear",8),"polar armor hit report returns through real RPC")
 				if not game.shot_review.reports.is_empty():
 					var report: Dictionary=game.shot_review.reports.back()
-					check(report.get("armor_reduction",0)==.65 and report.entry.is_finite() and report.end.is_finite(),"remote report preserves armor reduction and complete trajectory")
+					check(report.get("armor_reduction",0)==.95 and report.organs.is_empty() and report.bleed==0 and report.entry.is_finite() and report.end.is_finite(),"remote report preserves armor reduction and complete trajectory")
 					game.shot_review._process(0)
 					check(game.shot_review.wildlife.visible and not game.shot_review.human.visible,"polar hit selects bear anatomy X-ray")
 			"done": return

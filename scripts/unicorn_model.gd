@@ -75,7 +75,7 @@ const WALK_BEATS:=[.25,.75,0.0,.5]
 const RUN_BEATS:=[.44,.55,0.0,.126]
 
 static func stride_rate(speed: float) -> float:
-	return TAU*clampf(.50+speed*.268,.50,2.48)
+	return TAU*(clampf(.50+speed*.268,.50,2.48)+.92*smoothstep(10.0,32.0,speed))
 
 func stride(i: int,activity: float,gallop: float) -> void:
 	var code: String=LEGS[i]

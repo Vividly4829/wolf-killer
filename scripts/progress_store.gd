@@ -44,8 +44,6 @@ func load_progress() -> void:
 	resume_level=clampi(int(config.get_value("progress","resume_level",0)),0,30)
 	resume_players=clampi(int(config.get_value("progress","resume_players",1)),1,4)
 	money = clampi(int(config.get_value("progress", "money", STARTING_CREDITS)), 0, 2000000000)
-	var reset_wallet := int(config.get_value("progress","wallet_reset_revision",0)) < WALLET_RESET_REVISION
-	if reset_wallet: money=0
 	best_level = maxi(1, int(config.get_value("progress", "best_level", 1)))
 	total_kills = maxi(0, int(config.get_value("progress", "total_kills", 0)))
 	owned = []
@@ -71,7 +69,6 @@ func load_progress() -> void:
 			if key is String and saved_boons[key] is int and saved_boons[key] > 0:
 				ritual_boons[key] = clampi(saved_boons[key], 1, 100000)
 	if owned.all(func(index): return stowed.has(index)): stowed.erase(0)
-	if reset_wallet: save_progress()
 
 func save_progress() -> bool:
 	if transient: return true
@@ -98,7 +95,9 @@ func save_progress() -> bool:
 	return last_save_ok
 
 func begin_expedition(credits: int = 0) -> bool:
-	money=clampi(credits,0,2000000000)
+	# Custom starting credits are a minimum. Never replace a hunter's
+	# larger wallet with the host's setting on a join or retry.
+	money=maxi(money,clampi(credits,0,2000000000))
 	ritual_boons.clear()
 	resume_level=0
 	return seal_progress()

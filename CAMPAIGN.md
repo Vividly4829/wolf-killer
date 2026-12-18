@@ -1,9 +1,11 @@
 # Thirty-level expedition
 
 Restart the native game using `Play Wolf Island.cmd`, then start an expedition.
-Every new run, including a wipe retry, resets every participant to zero credits and no powers. Ordinary rounds and Continue preserve the active run; victory clears money and powers. This campaign replaces the old endless wolf-count progression.
+Every hunter keeps unspent credits across deaths and new runs. Only completing level 30 resets wallets. Ordinary rounds and Continue preserve the active run; victory clears money and powers. This campaign replaces the old endless wolf-count progression.
 
 ## Playing a mission
+
+Mob attacks deal three times their previous damage before resistance. A snowball deals 24 damage, a Horseman charge deals 96, and an unprotected hunter with 100 HP can die from one bear strike, unicorn charge or angel dive. Weapon damage and friendly fire are unchanged.
 
 The HUD lists every requirement. Orange map markers identify required live animals,
 while green marks the home bed. All pack-finding, cache and cabin-search objectives are removed.
@@ -15,17 +17,21 @@ Recovery restores health, ordinary injuries, ammo, stamina and two bandages. She
 and store visits during a job do not heal injuries; bandages still stop bleeding.
 Ammo purchases remain available.
 
-Death loses paid weapons and half the hunter's total power stacks (loss rounded up), even when they resurrect. Money stays available for revival in the same run. A surviving co-op hunter
+Death costs half the hunter's power stacks, rounded up. A direct teammate rescue restores the hunter’s complete weapon and ammo inventory at no charge. A paid self-revive costs 1,000 credits and keeps the half-weapon penalty. A surviving co-op hunter
 can finish the remaining objectives, reviving everyone in their assigned buildings.
-A team-wipe retry starts at wave 1 with all wallets and powers cleared. Objectives support up to four hunters total across local split screen and online play. A two- or three-player split-screen host can invite online friends; choose **2 LOCAL + ONLINE FRIENDS** or use P1's pause-menu **HOST INTERNET / INVITE FRIEND**.
+A team-wipe retry starts at level 1 with each hunter’s remaining credits and no powers. Objectives support up to four hunters total across local split screen and online play. A two- or three-player split-screen host can invite online friends; choose **2 LOCAL + ONLINE FRIENDS** or use P1's pause-menu **HOST INTERNET / INVITE FRIEND**.
 Additional hunters increase later food quotas, ordinary wolves and raider counts;
 they do not increase enemy hit points. Required vital hits are still fatal.
 
 ## Island defense
 
-When the party's combined hunting and combat quota reaches five, the level becomes a three-wave defense. The host determines this when the level begins. Optional enemies do not count toward the threshold. The opening levels keep their fixed quotas.
+When the party's combined hunting and combat quota reaches five, the level becomes a single-wave defense. The host determines this when the level begins. Optional enemies do not count toward the threshold. The opening levels keep their fixed quotas.
 
-The first attack arrives after six seconds. Clear every attacker to start a 12-second break. The HUD shows the incoming crossing, wave number and remaining attackers. There is no bed recovery between attacks. Each defense draws three distinct primary enemy types and a randomized mix of heavy attackers. The level multiplier rises from 1× at level 4 to 2× at level 30. It scales the base groups of four, five and six and increases the share of heavy attackers. Each extra hunter adds one attacker. The last wave brings twelve guards solo or fifteen with four hunters, plus the boss. The third wave of level 30 includes the Headless Horseman. Defeat him and all his helpers to win.
+One angel hunts the team on each ordinary level without adding a kill objective. Each defense wave adds one required angel to the ground formation. Watch for the dive warning and dodge sideways. Angels fly at 22 m/s in pursuit and dive at 32 m/s along a fixed line after locking their aim. A hit deals 195 base damage.
+
+You get six seconds of warning before attackers launch together from up to four crossings. Each column advances toward a different side of the house. Camping the landings can force the enemy to assemble farther inland. Watch the remaining enemy count and cover each other until every attacker is down. If anyone survives, the team regroups at the house, including downed players. Death penalties still apply.
+
+The host draws three different common enemy types and a mix of heavy attackers. The force grows from 12 at level 4 to 20 at level 30, plus two per extra hunter. Heavy enemies grow from 20% to 45% of the force. From level 19, at least one fast pursuer joins every assault. Dodge sideways when a melee attacker commits to a swing. A diving angel joins every assault. Level 30 also adds the Headless Horseman, for 22 total enemies solo and 28 with four hunters.
 
 ## Missions (solo counts)
 
@@ -46,23 +52,23 @@ Ordinary missions can have optional danger. Wolf populations below are minimums,
 | 11 | Three Clean Kills | Hunt 3 deer; explosives ruin meat. |
 | 12 | Unwelcome Guests | Kill 3 raiders. |
 | 13 | Tea Before Dark | Hunt 2 geese. |
-| 14 | Island Defense | Survive three waves. |
+| 14 | Island Defense | Survive one assault. |
 | 15 | Red Water | Kill 1 werewolf. 5 optional wolves. |
 | 16 | Follow the Blood | Track and finish a wounded bear. |
 | 17 | The Empty Pantry | Hunt 2 deer and 2 waterbirds. |
 | 18 | Crossfire | Kill 4 raiders. |
-| 19 | Island Defense | Survive three waves. |
+| 19 | Island Defense | Survive one assault. |
 | 20 | Two Howls | Kill 2 werewolves. 6 optional wolves. |
 | 21 | Lean Hunting | Hunt 3 alert deer; 4 wolves occupy hunting ground. |
-| 22 | Island Defense | Survive three waves. |
-| 23 | Island Defense | Survive three waves. |
+| 22 | Island Defense | Survive one assault. |
+| 23 | Island Defense | Survive one assault. |
 | 24 | Nothing Complicated | Hunt a goose from a remote shoreline. |
 | 25 | The Red Hunt | Kill 2 werewolves. 8 optional wolves. |
-| 26 | Island Defense | Survive three waves. |
+| 26 | Island Defense | Survive one assault. |
 | 27 | Claimed Ground | Kill a bear. 4 raiders occupy the area. |
-| 28 | Island Defense | Survive three waves. |
+| 28 | Island Defense | Survive one assault. |
 | 29 | Last Provisions | Hunt 2 deer and 2 geese. |
-| 30 | The Headless Siege | Survive three waves, including the Horseman and his guard in wave three. |
+| 30 | The Headless Siege | Defeat the Horseman and his entire assault force. |
 
 ## Variation and escalation
 
@@ -121,4 +127,4 @@ From wave 5, optional Gringe armies bring six to twelve troops after a warning, 
 
 ## Armoured polar bears
 
-From wave 18, optional patrols can bring 1–3 armoured polar bears (outside the finale). Each has 520 HP and a 60-credit bounty. Steel plates reduce ordinary bullet damage by 65%, or 35% for high-penetration rounds. The head, legs and rear remain exposed; leg injuries can incapacitate them. These patrols do not change the mission quota.
+From level 18, armoured polar bears arrive in pairs. Add one from level 24 and another for parties of three or four. Optional patrols arrive together outside the finale. During island defenses, the pack fills existing heavy slots and converges from separate crossings. A nearby bear can relay the last known position of a hunter within the pack. The lead bear presses straight ahead, the next two swing out to opposite sides and a fourth tries to cut off retreat. A surviving bear takes the lead if the first falls. Each has 520 HP and a 60-credit bounty. Steel plates absorb 95% of ordinary bullet damage and 85% of high-penetration hits. Plate hits cause no new bleeding or organ damage. Plates also absorb 85% of blast and fire damage from covered directions. The head, legs and rear remain exposed; leg injuries can incapacitate them. These patrols do not change the mission quota.

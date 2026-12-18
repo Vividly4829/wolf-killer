@@ -156,9 +156,8 @@ func damage(amount: float,paid: bool = true) -> void:
 		reaction.die()
 		if paid:
 			game.kill_board.killed(self,reward)
-			game.coop.award(reward)
-			game.progress.save_progress()
-			game.show_notice("+%d CR / %s" % [reward,species.to_upper()],2)
+			if get_meta("kill_peer",game.coop.shooter)==1:
+				game.show_notice("+%d CR / %s" % [game.coop.reward_amount(reward),species.to_upper()],2)
 			game.wildlife_defeated(self)
 		get_tree().create_timer(35).timeout.connect(queue_free)
 func receive_ballistic_hit(amount: float,point: Vector3,direction: Vector3,zone: String,_force: float,vital_bonus: float = 1.0, penetration: float = .65) -> Dictionary:
@@ -575,9 +574,10 @@ func defensive_deer(delta: float) -> bool:
 	if position.distance_to(defensive_target.position)<1.6 and defensive_hit<=0:
 		var ray:=PhysicsRayQueryParameters3D.create(position+Vector3.UP,defensive_target.position+Vector3.UP,1)
 		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
-			if defensive_target==game.player: game.receive_gunshot(35 if species=="moose" else 14)
+			var attack_damage:=(35.0 if species=="moose" else 14.0)*preload("res://scripts/mob_damage.gd").SCALE
+			if defensive_target==game.player: game.receive_gunshot(attack_damage)
 			else:
-				var old: int=game.coop.shooter; game.coop.shooter=0; game.coop.friendly_hit(defensive_target.peer_id,35 if species=="moose" else 14); game.coop.shooter=old
+				var old: int=game.coop.shooter; game.coop.shooter=0; game.coop.friendly_hit(defensive_target.peer_id,attack_damage); game.coop.shooter=old
 			defensive_hit=1.1
 	return true
 

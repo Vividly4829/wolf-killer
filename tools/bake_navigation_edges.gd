@@ -7,6 +7,7 @@ func run() -> void:
 	world.world_data=JSON.parse_string(FileAccess.get_file_as_string("res://assets/world.json"))
 	world.exploration_data=JSON.parse_string(FileAccess.get_file_as_string("res://assets/exploration.json"))
 	for sample in world.exploration_data.deck_samples:world.world_data.grid.heights[int(sample[0])]=float(sample[1])
+	preload("res://scripts/island_clearings.gd").apply_navigation(world.world_data.grid)
 	preload("res://scripts/tower_house.gd").apply_navigation(world.world_data)
 	world._read_cabin_footprint()
 	preload("res://scripts/cabin_portal.gd").open_navigation(world.world_data.grid)

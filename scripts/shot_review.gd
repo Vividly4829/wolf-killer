@@ -22,7 +22,6 @@ var replay_dirty:=false
 var replay_restart:=false
 const DISPLAY_SECONDS:=4.0
 func _ready() -> void:
-	position = Vector2(845,365)
 	size = Vector2(410,345)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	replay=preload("res://scripts/shot_replay.gd").new()
@@ -43,6 +42,7 @@ func _ready() -> void:
 		var front: Control=load("res://scripts/"+pair[1]+".gd").new()
 		front.front_view=true; front.position=Vector2(253,51); front.size=Vector2(151,132)
 		add_child(front); front_views.append(front)
+	_layout_review(get_viewport_rect().size.y, false)
 
 func reset_history() -> void:
 	dismissed=false; last_x_press=-1
@@ -129,7 +129,7 @@ func record(report: Dictionary, shot_serial: int = -1) -> void:
 	if entry.is_empty(): return
 	# Play on newly received hits only, never while browsing or replaying history.
 	# One wet impact per animal per shot keeps shotgun pellets from clipping.
-	if report.get("species","wolf") not in ["target","snowman"] and float(report.get("damage",0))>0:
+	if report.get("species","wolf") not in ["target","snowman"] and float(report.get("damage",0))>0 and report.get("armor_reduction",0)==0:
 		var sounded: Array = entry.get("impact_sound_targets",[])
 		var target_id: int = int(report.get("target_uid",0))
 		if not sounded.has(target_id):
@@ -149,13 +149,15 @@ func record(report: Dictionary, shot_serial: int = -1) -> void:
 	if displayed().serial==shot_serial:
 		if not dismissed: remaining=DISPLAY_SECONDS
 		_refresh_models()
-func _process(delta: float) -> void:
-	var expanded: bool = game.hud_detail_left > 0.0
-	var split: bool = is_instance_valid(game.split_session)
-	var factor: float = (.55 if expanded else .45) if split else (.78 if expanded else .65)
+func _layout_review(height: float, expanded: bool) -> void:
+	var short_view := height < 500
+	var factor := (.45 if expanded else .38) if short_view else (.70 if expanded else .55)
 	scale = Vector2.ONE*factor
-	position = Vector2(get_viewport_rect().size.x-9-410*factor,get_viewport_rect().size.y-6-345*factor) if split else Vector2(1255-410*factor,710-345*factor)
-	# Every review stays readable; bottom-right layout preserves the aiming area.
+	# The replay sits left of the report. Anchor the pair by its outer edge.
+	position = Vector2(10 - replay.position.x * factor, 90 if short_view else (height - size.y * factor) * .5)
+
+func _process(delta: float) -> void:
+	_layout_review(get_viewport_rect().size.y, game.hud_detail_left > 0.0)
 	modulate.a = 1.0
 	if replay_dirty:
 		replay.load_shot(displayed(),replay_restart)

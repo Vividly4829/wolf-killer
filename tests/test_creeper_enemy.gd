@@ -38,7 +38,9 @@ class Effects extends RefCounted:
 	var kills:=0
 	func blood_burst(_point: Vector3,_direction: Vector3,_amount: float) -> void: pass
 	func blood_pool(_point: Vector3,_size: float) -> void: pass
-	func killed(_animal: Node3D,_amount: int) -> void: kills+=1
+	func killed(animal: Node3D,amount: int) -> void:
+		kills+=1
+		animal.game.coop.award(amount)
 	func animal_killed(_animal: Node3D,_paid: bool) -> void: kills+=1
 class Game extends Node3D:
 	var player:=Hunter.new()

@@ -19,6 +19,17 @@ func run() -> void:
 	await session.launch(original,count)
 	await process_frame
 	var host=session.games[0]
+	# Last hit wins, even after the authoritative shooter resets to P1.
+	var bear=host.campaign.spawn_threat("bear",host.world.exterior_rally_point,false)
+	bear.set_physics_process(false)
+	host.kill_board.mark(bear,"FIRST HIT",2)
+	bear.damage(10,true)
+	host.kill_board.mark(bear,"LAST HIT",count)
+	bear.damage(9999,true)
+	bear.damage(9999,true)
+	session.games[count-1].coop.grant_money(60,host.coop.reward_serial,true)
+	for index in count:
+		check(session.games[index].progress.money==987+(60 if index==count-1 else 0),"P%d only the killer earns the bear bounty once"%(index+1))
 	host.coop.award(25)
 	host.coop.clock+=1; host.coop._process(.2)
 	var paths: Array=[]
@@ -26,7 +37,7 @@ func run() -> void:
 		var game=session.games[i]
 		check(game.mode=="playing","P%d enters gameplay immediately"%(i+1))
 		check(game.coop.peer_id()==i+1 and game.coop.avatars.size()==count-1,"P%d has all teammates"%(i+1))
-		check(game.progress.money==1012,"P%d starting funds and shared reward"%(i+1))
+		check(game.progress.money==1012+(60 if i==count-1 else 0),"P%d starting funds and shared reward"%(i+1))
 		check(game.progress.save_path not in paths,"P%d unique save profile"%(i+1)); paths.append(game.progress.save_path)
 		check(game.controller_device==(-1 if i==0 else session.devices[i-1]),"P%d owns correct device"%(i+1))
 		check(session.views[i].size==Vector2i(Vector2(3840,2160)*session.view_rect(i).size),"P%d native 4K pixel allocation"%(i+1))
@@ -36,7 +47,7 @@ func run() -> void:
 		game.shot_review.remaining=60
 		game.world.weather.hour=13; game.world.weather.apply()
 		game.shot_review._process(0)
-		check(game.shot_review.position.x-332*game.shot_review.scale.x>=0,"P%d replay fits"%(i+1))
+		check(game.shot_review.position.x-332*game.shot_review.scale.x>=0 and game.shot_review.get_rect().end.x<610,"P%d replay fits"%(i+1))
 		check(game.shot_review.position.y>=0 and game.shot_review.position.y+345*game.shot_review.scale.y<=session.logical_size(i).y,"P%d xray fits"%(i+1))
 	for i in range(1,count):
 		var event:=InputEventJoypadButton.new()

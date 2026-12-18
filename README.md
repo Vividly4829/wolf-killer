@@ -2,9 +2,9 @@
 
 **[Download the Windows game](https://github.com/Vividly4829/wolf-killer/raw/refs/heads/main/releases/windows/WolfIsland-Windows-x64.zip)** — extract the ZIP and run **WolfIsland.exe**. No Godot installation is needed for this build. [Build details and checksums](releases/windows/README.md).
 
-## Island defense — version 0.5.8
+## Island defense — version 0.5.9
 
-Survive three attacks on defense levels. A wolf that grabs you keeps biting until you or the wolf goes down. Hold F, left mouse or RT to stab. Teammates can kill the wolf to free you, and there is no longer a countdown to revive a downed teammate.
+Survive one large assault on each defense level. After each clear, surviving teams regroup at the main house with full health and stamina, including downed teammates. Watch the warnings for attacks from up to four crossings. Dodge across a melee swing to escape fast pursuers. A wolf that grabs you keeps biting until you or the wolf goes down. Hold F, left mouse or RT to stab. Teammates can kill the wolf to free you, and there is no longer a countdown to revive a downed teammate.
 
 Scripted tests, headless runs, QA mode and split-screen benchmarks store profiles in a unique directory under 'user://test-runs/' for each process. This includes controller profiles, backups and temporary saves. Run 'tests/test_save_isolation.gd' to check the isolation before running gameplay tests.
 
@@ -26,7 +26,7 @@ For high-refresh split screen, extract the archive and try **Play-4K-Split.cmd**
 
 The Horseman rides a seal bay with fitted tack. Both mounts now use rebuilt anatomy and foot placement that follows travel speed. [Watch both gaits](docs/media/Equines-0.4.1.mp4).
 
-**Install 0.5.8 on every PC before joining.** A rainbow unicorn can appear on levels 8–29. When it lowers its horn, move sideways. You have just under a second before it commits to an 18-metre charge. Groups of three or four hunters can encounter a pair from level 20 onward.
+**Install 0.5.9 on every PC before joining.** A rainbow unicorn can appear on levels 8–29. When it lowers its horn, move sideways. It pursues at 18 m/s on open ground. After a 0.95-second warning it charges 18 metres in a straight line at 32 m/s. Groups of three or four hunters can encounter a pair from level 20 onward.
 
 [Watch the mobs in motion](docs/media/Wolf-Island-0.4.0-mobs.mp4) · [Blender sources](tools/blender/README.md) · [Performance and multiplayer checks](qa/realism/README.md)
 
@@ -40,7 +40,7 @@ The island now uses photographed ground, trees and sky, fitted period gear, scul
 
 Hunters, wildlife, flying enemies, holiday costumes, all 38 equipment models and island scenery have new Blender artwork. Footsteps change with the ground beneath you. Characters move with a keyed stride and fall with articulated limbs. Flyers can pass through trees while roofs, walls and terrain still block them.
 
-The flamethrower now holds **8 charges with 25 in reserve**. A death costs half your weapon copies, including stored ones. Odd losses round up. Your starter is protected, and the oldest remaining copies survive. For example, six weapons leave three and five leave two. Revival never charges a second time. Powers still lose half their total stacks.
+The flamethrower now holds **8 charges with 25 in reserve**. A teammate rescue returns every weapon and its ammunition for free. Otherwise, a death costs half your weapon copies, including stored ones. Odd losses round up. Your starter is protected, and the oldest remaining copies survive. For example, six weapons leave three and five leave two. Revival never charges a second time. Powers still lose half their total stacks.
 
 ## Snowman army — version 0.2.9
 
@@ -67,17 +67,17 @@ Public relays can be unavailable. The backup service provided two remote slots i
 - **Play split screen and invite online friends together.** Choose **2 LOCAL + ONLINE FRIENDS**, then share the internet invite from Player 1's pause menu. P1 uses keyboard/mouse, P2 uses a controller, and your friend pastes the invite into **JOIN**. Up to four hunters total; three local hunters can also invite one friend.
 - Existing two- or three-player local games can open internet access from P1's pause menu without restarting the run. Closing internet access keeps the local game running.
 - Player hats have stable seat colors: **P1 red, P2 blue, P3 green, P4 purple**, including after resurrection and werewolf transformation.
-- From level 18, optional **armoured polar bear patrols of 1–3** can arrive. Steel plates protect the body; aim for the exposed head, legs or rear.
+- From level 18, optional **armoured polar bear packs of 2–4** can arrive. Nearby bears alert each other. The leader charges while the others flank and try to cut off your retreat. If the lead bear falls, another takes over. Steel plates absorb 95% of ordinary shots and 85% of heavy shots. Aim for the exposed head, legs or rear.
 
 See [co-op validation and play instructions](qa/holiday-coop/README.md).
 
 ## Run resets and new enemies — version 0.2.5
 
-- Every new expedition resets **every hunter to 0 credits and no powers**, including wipe retries and starts after victory. Explicit unlocked Starting Credits apply to that new run only. Continue resumes the active expedition; ordinary cabin recovery preserves resources.
+- Each hunter keeps their own credits through death, team wipes, and new expeditions. A new expedition clears powers. Starting Credits sets a minimum balance. Continue resumes the active expedition; ordinary cabin recovery preserves resources.
 - Every death immediately removes **half the total power stacks, rounding loss up**, once per life. Paid and end-of-wave resurrection retain only the remainder.
 - Stacks diminish more gently: **100%, 75%, 56.25%, 42.19%…**. Reduction perks compound remaining costs, keeping resistance, reloads and stamina use above zero.
 - From wave 5, optional **Gringe armies of 6–12** arrive with a warning and a [Grieg melody from the 1888 score](assets/audio/GRINGE_SCORE.md). Sacrifice a wounded Gringe for **Stolen Momentum**, adding 10% sprint speed at the first stack.
-- The third attack of level 30 brings the **Headless Horseman with 2,400 HP** and a randomized guard. The mounted boss warns for 1.4 seconds, then commits to a straight 10-metre gallop at 8 m/s. Sidestep and attack during recovery.
+- Level 30 brings the **Headless Horseman with 2,400 HP** and a randomized guard. The mounted boss warns for 1.4 seconds, then commits to a straight 10-metre gallop at 8 m/s. Sidestep and attack during recovery.
 - Angel/Santa batching cuts draw calls by **72%** in the fixed 48-flyer benchmark; collision-query allocations and repeated landing searches are reduced. See [performance checks](docs/flyer_performance.md).
 
 ## Navigation and enemy behavior review — version 0.2.4
@@ -115,8 +115,8 @@ See the [AI/navigation review and validation report](qa/ai-navigation-release/RE
 ## December 2026 update — version 0.2.0
 
 - Optional early encounters: **Sinterklaas and his Piet helpers**, **Santa in a flying reindeer sleigh**, and **zombie waves**. Warnings precede arrivals; Santa shouts “ho ho ho” and launches slow, dodgeable presents.
-- Missions requiring five or more kills after party scaling become three-wave island defenses. Solo defenses occur on levels 14, 19, 22, 23, 26, 28 and 30. You have 12 seconds to regroup between waves.
-- Completing wave 30 resets **every participating player's wallet to zero**. Ordinary wave completion preserves money; new runs and wipe retries reset money and powers (updated in 0.2.5). All 38 weapon purchase prices increase by 50%, rounded up; the free starting musket remains free.
+- Missions requiring five or more kills after party scaling become single-wave island defenses. Solo defenses occur on levels 14, 19, 22, 23, 26, 28 and 30. You have six seconds to prepare before all columns launch together.
+- Completing wave 30 resets **every participating player's wallet to zero**. All earlier levels preserve money, even on a wipe. All 38 weapon purchase prices increase by 50%, rounded up; the free starting musket remains free.
 - The island uses the selected **timber lighthouse house remodel**, with its narrow west wing and glazed tower.
 - Clear, overcast, rain, mild snow and fog combine with day/night lighting and reduced enemy visibility. Weather is shared in co-op.
 - **Tijgertje and Sirius are domestic-sized, non-rideable guardians. Boats are removed.** Use the bridges and existing fast travel.
@@ -155,7 +155,7 @@ Install **Godot 4.8 Standard** from [the official Godot download page](https://g
 
 On Windows, **[Play Wolf Island.cmd](Play%20Wolf%20Island.cmd)** imports changed assets and launches the game. It uses a portable Godot 4.8 engine in `tools/` when present, otherwise `GODOT_BIN` or `godot`/`godot4` on PATH. Engine executables are excluded from Git. **Open in Godot.cmd** uses the same engine discovery to open the editor. No .NET runtime is needed.
 
-The main menu has **Starting Level (1–30)** and **Starting Credits** fields. Type a number or use the arrows before waking, hosting, or starting local split screen. The displayed starting credits replace the wallet for both local hunters. Joining online follows the host's level and starting-credit setting, applied once when joining. Typed values are committed when Start is pressed, even without Enter. These settings apply to a new expedition; wipe retries start at level 1 with 0 credits and no powers for every hunter. Free Play remains its separate all-weapons mode.
+The main menu has **Starting Level (1–30)** and **Starting Credits** fields. Type a number or use the arrows before waking, hosting, or starting local split screen. Starting Credits can raise a wallet balance but cannot lower it. Joining online follows the host's level and starting-credit setting, applied once when joining. Typed values are committed when Start is pressed, even without Enter. These settings apply to a new expedition; wipe retries start at level 1 with each hunter’s remaining credits and no powers. Free Play remains its separate all-weapons mode.
 
 The game opens fullscreen at your monitor's native resolution, with 100% 3D render scale. On a 4K display this is 3840 × 2160; local split-screen renders each hunter at 3840 × 1080. The interface scales separately to stay readable. **F11** toggles windowed/fullscreen mode, and split-screen camera resolution follows window resizing.
 
@@ -187,7 +187,7 @@ The southern rock stub now crosses onto the mainland, creating a loop. The longe
 
 - The **tower armory** and outlying supply rooms are marked gold on the minimap. Press **E / controller Y** inside the tower room or an outlying supply room. Browse **38 period and experimental weapons** in a scrollable catalog, filter by family, and drag the selected weapon's lit 3D preview to inspect it. The store shows prices, period, capacity, damage, reload duration and ammunition. Buy or equip the selected weapon, refill carried reserves, or purchase full first aid for **40 credits** between missions. Solo play pauses while shopping; multiplayer continues.
 
-- Death removes **half your weapon copies and half your total power stacks** immediately. Each loss rounds up and your starter is protected. Resurrection retains only the remaining powers. Money stays available for revival within the current run; **Try Again/new expedition resets every hunter to 0 credits and no powers**. Best-level and kill records remain.
+- Death removes **half your weapon copies and half your total power stacks** immediately. Each loss rounds up and your starter is protected. Teammate rescue restores all weapons and ammunition, keeps your credits and leaves the power loss in place. Paid revival retains the weapon loss. Try Again keeps each hunter’s unspent credits and clears powers. Best-level and kill records remain.
 
 - Carry **three throwing knives** (0.22-second release interval, 32 m/s) or **one hunting spear** (30 m/s, 160 base damage). These have no hidden reserves. Store ammunition refills restore the carry limit; bed recovery also replenishes them.
 
@@ -365,7 +365,7 @@ Choose **HOST INTERNET** for one local hunter, or **2 LOCAL + ONLINE FRIENDS** f
 
 
 
-The host runs the animals and resolves shots. Friendly fire is enabled outdoors. Rewards are shared. The host starts in the original cabin; the second and third hunters spawn in two different neighboring buildings. Each hunter returns to their assigned building on every round. A surviving teammate can revive a fallen hunter at any time for free. Move within 2.5 metres with a clear line of sight and press **E / controller Y** to restore 10 HP. Completing the main objective revives and heals everyone for the next round. Only a total team wipe resets the shared run to level 1. Death removes half of that hunter’s weapon copies, preserving the starter. Survivors keep their weapons. Neighboring buildings remain accessible to wolves. Friendly-fire hits show a human bone X-ray with the bullet path, injured organs, placement multiplier and actual health lost. Host/join is intended for friends, not competitive anti-cheat play.
+The host runs the animals and resolves shots. Friendly fire is enabled outdoors. Mission bonuses are shared. Mob bounties go to the killer. The host starts in the original cabin; the second and third hunters spawn in two different neighboring buildings. Each hunter returns to their assigned building on every round. A surviving teammate can revive a fallen hunter at any time for free. Move within 2.5 metres with a clear line of sight and press **E / controller Y** to restore 10 HP. Completing the main objective revives and heals everyone for the next round. Only a total team wipe resets the shared run to level 1. A direct teammate rescue restores the full pre-death loadout. Other revivals keep the half-weapon penalty, preserving the starter. Survivors keep their weapons. Neighboring buildings remain accessible to wolves. Friendly-fire hits show a human bone X-ray with the bullet path, injured organs, placement multiplier and actual health lost. Host/join is intended for friends, not competitive anti-cheat play.
 
 
 
@@ -381,7 +381,7 @@ The world contains surplus deer, ducks, geese and mink on every mission. Predato
 
 
 
-Money, ownership, powers and checkpoints live in `%APPDATA%/Wolf Island/progress.cfg`. Continue resumes the active expedition. New runs and wipe retries reset all participant wallets and powers; victory clears both immediately. Resource resets also seal the recovery backup. Automated tests use isolated or transient profiles.
+Money, ownership, powers and checkpoints live in `%APPDATA%/Wolf Island/progress.cfg`. Continue resumes the active expedition. Only victory at level 30 clears every participating wallet. New runs and wipe retries clear powers. Resource resets also seal the recovery backup. Automated tests use isolated or transient profiles.
 
 
 
@@ -697,7 +697,7 @@ All 38 weapon prices have doubled. The hunting spear costs 76 credits and the dr
 
 Budget fieldcraft and simple firearms cost 38–263 credits; quiet precision weapons and revolvers occupy the middle; repeaters, heavy precision rifles and dual weapons cost more. Recurring explosives cost 413 for a grenade and 638 for dynamite. The launcher costs 1,350 and the rechargeable aether musket 1,425.
 
-Grenades and dynamite remain owned after use, each with one carried charge and no reserve. They restore one charge free at the next round's wake, including co-op players. Switching, re-equipping or buying ammunition does not replenish them mid-round. Death still loses weapons. Free Play allows reloading them for repeated practice.
+Grenades and dynamite remain owned after use, each with one carried charge and no reserve. They restore one charge free at the next round's wake, including co-op players. Switching, re-equipping or buying ammunition does not replenish them mid-round. A teammate rescue restores the charges you had when downed. Free Play allows reloading them for repeated practice.
 
 The main menu's **Weapon Stats & Prices** opens a six-page guide sorted by price. It reads live catalogue values for price, base damage/pellets, effective and maximum range, loaded/spare ammunition, actual reload time, shot interval, spread, penetration, noise and blast details. Use the page buttons or controller D-pad/LB/RB; Escape or controller B returns to the menu without discarding expedition settings.
 
@@ -713,6 +713,8 @@ The **Primitive Fire Siphon** is a fictional brass, hand-pumped flame weapon cos
 Animals and enemy NPCs with **more than 0 HP and at most 7% of maximum HP** become incapacitated. They stay down, stop moving/attacking and stop losing health to bleeding while awaiting a finishing hit or sacrifice. Zero-health bodies cannot be offered; players cannot be sacrificed.
 
 Approach within 3 metres with a clear line of sight and press **E / controller Y**. A four-second ritual locks movement and firing, draws a rotating red pentagram and rising sparks, pulses red lighting and plays original ominous music. Taking damage, moving away, losing the victim or changing rounds interrupts it. The host validates co-op rituals and prevents two players claiming the same victim.
+
+All enemy and wildlife types can be offered while incapacitated. Rainbow Stride from a unicorn increases stamina recovery by 50%. Steel Mantle from an armoured polar bear reduces incoming damage by 25%. Dread Rider from the Headless Horseman increases weapon damage by 35%. These are first-stack values.
 
 A sacrifice counts as a normal kill for mission progress and rewards. Only its performer receives the boon. Types and repeated stacks combine; the HUD shows ×N. Stack weights are 100%, 75%, 56.25% and so on. Increases add weighted bonuses; reductions compound remaining cost (two Iron Hide stacks yield `0.8^1.75` incoming damage). Powers survive cabin rests; death removes half the total stacks, rounding loss up. All powers clear for everyone on new runs.
 
@@ -741,14 +743,16 @@ Each round includes two ambient moose with 650 HP, heavy shoulders, long legs an
 
 Knives deal 115 base damage, axes 130 and spears 200, retaining short range and arcing flight. Holding the struggle control now animates repeated defensive knife thrusts, each doing 10 damage every half-second. An escaped attacker flinches for three seconds. Static X-rays use thicker trajectories and red impact markers.
 
-Rewards now go through one host-owned award path, adding the same amount to every wallet. Sequenced reward messages ignore duplicate deliveries; client replicas cannot pay their own kills. Starting money is applied to both hunters together; purchases remain individual.
+Only the hunter who lands the killing blow or completes a sacrifice earns the bounty, including their own earnings bonuses. Bleeding kills use the last credited hit. Guardian and enemy kills pay no hunter. Mission completion bonuses still go to the whole team. Sequenced reward messages ignore duplicate deliveries; client replicas cannot pay their own kills. Starting money is applied to both hunters together; purchases remain individual.
 
 
 ## Supernatural encounters and wounded anatomy (September 2026)
 
-Every fifth completed sacrifice by a hunter summons winged sword angels (750 HP), with a shared session count of 3, 6, 12 and so on on successive arrivals, with “You have provoked the forces of good”. Each slain angel gives its killer a permanent **Angel Destroyer ×N**, adding 20 absolute damage for the first stack; each later stack contributes 75% as much as the previous one. It applies after distance falloff; vital damage remains capped. Sacrifices grant their normal species bonus; angels cannot also be sacrificed for a duplicate reward.
+Each ordinary hunt has one roaming angel. Each defense wave includes one required angel in addition to the ground force. A dive deals 195 base damage. When the warning appears, cut sideways or turn sharply. A straight sprint lets the angel predict your route.
 
-Each mission has a 22% chance to attempt a devil encounter at an outdoor navigable point. The red devil wears a checked tweed suit, has 1,000 HP and begins neutral. Approach and press E/Y to **Sell your soul for power**: permanently halve your maximum-health factor for three random ritual stacks. The cost is visible in the prompt before interacting. Each hunter can accept once per devil. Killing him instead pays 535 shared credits (500 bonus plus 35 human bounty). He only fights back after a player damages him; nearby gunfire, approaching and non-player damage do not provoke him. Soul costs and boons last until the run ends.
+Every fifth completed sacrifice by a hunter summons winged sword angels (750 HP), with a shared session count of 3, 6, 12 and so on on successive arrivals, with “You have provoked the forces of good”. Each slain angel gives its killer a permanent **Angel Destroyer ×N**, adding 20 absolute damage for the first stack; each later stack contributes 75% as much as the previous one. It applies after distance falloff; vital damage remains capped. An incapacitated angel can also be sacrificed for one Angel Destroyer stack. The sacrifice counts toward retaliation and grants the stack only once.
+
+Each mission has a 22% chance to attempt a devil encounter at an outdoor navigable point. The red devil wears a checked tweed suit, has 1,000 HP and begins neutral. Approach and press E/Y to **Sell your soul for power**: permanently halve your maximum-health factor for three random ritual stacks. The cost is visible in the prompt before interacting. Each hunter can accept once per devil. Killing him instead pays the killer 535 base credits (500 bonus plus 35 human bounty). He only fights back after a player damages him; nearby gunfire, approaching and non-player damage do not provoke him. Soul costs and boons last until the run ends.
 
 Lycanthropy gives its speed boost immediately and blurred red vision until the next multiple-of-five werewolf round. Blur then ends; red tint remains. Surviving that round unlocks the existing permanent doubled base HP. Infected hunters occasionally make wolf vocalizations.
 

@@ -39,7 +39,7 @@ var level: int = 1
 var start_options_unlocked := false
 const START_OPTIONS_CODE := "WOLFMASTER"
 var menu_start_level := 1
-var menu_start_money := -1 # Unchanged means the default zero-credit new run.
+var menu_start_money := -1 # No minimum starting balance requested.
 var session_start_money := -1
 var health: float = 100.0
 var affliction: Node
@@ -49,7 +49,12 @@ func maximum_health() -> float:
 var current_weapon: int = 0
 var current_slot:=0
 var copy_magazines: Array[Dictionary]=[]
-var weapon_loss_applied := false
+# Only a direct teammate rescue can reclaim this life’s equipment.
+var rescue_loadout: Dictionary={}
+var weapon_loss_applied := false:
+	set(value):
+		weapon_loss_applied=value
+		if not value: rescue_loadout.clear()
 var ammo: Array[int] = WeaponCatalog.full_magazines()
 var reserve_ammo: Array[int] = WeaponCatalog.full_reserves()
 var lemat_secondary: bool = false
@@ -647,9 +652,9 @@ func wolf_defeated(wolf: Node3D) -> void:
 	if wolf.get_meta("environmental_damage",false): return
 	run_kills += 1
 	kill_board.killed(wolf,25)
-	coop.award(25)
-	sounds.play("coin", -21)
-	show_notice("+25 CREDITS  /  Alpha defeated" if wolf.is_alpha else "+25 CREDITS  /  Wolf defeated", 2.5 if wolf.is_alpha else 1.7)
+	if wolf.get_meta("kill_peer",coop.shooter)==1:
+		sounds.play("coin", -21)
+		show_notice("+%d CREDITS  /  %s defeated"%[coop.reward_amount(25),"Alpha" if wolf.is_alpha else "Wolf"],2.5 if wolf.is_alpha else 1.7)
 
 
 func begin_rest() -> void:
@@ -888,6 +893,10 @@ func resolve_weapon_hit(hit: Dictionary, direction: Vector3, weapon: Dictionary,
 		var report: Dictionary = target.receive_ballistic_hit(damage_at_distance(weapon, distance), hit.position, direction, hit_zone, float(weapon.limb_force),float(weapon.get("vital_bonus",1.0)),float(weapon.get("penetration",.7))*clampf(damage_at_distance(weapon,distance)/float(weapon.damage),.35,1))
 		if report.get("species","")=="target" and coop.active and not coop.client():
 			coop.send_all("range_feedback",[world.shooting_range.targets.find(target),damage_at_distance(weapon,distance),hit.position,direction])
+		if report.get("armor_reduction",0)>0:
+			var normal: Vector3=hit.get("normal",-direction)
+			coop.surface_impact(hit.position,normal,"steel")
+			if coop.active: coop.send_all("surface_impact",[hit.position,normal,"steel"])
 		target.set_meta("kill_organs",report.get("organs",[])+(["head"] if hit_zone=="head" else []))
 		report.target_uid=target.get_instance_id()
 		report.target_transform=target_pose
@@ -991,6 +1000,13 @@ func lose_half_weapons_on_death() -> void:
 	var previous: Array[int]=progress.owned.duplicate()
 	var previous_slot:=current_slot
 	var magazines: Array[Dictionary]=copy_magazines.duplicate(true)
+	if coop.active:
+		rescue_loadout={
+			"owned":previous,"stowed":progress.stowed.duplicate(),"slot":previous_slot,
+			"weapon":current_weapon,"magazines":magazines,"ammo":ammo.duplicate(),
+			"reserve":reserve_ammo.duplicate(),"secondary":lemat_secondary,
+			"shot":lemat_shot_ammo,"shot_reserve":lemat_shot_reserve
+		}
 	var kept: Array[int]=progress.lose_half_weapons()
 	copy_magazines.clear()
 	for slot in kept:
@@ -1013,7 +1029,24 @@ func lose_half_weapons_on_death() -> void:
 	reload_left=0; _reload_weapon_id=-1
 	_equip_slot(selected)
 	_sync_weapon_visual()
-	if coop.client(): coop.send_to(1,"death_weapon",[current_weapon,coop.generation,coop.revive_revision])
+	if coop.client(): coop.send_to(1,"death_weapon",[current_weapon,coop.generation,coop.revive_revision,rescue_loadout.weapon])
+
+func restore_rescue_loadout() -> void:
+	if not rescue_loadout.is_empty():
+		progress.owned=rescue_loadout.owned
+		progress.stowed=rescue_loadout.stowed
+		current_slot=rescue_loadout.slot
+		current_weapon=rescue_loadout.weapon
+		copy_magazines=rescue_loadout.magazines
+		ammo=rescue_loadout.ammo
+		reserve_ammo=rescue_loadout.reserve
+		lemat_secondary=rescue_loadout.secondary
+		lemat_shot_ammo=rescue_loadout.shot
+		lemat_shot_reserve=rescue_loadout.shot_reserve
+		player.set_weapon(current_weapon)
+		_sync_weapon_visual()
+		progress.seal_progress()
+	weapon_loss_applied=false
 
 func _equip_slot(slot: int) -> void:
 	if slot<0 or slot>=progress.owned.size() or progress.stowed.has(progress.owned[slot]): return
@@ -1089,13 +1122,14 @@ func _apply_health_damage(amount: float, impact: bool = true) -> void:
 		player.play_hurt()
 		sounds.play("hurt", -14)
 	if health <= 0:
-		rituals.lose_half()
+		# Remote stacks are halved once by the host in mark_down(), even
+		# when its authoritative down message precedes local damage.
+		if not coop.client(): rituals.lose_half()
 		lose_half_weapons_on_death()
 		end_wolf_struggle(false)
 		bandage_left = 0.0
 		death_level = level
 		if not coop.active: level = 1
-		# All revival paths keep this reduced inventory; none charge it twice.
 		lemat_secondary = false
 		reload_left = 0
 		player.set_weapon(current_weapon)
@@ -1150,6 +1184,7 @@ func _update_struggle(delta: float) -> void:
 		if coop.client(): coop.send_to(1,"struggle_stab",[])
 		else:
 			var victim:=struggle_wolf
+			kill_board.mark(victim,"KNIFE",1)
 			victim.damage(struggle_stab_damage(victim))
 			gore.blood_burst(victim.position+Vector3.UP*.8,-player.camera.global_basis.z,.45)
 		if not is_struggling(): return

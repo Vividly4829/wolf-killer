@@ -76,10 +76,11 @@ func _physics_process(delta:float) -> void:
 		var ray:=PhysicsRayQueryParameters3D.create(position+Vector3.UP*.8,prey.position+Vector3.UP,1)
 		if get_world_3d().direct_space_state.intersect_ray(ray).is_empty():
 			bite_left=.8
-			if prey==game.player: game.receive_wolf_bite(28,position,true)
+			var attack_damage:=28.0*preload("res://scripts/mob_damage.gd").SCALE
+			if prey==game.player: game.receive_wolf_bite(attack_damage,position,true)
 			else:
 				var old:int=game.coop.shooter; game.coop.shooter=0
-				game.coop.friendly_hit(prey.peer_id,28); game.coop.shooter=old
+				game.coop.friendly_hit(prey.peer_id,attack_damage); game.coop.shooter=old
 				if not prey.has_meta("infected_wave"):
 					prey.set_meta("infected_wave",game.level); prey.set_beast(true)
 					game.coop.send_to(prey.peer_id,"beast_infection",[])

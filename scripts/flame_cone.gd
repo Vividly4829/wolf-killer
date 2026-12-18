@@ -19,13 +19,15 @@ static func fire(game: Node3D,origin: Vector3,direction: Vector3,spec: Dictionar
 		var hunter: bool=victim==game.player or victim.get("peer_id")!=null
 		var id: int=1 if victim==game.player else int(victim.peer_id) if hunter else -1
 		if (hunter and id==peer) or (not hunter and victim.dead): continue
-		var height:=1.1 if hunter else 1.55 if victim.get("species")=="moose" else .7 if victim is IslandWolf else .82 if victim.get("species") in ["deer","bear"] else .3
+		var height:=1.1 if hunter else 1.55 if victim.get("species")=="moose" else .7 if victim is IslandWolf else .82 if victim.get("species") in ["deer","bear","armoured_polar_bear"] else .3
 		var point: Vector3=victim.global_position+Vector3.UP*height
 		var offset:=point-origin; var distance:=offset.length()
 		if distance>float(spec.range) or distance<.01 or offset.normalized().dot(direction)<cos(deg_to_rad(28)): continue
 		var ray:=PhysicsRayQueryParameters3D.create(origin,point,1); ray.exclude=excluded
 		if not space.intersect_ray(ray).is_empty(): continue
 		var amount: float=game.damage_at_distance(spec,distance)
+		var reduction: float=victim.area_reduction(origin) if victim.has_method("area_reduction") else 0.0
+		amount*=1.0-reduction
 		var before: float=game.health if victim==game.player else victim.health
 		var actual:=0.0
 		if hunter: actual=game.coop.friendly_hit(id,amount)
@@ -36,6 +38,6 @@ static func fire(game: Node3D,origin: Vector3,direction: Vector3,spec: Dictionar
 			actual=before-victim.health
 		var entry: Vector3=victim.to_local(point)
 		var species: String="hunter" if hunter else ("werewolf" if victim.werewolf else "wolf") if victim is IslandWolf else str(victim.species)
-		var report: Dictionary={"species":species,"zone":"BURN","entry":entry,"end":entry+Vector3.UP*.04,"organs":[],"multiplier":1.0,"damage":actual,"calculated_damage":amount,"base_damage":spec.damage,"distance":distance,"range_factor":amount/float(spec.damage),"weapon":spec.name,"target_uid":victim.get_instance_id(),"target_transform":victim.global_transform,"body_depth_m":0.0,"fatal":actual>=before,"bleed":0.0}
+		var report: Dictionary={"species":species,"zone":"BURN","entry":entry,"end":entry+Vector3.UP*.04,"organs":[],"armor_reduction":reduction,"multiplier":1.0-reduction,"damage":actual,"calculated_damage":amount,"base_damage":spec.damage,"distance":distance,"range_factor":game.damage_at_distance(spec,distance)/float(spec.damage),"weapon":spec.name,"target_uid":victim.get_instance_id(),"target_transform":victim.global_transform,"body_depth_m":0.0,"fatal":actual>=before,"bleed":0.0}
 		if peer==1: game.shot_review.record(report,serial)
 		else: game.coop.deliver_report(report,serial)

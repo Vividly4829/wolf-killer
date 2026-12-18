@@ -29,6 +29,7 @@ func run_host() -> void:
 	probe.rpc_id(peer,"command","position",{"p":game.coop.avatars[peer].position})
 	if not await wait_report("position"): return
 	# Authority may learn about death before the guest's local damage event.
+	for i in 4: game.rituals.give(peer,"wolf")
 	game.coop.avatars[peer].health=0; game.coop.mark_down(peer)
 	probe.rpc_id(peer,"command","second_death",{})
 	if not await wait_report("second_death"): return
@@ -39,9 +40,9 @@ func run_host() -> void:
 	check(game.progress.owned==[0,9,35] and game.mode=="waiting","online host death applies the same half-inventory penalty")
 	probe.rpc_id(peer,"command","revive_host",{})
 	if not await wait_report("revive_host"): return
-	check(game.health==10 and game.progress.owned==[0,9,35],"online guest rescues host without any extra equipment loss")
+	check(game.health==10 and game.progress.owned==[0,9,35,9,1,37] and game.progress.money==5000 and game.current_weapon==37,"online guest rescue restores host inventory and keeps money")
 	game._apply_health_damage(100000)
-	check(game.progress.owned==[0],"online host can lose another half only after a new death")
+	check(game.progress.owned==[0,9,35],"next death halves the restored inventory")
 	game.coop.set_process(false)
 	probe.rpc_id(peer,"command","done",{})
 	if not await wait_report("done"): return
@@ -75,12 +76,13 @@ func run_guest() -> void:
 				game._apply_health_damage(100000)
 				check(game.progress.owned==[0] and game.health==0,"later local damage processing cannot charge that death again")
 			"free":
-				check(await wait_for(func():return game.health==10 and game.mode=="playing",8) and game.progress.owned==[0],"online teammate rescue keeps the same starter survivor")
+				check(await wait_for(func():return game.health==10 and game.mode=="playing",8) and game.progress.owned==[0,9,35] and game.progress.money==4000,"online teammate rescue returns the full pre-down inventory and wallet")
+				check(game.rituals.count("wolf")==2,"authority-first rescue removes half the powers once")
 			"revive_host":
 				check(await wait_for(func():return game.coop.avatars[1].health==0,8),"guest observes host death")
 				game.coop.send_to(1,"request_revive",[1,game.coop.generation])
 				check(await wait_for(func():return game.coop.avatars[1].health==10,8),"guest revive request restores host through authority")
-				check(game.progress.owned==[0],"host death and revival never charge the guest inventory")
+				check(game.progress.owned==[0,9,35],"host death and revival never charge the guest inventory")
 			"done": game.coop.set_process(false)
 			"release": return
 		probe.rpc_id(1,"report",request.stage,failures==before,{})

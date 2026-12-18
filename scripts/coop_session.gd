@@ -322,7 +322,7 @@ func restore_saved_boons(entries: Dictionary,epoch: int) -> void:
 	avatars[id].health=avatar_maximum(avatars[id]) # Non-recovery wake restores both peers to the same full health.
 @rpc("authority","reliable")
 func starting_wallet(amount: int) -> void:
-	game.progress.money=clampi(amount,0,2000000000)
+	game.progress.money=maxi(game.progress.money,clampi(amount,0,2000000000))
 	game.progress.save_progress()
 
 func spawn_point(id: int) -> Vector3:
@@ -435,6 +435,53 @@ func nearest_hunter(point: Vector3) -> Node3D:
 		var candidate_distance:=point.distance_squared_to(hunter.position)
 		if candidate_distance<distance: best=hunter; distance=candidate_distance
 	return best
+
+# Change the snapshot epoch before moving anyone so in-flight poses,
+# damage reports and revive requests cannot undo a between-wave respawn.
+func regroup_defense() -> void:
+	if client() or not any_living(): return
+	for peer in game.rituals.tasks.keys(): game.rituals.cancel(peer)
+	for id in avatars:
+		release_remote_maul(id)
+		var avatar=avatars[id]
+		avatar.health=avatar_maximum(avatar)
+		avatar.is_climbing=false
+		avatar.jump_height=0
+		avatar.is_crouching=false
+		avatar.set_meta("cabin_exited",false)
+		avatar.set_meta("sprinting",false)
+		avatar.set_network_pose(spawn_point(id),spawn_yaw(id))
+		avatar.area.collision_layer=2
+	var epoch:=generation+1
+	defense_respawn(spawn_point(1),spawn_yaw(1),epoch)
+	for id in avatars:
+		send_to(id,"defense_respawn",[spawn_point(id),spawn_yaw(id),epoch])
+
+@rpc("authority","reliable")
+func defense_respawn(point: Vector3,heading: float,epoch: int) -> void:
+	if epoch<=generation: return
+	generation=epoch
+	downed.clear()
+	paid_revive_pending=false
+	local_spawn=point
+	local_yaw=heading
+	game.end_wolf_struggle(false)
+	game.fast_travel.close_menu()
+	game._clear_projectiles()
+	for bolt in game.nodes_in_group("enemy_bolts"): bolt.queue_free()
+	game.health=game.maximum_health()
+	game.weapon_loss_applied=false
+	game.bandage_left=0
+	game.reload_left=0
+	game.player.cabin_exited=false
+	game.player.clear_injuries()
+	game.player.reset_at(point)
+	game.player.yaw=heading
+	game.player.pitch=-.04
+	game.player._update_rotation()
+	game.player.weapon.visible=not game.progress.owned.is_empty()
+	if is_instance_valid(local_area): local_area.collision_layer=2
+	if game.mode=="waiting": game.set_mode("playing")
 
 func host_started() -> void:
 	downed.clear()
@@ -948,24 +995,39 @@ func earnings_text() -> String:
 	return "ROUND CR  /  " + " · ".join(parts)
 func award(amount: int) -> void:
 	if client() or amount<=0 or game.mode=="victory" or generation==finished_generation: return
-	var local_amount:=reward_amount(amount,1)
-	game.progress.earn(local_amount)
 	reward_serial+=1
-	round_earnings[1] = int(round_earnings.get(1,0))+local_amount
-	if active:
-		for id in connected_peers():
-			var peer_amount:=reward_amount(amount,id)
-			round_earnings[id] = int(round_earnings.get(id,0))+peer_amount
-			send_to(id,"grant_money",[peer_amount,reward_serial])
+	_pay(1,amount,false)
+	for id in connected_peers(): _pay(id,amount,false)
+
+# A missing or disconnected killer must never redirect a bounty to the host.
+func award_kill(amount: int,id: int) -> int:
+	if client() or id<=0 or amount<=0 or game.mode=="victory" or generation==finished_generation: return 0
+	if id!=1 and not connected_peers().has(id): return 0
+	reward_serial+=1
+	return _pay(id,amount,true)
+
+func _pay(id: int,base: int,kill: bool) -> int:
+	var amount:=reward_amount(base,id)
+	round_earnings[id]=int(round_earnings.get(id,0))+amount
+	if id==1: _credit_wallet(amount,kill)
+	else: send_to(id,"grant_money",[amount,reward_serial,kill])
+	return amount
+
+func _credit_wallet(amount: int,kill: bool) -> void:
+	if kill:
+		game.progress.earn(amount)
+	else:
+		game.progress.money=mini(2000000000,game.progress.money+amount)
+		game.progress.save_progress()
+
 func reward_amount(amount: int,peer: int=1) -> int:
 	return roundi(amount*game.rituals.factor("earnings",peer))
 @rpc("authority","reliable")
-func grant_money(amount: int,serial: int=-1) -> void:
+func grant_money(amount: int,serial: int=-1,kill: bool=false) -> void:
 	if not client() or amount<=0 or game.mode=="victory" or generation==finished_generation: return
 	if serial>=0 and serial<=received_reward_serial: return
 	received_reward_serial=maxi(received_reward_serial,serial)
-	game.progress.money += amount
-	game.progress.save_progress()
+	_credit_wallet(amount,kill)
 func finish_expedition_for_all() -> void:
 	if client(): return
 	finished_generation=generation
@@ -1127,6 +1189,11 @@ func mission_interact() -> void:
 	if not avatars.has(id): return
 	game.campaign.interact(id)
 @rpc("authority","reliable")
+func angel_dive_warning(epoch: int) -> void:
+	if epoch==generation and game.health>0 and not game.is_player_safe():
+		game.show_notice("ANGEL DIVING / Sidestep now!",.75)
+
+@rpc("authority","reliable")
 func campaign_notice(message: String) -> void:
 	game.show_notice(message,9)
 
@@ -1250,7 +1317,8 @@ func struggle_stab() -> void:
 	var victim=instance_from_id(hunter.mauling)
 	if not is_instance_valid(victim) or victim.dead or victim.position.distance_to(hunter.position)>4: return
 	hunter.set_meta("last_stab",clock)
-	var old:=shooter; shooter=id; victim.damage(game.struggle_stab_damage(victim,id)); shooter=old
+	game.kill_board.mark(victim,"KNIFE",id)
+	victim.damage(game.struggle_stab_damage(victim,id))
 	game.gore.blood_burst(victim.position+Vector3.UP*.8,Vector3.UP,.45)
 	if victim.dead or victim.reaction.incapacitated(): release_remote_maul(id)
 
@@ -1301,10 +1369,12 @@ func weapon_death_loss(epoch: int,life: int) -> void:
 	if epoch!=generation or life!=revive_revision: return
 	game.lose_half_weapons_on_death()
 @rpc("any_peer","reliable")
-func death_weapon(weapon: int,epoch: int,life: int) -> void:
+func death_weapon(weapon: int,epoch: int,life: int,original: int) -> void:
 	if not server() or epoch!=generation or weapon<0 or weapon>=game.WEAPONS.size(): return
 	var avatar=avatars.get(sender_id())
 	if not is_instance_valid(avatar) or life!=int(avatar.get_meta("revive_revision",0)): return
+	if original<0 or original>=game.WEAPONS.size(): return
+	avatar.set_meta("rescue_weapon",original)
 	avatar.set_meta("death_weapon",weapon)
 	avatar.equip(weapon)
 @rpc("authority","reliable")
@@ -1349,7 +1419,7 @@ func revive_teammate(rescuer_id: int,victim_id: int) -> bool:
 		release_remote_maul(victim_id)
 		var revision:=int(victim.get_meta("revive_revision",0))+1
 		victim.set_meta("revive_revision",revision)
-		victim.equip(int(victim.get_meta("death_weapon",0)))
+		victim.equip(int(victim.get_meta("rescue_weapon",victim.weapon_index)))
 		victim.health=10; victim.is_climbing=false; victim.jump_height=0.0; victim.visible=true; victim.area.collision_layer=2
 		send_to(victim_id,"revived",[victim.position,generation,revision])
 	return true
@@ -1357,17 +1427,17 @@ func revive_teammate(rescuer_id: int,victim_id: int) -> bool:
 func revived(point: Vector3,epoch: int,revision: int) -> void:
 	if epoch!=generation or revision<=revive_revision or game.mode not in ["waiting","playing"]: return
 	revive_revision=revision
-	game.weapon_loss_applied=false
 	paid_revive_pending=false
 	downed.erase(peer_id())
 	game.end_wolf_struggle(false)
 	game.player.reset_at(point)
+	game.restore_rescue_loadout()
 	game.player.stop_bleeding()
 	game.health=10; game.bandage_left=0; game.reload_left=0
 	game.struggle_grace=2.0
 	if is_instance_valid(local_area): local_area.collision_layer=2
 	game.set_mode("playing")
-	game.show_notice("Your teammate revived you / 10 HP",3)
+	game.show_notice("Revived / 10 HP / weapons and credits kept",3)
 
 @rpc("any_peer","reliable")
 func cat_interact() -> void:

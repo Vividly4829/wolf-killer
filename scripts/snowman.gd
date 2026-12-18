@@ -173,7 +173,7 @@ func update_motion() -> void:
 func apply_projectile_hit(victim: Node3D, amount: float) -> void:
 	if game.coop.client() or not combat_target_valid(victim): return
 	var id: int = 1 if victim == game.player else victim.peer_id
-	game.coop.impact_hit(id, amount * game.rituals.factor("snow_resistance",id))
+	game.coop.impact_hit(id, amount * preload("res://scripts/mob_damage.gd").SCALE * game.rituals.factor("snow_resistance",id))
 
 func receive_ballistic_hit(amount: float, point: Vector3, direction: Vector3, zone: String,
 		_force: float, vital_bonus: float = 1, penetration: float = .65) -> Dictionary:

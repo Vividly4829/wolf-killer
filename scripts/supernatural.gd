@@ -29,6 +29,24 @@ func sacrifice_completed(peer: int) -> void:
 	spawn_angel_batch(arrival,quantity if quantity<=24 else ANGEL_BATCH_SIZE)
 	if int(arrival.spawned)<quantity: pending_angels.append(arrival)
 
+func round_angel(required: bool) -> Node3D:
+	# One host-owned flier per attack, independent of ritual retaliation.
+	# Approach across open water without consuming a ground formation slot.
+	var angle: float=game.campaign.rng.randf()*TAU
+	var center: Vector3=game.world.exterior_rally_point
+	for i in 32:
+		var point:=center+Vector3(cos(angle)*110,17,sin(angle)*110)
+		angle+=TAU/32
+		if not game.campaign.approach.allows(game,point): continue
+		var angel:=spawn("angel",point)
+		if angel.is_queued_for_deletion(): continue
+		angel.marked_peer=0
+		angel.home=center+Vector3.UP*14
+		angel.set_meta("round_angel",true)
+		angel.set_meta("mission",required)
+		return angel
+	return null
+
 func spawn_angel_batch(arrival: Dictionary,limit: int) -> void:
 	var quantity:=int(arrival.quantity)
 	var end:=mini(quantity,int(arrival.spawned)+limit)
@@ -79,7 +97,7 @@ func nearby() -> Node3D:
 	var actors: Array=game.nodes_in_group("campaign_threats")
 	if game.coop.client(): actors.append_array(game.coop.replicas.values())
 	for actor in actors:
-		if actor.get("species")=="devil" and not actor.dead and not actor.alerted and actor.position.distance_to(game.player.position)<3:
+		if actor.get("species")=="devil" and not actor.dead and not actor.reaction.incapacitated() and not actor.alerted and actor.position.distance_to(game.player.position)<3:
 			return actor
 	return null
 func deal(peer: int) -> bool:
@@ -87,7 +105,7 @@ func deal(peer: int) -> bool:
 	var hunter: Node3D=game.player if peer==1 else game.coop.avatars.get(peer)
 	if not is_instance_valid(hunter) or (game.health if peer==1 else hunter.health)<=0: return false
 	for devil in game.nodes_in_group("campaign_threats"):
-		if devil.species!="devil" or devil.dead or devil.alerted or devil.position.distance_to(hunter.position)>3 or devil.dealt.has(peer): continue
+		if devil.species!="devil" or devil.dead or devil.reaction.incapacitated() or devil.alerted or devil.position.distance_to(hunter.position)>3 or devil.dealt.has(peer): continue
 		if not devil.visible_to(hunter.position): continue
 		devil.dealt.append(peer)
 		if peer==1:

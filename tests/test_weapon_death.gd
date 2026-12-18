@@ -53,7 +53,7 @@ func run() -> void:
 	first._apply_health_damage(100000)
 	check(first.progress.owned==[0],"death after resurrection halves the remaining three weapons again")
 	seed_inventory(first); first._apply_health_damage(100000); first.start_run(); freeze(first)
-	check(first.progress.owned==[0,9,35] and first.progress.money==0,"new run keeps death survivors without a second inventory wipe")
+	check(first.progress.owned==[0,9,35] and first.progress.money==5000,"new run keeps credits and death survivors without a second inventory wipe")
 	first.progress.transient=true
 	var session=preload("res://scripts/split_session.gd").new()
 	session.secondary_save_path="user://weapon_death_split_%d.cfg"%OS.get_process_id(); paths.append(session.secondary_save_path)
@@ -71,12 +71,24 @@ func run() -> void:
 	var point: Vector3=host.world.exterior_rally_point
 	host.player.position=point; guest.player.position=point+Vector3(1,0,0); host.coop.avatars[2].position=guest.player.position
 	guest._apply_health_damage(100000)
-	check(guest.progress.owned==[0] and host.coop.revive_teammate(1,2) and guest.health==10,"second split death halves again and free player rescue retains survivors")
+	check(guest.progress.owned==[0] and host.coop.revive_teammate(1,2) and guest.health==10,"guest can be rescued after a paid revive")
+	check(guest.progress.owned==[0,9,35] and guest.progress.money==4000,"teammate rescue restores guest gear without undoing a prior paid loss")
 	seed_inventory(guest,[0,1,2,3]); host.coop.avatars[2].health=100
+	host.progress.stowed.assign([9])
+	host.ammo[37]=1
+	host.reserve_ammo[37]=3
+	host.copy_magazines[3].loaded=2
+	host.lemat_shot_reserve=2
+	host.rituals.boons={"wolf":4}
+	host.progress.transient=false
 	host._apply_health_damage(100000)
 	check(host.progress.owned==[0,9,35] and guest.progress.owned==[0,1,2,3],"split host death uses the same per-hunter penalty")
 	host.coop.avatars[2].position=host.player.position+Vector3(1,0,0); guest.player.position=host.coop.avatars[2].position
-	check(host.coop.revive_teammate(2,1) and host.progress.owned.size()==3,"guest can revive host without another equipment loss")
+	check(host.coop.revive_teammate(2,1) and host.progress.owned==[0,9,35,9,1,37],"guest rescue restores host weapons including duplicates")
+	check(host.progress.stowed==[9] and host.current_weapon==37 and host.current_slot==5 and host.copy_magazines[3].loaded==2 and host.ammo[37]==1 and host.reserve_ammo[37]==3 and host.lemat_shot_reserve==2,"stored weapons, equipped copy, magazines and reserves restored exactly")
+	check(host.progress.money==5000 and host.rituals.boons=={"wolf":2},"only powers are halved on teammate rescue")
+	check_backup(host)
+	host.progress.transient=true
 	for game in session.games: game.coop.leave(); set_multiplayer(null,game.get_path())
 	session.queue_free(); await process_frame; await process_frame
 	for path in paths:

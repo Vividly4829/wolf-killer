@@ -32,9 +32,44 @@ var target: Node3D
 var cover_side := 1.0
 var flank_rank:=0
 var committed_swing:=0.0
-var swing_point:=Vector3.ZERO
 var swing_target: Node3D
 var swing_number:=0
+
+# Keep slow enemies distinct. Fast predators can overtake a sprint in the
+# open, but terrain, leg wounds and attack recovery still slow them down.
+func pursuit_speed(base: float) -> float:
+	if not alerted: return base
+	var late:=clampf((float(game.level)-4.0)/26.0,0.0,1.0)
+	match species:
+		"bear","armoured_polar_bear": return base*lerpf(1.13,1.46,late)
+		"headless_horseman": return base*2.55
+		"gringe","piet","creeper","legionary": return base*lerpf(1.38,2.40,late)
+		"zombie","troll","pumpkin_man","sinterklaas": return base*lerpf(1.40,2.05,late)
+		"raider","snowman","musketeer","confederate","nazi": return base*lerpf(1.20,1.64,late)
+	return base
+
+# Lock direction at the tell. A hunter moving across the attack can dodge
+# it, while straight retreat no longer automatically voids a close swing.
+var strike_axis:=Vector3.ZERO
+var strike_origin:=Vector3.ZERO
+var strike_gap:=0.0
+func commit_step(victim: Node3D) -> void:
+	strike_origin=position
+	strike_axis=victim.position-position
+	strike_axis.y=0
+	strike_gap=strike_axis.length()
+	strike_axis=strike_axis.normalized()
+
+func follow_through(victim: Node3D,delta: float) -> void:
+	if not combat_target_valid(victim) or strike_axis.is_zero_approx(): return
+	var offset:=victim.position-position
+	var ahead:=offset.dot(strike_axis)
+	if ahead<=strike_gap or absf(offset.cross(strike_axis).y)>1.1: return
+	var travel:=minf(ahead-strike_gap,4.5-(position-strike_origin).dot(strike_axis))
+	if travel<=0 or not visible_to(victim.position): return
+	var step:=strike_axis*minf(travel,delta*7.2)
+	var next: Vector3=game.world.wolf_nav.move_position(position,step.x,step.z)
+	if not game.world.is_mob_excluded(next): position=next
 
 func intercept_goal(point: Vector3) -> Vector3:
 	var approach:=position-point
@@ -45,11 +80,12 @@ func intercept_goal(point: Vector3) -> Vector3:
 
 func begin_swing() -> void:
 	swing_target=target
-	swing_point=target.position
+	commit_step(target)
 	committed_swing=.31 if species=="legionary" else (.59 if species=="armoured_polar_bear" else .43)
 	clear_ground_path()
 
 func finish_swing(delta: float) -> void:
+	follow_through(swing_target,minf(delta,committed_swing))
 	committed_swing=maxf(0,committed_swing-delta)
 	if species=="legionary": model.get_child(0).set_motion(0,false,true,true)
 	elif model.has_meta("detailed_rig"): model.get_meta("detailed_rig").update_motion(0,phase,false,true)
@@ -59,7 +95,7 @@ func finish_swing(delta: float) -> void:
 	var reach:=2.12 if shield else (2.75 if heavy else 2.45)
 	if combat_target_valid(swing_target) and position.distance_to(swing_target.position)<reach:
 		var direction: Vector3=swing_target.position-position
-		if direction.normalized().dot((swing_point-position).normalized())>(.72 if shield else .18):
+		if direction.normalized().dot(strike_axis)>(.72 if shield else .18):
 			strike(swing_target,26 if shield else (43 if heavy else 36))
 	swing_target=null
 	swing_number+=1
@@ -193,7 +229,7 @@ func update_ground_path(destination: Vector3,delta: float) -> void:
 			else: _path_goal=Vector3.INF
 			search=null
 	if _path_recheck>0: return
-	_path_recheck=.65
+	_path_recheck=.20 if alerted and position.distance_squared_to(destination)<144 else .65
 	if cell==-2: cell=nav.nearest_reachable(destination.x,destination.z,5)
 	if cell<0: clear_ground_path(); _path_recheck=1.2; return
 	var endpoint: Vector3=nav.point(cell)
@@ -215,7 +251,7 @@ func move_ground_path(speed: float,delta: float) -> bool:
 	if route.is_empty() or speed<=0 or delta<=0:
 		_ground_stuck=0; return false
 	var direction:=route[0]-position; direction.y=0
-	var step:=direction.normalized()*minf(direction.length(),speed*game.world.wolf_nav.vegetation_factor(position)*delta)
+	var step:=direction.normalized()*minf(direction.length(),pursuit_speed(speed)*game.world.wolf_nav.vegetation_factor(position)*delta)
 	var prior:=position
 	var proposed: Vector3=game.world.wolf_nav.move_position(position,step.x,step.z)
 	if not game.world.is_mob_excluded(proposed): position=proposed
@@ -264,8 +300,11 @@ func _physics_process(delta: float) -> void:
 		target=null; memory_left=0; alerted=false; clear_ground_path(); think=0
 	think-=delta
 	if think<=0:
-		think=.65
 		target=choose_target()
+		think=.20 if is_instance_valid(target) and position.distance_squared_to(target.position)<144 else .65
+		# Refresh a nearby moving goal on the same tick as perception.
+		# Two unsynchronized timers used to strand predators at old positions.
+		if think<.65: _path_recheck=0
 		if is_instance_valid(target): hear(target.position)
 		elif memory_left<=0: alerted=false
 		if memory.is_finite() and game.world.is_mob_excluded(memory): memory_left=0; alerted=false
@@ -327,12 +366,13 @@ func strike(victim: Node3D,amount: float) -> void:
 func apply_projectile_hit(victim: Node3D,amount: float) -> void:
 	# A released projectile owns its swept LOS; the shooter can move or die later.
 	if game.coop.client() or not combat_target_valid(victim): return
+	amount*=preload("res://scripts/mob_damage.gd").SCALE
 	if victim==game.player:
 		if species in BEARS: game.receive_wolf_bite(amount,position)
 		else: game.receive_gunshot(amount)
 	elif victim.get("peer_id")!=null:
 		var shooter: int=game.coop.shooter; game.coop.shooter=0; game.coop.friendly_hit(victim.peer_id,amount); game.coop.shooter=shooter
-	else: victim.damage(amount)
+	else: preload("res://scripts/mob_damage.gd").uncredited_hit(game,victim,amount)
 func receive_ballistic_hit(amount: float,point: Vector3,direction: Vector3,_zone: String,_force: float,vital_bonus: float=1,penetration: float=.65) -> Dictionary:
 	if limbs and limbs.parts.has(_zone):
 		paid=true; hear(point-direction*4)
@@ -362,7 +402,6 @@ func damage(amount: float,reward_hunter: bool=false) -> void:
 		if species in HUMANOIDS: model.get_child(0).set_process(false)
 		for area in find_children("*","Area3D",true,false): area.set_deferred("collision_layer",0)
 		if paid: game.kill_board.killed(self,535 if species=="devil" else 60 if species in BEARS else 35)
-		if paid: game.coop.award(60 if species in BEARS else 35)
 		# Required threats count even when the player engineers an animal fight.
 		game.campaign.animal_killed(self,true)
 		death_effect()

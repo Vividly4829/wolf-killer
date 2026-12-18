@@ -84,7 +84,7 @@ func run() -> void:
 	var p1_hp: float=host.health
 	snowman.apply_projectile_hit(host.coop.avatars[2],8.0)
 	# The saved guest has one stack each of Snow Guard and Stoneblood.
-	check(is_equal_approx(guest.health,before_snow-8.0*.65*.9) and is_equal_approx(guest.health,host.coop.avatars[2].health) and host.health==p1_hp,"second hunter's Snow Guard and Stoneblood stack once on both screens without hurting P1")
+	check(is_equal_approx(guest.health,before_snow-24.0*.65*.9) and is_equal_approx(guest.health,host.coop.avatars[2].health) and host.health==p1_hp,"second hunter's Snow Guard and Stoneblood stack once on both screens without hurting P1")
 	troll.damage(10000,true)
 	host.coop.clock+=1; host.coop._process(.1)
 	check(guest.coop.replicas[troll.get_instance_id()].dead,"troll death synchronizes")

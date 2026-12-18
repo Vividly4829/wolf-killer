@@ -8,6 +8,7 @@ var banks: Array[Dictionary] = []
 var slots: Array[Vector3] = []
 var crossing := ""
 var reserved := {}
+var open_banks: Array[Dictionary]=[]
 
 func prepare(world) -> void:
 	if exclusion.has_area(): return
@@ -44,6 +45,7 @@ func allows(game,p: Vector3) -> bool:
 func choose(game,rng: RandomNumberGenerator,preferred := Vector3.INF) -> Vector3:
 	prepare(game.world)
 	slots = []
+	open_banks.clear()
 	var best := Vector3.INF
 	var cost := INF
 	for bank in banks:
@@ -55,6 +57,7 @@ func choose(game,rng: RandomNumberGenerator,preferred := Vector3.INF) -> Vector3
 			available.append(p)
 			if p.distance_squared_to(target)<center.distance_squared_to(target): center=p
 		if available.size()<16: continue
+		open_banks.append({"center":center,"name":bank.name,"slots":available,"end":bank.end})
 		var score := center.distance_to(target)
 		if preferred==Vector3.INF:
 			score += rng.randf_range(0,35)
@@ -81,6 +84,63 @@ func choose(game,rng: RandomNumberGenerator,preferred := Vector3.INF) -> Vector3
 			if slots.size()>=256: break
 			if p.distance_squared_to(game.player.position)<best.distance_squared_to(game.player.position): best=p
 	return best
+
+# Keep the warned landing first. Pick additional banks by angular separation
+# around the island, never relaxing the player or shoreline buffers.
+func fronts(game,first: Vector3,count: int) -> Array[Dictionary]:
+	var result: Array[Dictionary]=[]
+	if not first.is_finite() or slots.size()<16: return result
+	result.append({"center":first,"name":crossing,"slots":slots})
+	var origin: Vector3=game.world.exterior_rally_point
+	var candidates: Array[Dictionary]=[]
+	# choose() has already validated every slot against this tick's hunters.
+	for bank in open_banks:
+		if bank.name==crossing: continue
+		var center:=Vector3.INF
+		for p: Vector3 in bank.slots:
+			if p.distance_squared_to(bank.end)<center.distance_squared_to(bank.end): center=p
+		candidates.append({"center":center,"name":bank.name,"slots":bank.slots})
+	while result.size()<count and not candidates.is_empty():
+		var best:=-1
+		var score:=-1.0
+		for i in candidates.size():
+			var separation:=2.0
+			var direction: Vector3=origin.direction_to(candidates[i].center)
+			for front in result:
+				separation=minf(separation,1.0-direction.dot(origin.direction_to(front.center)))
+			if separation>score:
+				score=separation
+				best=i
+		if score<.035: break
+		result.append(candidates.pop_at(best))
+	return result
+
+# If hunters cover the landings, assemble farther inland on separate banks.
+# Only scan the outer navigation grid when ordinary approaches are blocked.
+func inland_fronts(game) -> Array[Dictionary]:
+	var nav=game.world.wolf_nav
+	var routes: Array[Dictionary]=[]
+	for bank in banks:
+		var points: Array[Vector3]=[]
+		routes.append({"name":bank.name,"center":bank.end,"slots":points})
+	for cell in range(nav.base_size,nav.size,3):
+		if nav.distances[cell]<0: continue
+		var p: Vector3=nav.point(cell)
+		if reserved.has(p) or not land(nav,p) or not allows(game,p): continue
+		var nearest:=-1
+		var distance:=INF
+		for i in banks.size():
+			var cost:=p.distance_squared_to(banks[i].end)
+			if cost<distance:
+				distance=cost
+				nearest=i
+		if nearest>=0: routes[nearest].slots.append(p)
+	var result: Array[Dictionary]=[]
+	for route in routes:
+		if route.slots.size()<16: continue
+		result.append(route)
+		if result.size()==4: break
+	return result
 
 func take(target: Vector3) -> Vector3:
 	var index := 0

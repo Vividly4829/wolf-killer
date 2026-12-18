@@ -22,14 +22,13 @@ func run() -> void:
 	check(not catalog.wave(4,3).get("defense",false) and catalog.wave(4,4).get("defense",false),"Count required kills, exclude spare wolves")
 	c.rng.seed=1730
 	for hunters in range(1,5):
-		for stage in range(1,4):
-			var prev:=Vector2i.ZERO
-			for level in range(4,31):
-				var size: Vector2i=c.defense.formation(level,stage,hunters)
-				check(size.x>=prev.x and size.y>=prev.y and size.x<=15,"Formation scales with level")
-				prev=size
-	check(c.defense.formation(30,3,1)==Vector2i(12,5),"Final solo guard has five heavy attackers")
-	check(c.defense.formation(30,3,4)==Vector2i(15,7),"Full party gets seven heavy attackers")
+		var prev:=Vector2i.ZERO
+		for level in range(4,31):
+			var size: Vector2i=c.defense.formation(level,hunters)
+			check(size.x>=prev.x and size.y>=prev.y and size.x<=26,"Formation scales with level")
+			prev=size
+	check(c.defense.formation(30,1)==Vector2i(20,9),"Final solo guard has nine heavy attackers")
+	check(c.defense.formation(30,4)==Vector2i(26,12),"Full party gets twelve heavy attackers")
 	c.set_process(false)
 	for number in range(1,31):
 		start(number)
@@ -43,32 +42,48 @@ func run() -> void:
 		for item in c.items:
 			check(game.world.wolf_nav.reachable.has(game.world.wolf_nav.at(item.position.x,item.position.z)),"Reachable mission item %d"%number)
 		check(bool(c.job.get("defense",false))==(number in [14,19,22,23,26,28,30]),"Correct defense schedule %d"%number)
+		if not c.job.get("defense",false):
+			var air=game.nodes_in_group("campaign_threats").filter(func(a): return a.get_meta("round_angel",false) and not a.is_queued_for_deletion())
+			check(air.size()==1 and not air[0].get_meta("mission"),"One optional angel per ordinary level")
 		if c.job.get("defense",false):
-			for index in range(1,4):
-				var defense=c.defense
-				check(defense.used_types.size()==index and defense.used_types.count(defense.roster[0])==1,"Different primary mob each attack")
-				check(defense.wave==index and defense.countdown==(6.0 if index==1 else 12.0),"Break before %d"%index)
-				c._process(defense.countdown-.1)
-				check(defense.attackers.is_empty(),"No early attack")
-				c._process(.2)
-				check(defense.attackers.size()>=3 and defense.attackers.size()<=13,"Bounded formation")
-				var bosses:=0
-				for actor in defense.attackers:
-					actor.set_physics_process(false)
-					if actor.get("species")=="headless_horseman": bosses+=1
-					check(c.approach.allows(game,actor.position),"Off-island attacker")
-				check(bosses==(1 if number==30 and index==3 else 0),"Only final wave includes Horseman")
-				var copy=preload("res://scripts/island_defense.gd").new()
-				copy.apply_snapshot(bytes_to_var(var_to_bytes(c.snapshot().defense)))
-				check(copy.status()==defense.status(),"Co-op wave status")
-				for i in defense.attackers.size():
-					if i==defense.attackers.size()-1:
-						c._process(.2)
-						check(defense.remaining==1 and not c.job_ready(),"Last attacker required")
-					defense.attackers[i].damage(100000)
-				c._process(.2)
-				check(game.wave_kills==index,"One wave cleared")
-				if index<3: await process_frame
+			var defense=c.defense
+			check(defense.wave==1 and game.wave_total==1 and defense.countdown==6,"One assault with advance warning")
+			check(defense.roster[0]!=defense.roster[1] and defense.roster[1]!=defense.roster[2] and defense.roster[0]!=defense.roster[2],"Three distinct common enemies")
+			c._process(defense.countdown-.1)
+			check(defense.attackers.is_empty(),"No early attack")
+			c._process(.2)
+			check(defense.attackers.size()==defense.formation(number,1).x+1+int(number==30),"Bounded formation")
+			var entries: Dictionary={}
+			var posts: Dictionary={}
+			var bosses:=0
+			var angels:=0
+			for actor in defense.attackers:
+				actor.set_physics_process(false)
+				if actor.get_meta("round_angel",false):
+					angels+=1
+					check(actor.get_meta("mission") and c.approach.allows(game,actor.position),"Required airborne attacker starts offshore")
+					continue
+				entries[actor.get_meta("entry_crossing")]=true
+				posts[actor.get_meta("defense_rally")]=true
+				if actor.get("species")=="headless_horseman": bosses+=1
+				check(c.approach.allows(game,actor.position),"Off-island attacker")
+			var bears=defense.attackers.filter(func(a):return a.get("species")=="armoured_polar_bear")
+			check(bears.is_empty() or (number>=18 and bears.size()==c.polar_bear_patrol_size(number,1) and bears.all(func(a):return a.pack_members==bears)),"Defense bears deploy as a complete pack")
+			check(entries.size()==4,"Four attack routes %d"%number)
+			check(posts.size()==entries.size(),"Each column approaches a different side of the house")
+			check(angels==1,"Exactly one angel per defense wave")
+			check(bosses==(1 if number==30 else 0),"Only final wave includes Horseman")
+			var copy=preload("res://scripts/island_defense.gd").new()
+			copy.apply_snapshot(bytes_to_var(var_to_bytes(c.snapshot().defense)))
+			check(copy.status()==defense.status(),"Co-op wave status")
+			for i in defense.attackers.size():
+				if i==defense.attackers.size()-1:
+					c._process(.2)
+					check(defense.remaining==1 and not c.job_ready(),"Last attacker required")
+				defense.attackers[i].damage(100000)
+			c._process(.2)
+			check(game.wave_kills==1,"One wave cleared")
+			check(c.job_ready() and defense.countdown==0 and defense.attackers.is_empty(),"No second formation")
 		# Complete the actual kill objectives (using vital hits for the new actors).
 		for wolf in game.wolves.duplicate():
 			if wolf.get_meta("mission",false): wolf.damage(100000)
@@ -166,7 +181,7 @@ func run() -> void:
 	check(game.level==1 and game.progress.money==1234 and game.progress.owned==[0],"Same-frame death removes half the weapons immediately")
 	check(game.mode=="dead" and game.health==0,"Queued completion cannot revive a same-frame death")
 	game.start_run()
-	check(game.progress.money==0 and game.progress.owned==[0] and game.rituals.boons.is_empty(),"Next run resets wallet/powers and retains the already-reduced inventory")
+	check(game.progress.money==1234 and game.progress.owned==[0] and game.rituals.boons.is_empty(),"Next run keeps money, clears powers and retains the already-reduced inventory")
 	for suffix in ["",".bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(game.progress.save_path+suffix))
 	print("CAMPAIGN / ",checks," checks / ",failures," failures")
 	game.queue_free(); await process_frame; quit(1 if failures else 0)

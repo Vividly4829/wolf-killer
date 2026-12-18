@@ -21,6 +21,9 @@ const BOONS := {
 	"mink":{"name":"SHADOW STEP","effect":"sneak","factor":1.5,"description":"50% faster crouched movement"},
 	"wolf":{"name":"PACK HUNGER","effect":"damage","factor":1.25,"description":"25% more weapon damage per stack"},
 	"werewolf":{"name":"MOON BLOOD","effect":"health","factor":1.4,"description":"40% more maximum health per stack"},
+	"unicorn":{"name":"RAINBOW STRIDE","effect":"stamina_regen","factor":1.5,"description":"50% faster stamina recovery"},
+	"armoured_polar_bear":{"name":"STEEL MANTLE","effect":"resistance","factor":.75,"description":"25% less incoming damage"},
+	"headless_horseman":{"name":"DREAD RIDER","effect":"damage","factor":1.35,"description":"35% more weapon damage"},
 	"bear":{"name":"IRON HIDE","effect":"resistance","factor":.8,"description":"20% less incoming damage"},
 	"raider":{"name":"SLEIGHT OF HAND","effect":"reload","factor":.75,"description":"25% shorter reloads"},
 	"legionary":{"name":"UNBROKEN WILL","effect":"struggle","factor":1.35,"description":"35% stronger wolf stabs and faster werewolf escape"},
@@ -43,7 +46,7 @@ func kind(animal: Node3D) -> String:
 	if animal.get("species") in ["confederate","nazi"]: return "musketeer"
 	return ("werewolf" if animal.werewolf else "wolf") if animal is IslandWolf else str(animal.get("species"))
 func eligible(animal: Node3D) -> bool:
-	return is_instance_valid(animal) and not animal.is_queued_for_deletion() and animal.get("reaction") != null and animal.reaction.incapacitated() and BOONS.has(kind(animal)) and kind(animal)!="angel"
+	return is_instance_valid(animal) and not animal.is_queued_for_deletion() and animal.get("reaction") != null and animal.reaction.incapacitated() and BOONS.has(kind(animal))
 func has_boon(species: String,peer: int=0) -> bool:
 	var entries: Dictionary=boons
 	if peer>0 and peer!=game.coop.peer_id():
@@ -197,7 +200,8 @@ func _process(delta: float) -> void:
 		if not game.is_playing() or task.wave!=game.level or hp<task.health or hunter.position.distance_to(task.origin)>.65: cancel(peer); continue
 		task.left-=delta
 		if task.left>0: continue
-		tasks.erase(peer); target.remove_meta("ritual_owner")
+		tasks.erase(peer)
+		target.remove_meta("ritual_owner")
 		game.supernatural.sacrifice_completed(peer)
 		var species: String=task.kind; var expiry: int=2147483647
 		if peer==1: grant(species,expiry)
@@ -205,6 +209,9 @@ func _process(delta: float) -> void:
 			var entries: Dictionary=hunter.get_meta("ritual_boons",{}); entries[species]=int(entries.get(species,0))+1; hunter.set_meta("ritual_boons",entries)
 			game.coop.send_to(peer,"ritual_boon",[species,expiry])
 		if species!="snowman": game.gore.blood_pool(target.position,.7)
+		# An interrupted channel is still an ordinary kill if another hunter fires.
+		target.set_meta("sacrificed",true)
+		game.kill_board.mark(target,"DARK SACRIFICE",peer)
 		if target is IslandWolf: target.damage(target.health+1)
 		else: target.damage(target.health+1,true)
 

@@ -30,7 +30,9 @@ class Effects extends RefCounted:
 	var kills:=0
 	func blood_burst(_point: Vector3,_direction: Vector3,_amount: float) -> void: pass
 	func blood_pool(_point: Vector3,_size: float) -> void: pass
-	func killed(_animal: Node3D,_amount: int) -> void: kills+=1
+	func killed(animal: Node3D,amount: int) -> void:
+		kills+=1
+		animal.game.coop.award(amount)
 	func animal_killed(_animal: Node3D,_paid: bool) -> void: kills+=1
 class Game extends Node3D:
 	var player:=Hunter.new()
@@ -85,12 +87,12 @@ func run() -> void:
 	actor.position=Vector3(0,0,-2); game.player.position=Vector3.ZERO
 	actor.recovery_left=0; actor.begin_rush_warning(game.player); actor._physics_process(1)
 	actor._physics_process(.3)
-	check(game.health==hp-18 and actor.recovery_left==2.8,"charge contact deals18damage then enters recovery")
+	check(game.health==hp-54 and actor.recovery_left==2.8,"charge contact deals 54 damage then enters recovery")
 	actor.try_swept_hit(Vector3(0,0,-1),Vector3(0,0,1))
-	check(game.health==hp-18,"a charge cannot hit the same hunter repeatedly")
+	check(game.health==hp-54,"a charge cannot hit the same hunter repeatedly")
 	var peer:=Hunter.new(); game.add_child(peer); game.coop.avatars[2]=peer
 	actor.position=Vector3(0,0,-2); actor.begin_rush_warning(peer); actor._physics_process(1); actor._physics_process(.3)
-	check(peer.health==82 and game.health==hp-18,"peer damage routes to original victim without damaging nearby host")
+	check(peer.health==46 and game.health==hp-54,"peer damage routes to original victim without damaging nearby host")
 	var barrier:=wall(game,Vector3(0,1.5,-1),Vector3(8,3,.1))
 	await physics_frame; await physics_frame
 	actor.position=Vector3(0,0,-3); actor.attack_victim=game.player; actor.rush_direction=Vector3.BACK; actor.rush_left=4.5; actor.rush_hit=false

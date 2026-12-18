@@ -46,7 +46,9 @@ The build is unsigned. Local split screen supports 2, 3 or 4 players. P1 uses ke
 P2-P4 each use a separate controller. Select the player count in the main menu.
 For split screen + online, choose 2 LOCAL + ONLINE FRIENDS and share P1's pause-menu invite.
 Up to four hunters total. Use the same version on every PC.
-New runs reset money and powers. Death removes half your powers and weapon copies. One starter is protected.
+New runs clear powers. Credits reset only after beating level 30. Death removes half your powers.
+Teammate rescue restores all weapons and ammo for free. Otherwise you lose half your weapons. Your starter is protected.
+Only the killer earns a mob bounty. Mission bonuses are shared.
 Source and updates: https://github.com/Vividly4829/wolf-killer
 Engine and asset notices accompany the executable.
 '@ | Set-Content -LiteralPath (Join-Path $buildRoot 'PLAY.txt') -Encoding UTF8
@@ -55,7 +57,7 @@ $archivePath = Join-Path $releaseRoot 'WolfIsland-Windows-x64.zip'
 Compress-Archive -Path (Join-Path $buildRoot '*') -DestinationPath $archivePath -CompressionLevel Optimal -Force
 $sourceCommit = (& git -C $projectRoot rev-parse HEAD).Trim()
 $manifest = [ordered]@{
-    name = 'Wolf Island'; version = '0.5.8'; platform = 'Windows x86_64'
+    name = 'Wolf Island'; version = '0.5.9'; platform = 'Windows x86_64'
     engine = 'Godot 4.8 stable'; source_commit = $sourceCommit
     built_utc = [DateTime]::UtcNow.ToString('o')
     archive = 'WolfIsland-Windows-x64.zip'

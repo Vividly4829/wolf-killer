@@ -16,13 +16,13 @@ func run_host() -> void:
 	probe.rpc_id(peer,"command","warning",{"id":actor.get_instance_id(),"p":actor.position,"seed":actor.appearance_seed})
 	if not await wait_report("warning"): return
 	check(actor.health==680 and victim.health==100 and game.health==100,"client attack and damage attempts cannot modify authority")
-	actor._physics_process(.96); actor.current_motion_speed=12.5
+	actor._physics_process(.96); actor.advance_rush(.01)
 	probe.rpc_id(peer,"command","gallop",{"id":actor.get_instance_id()})
 	if not await wait_report("gallop"): return
 	for tick in 25:
 		if actor.rush_left<=0: break
 		actor.advance_rush(.04)
-	check(victim.health==66 and game.health==100,"authoritative charge damages only the intended remote hunter for 34HP")
+	check(victim.health==0 and game.health==100,"authoritative charge damages only the intended remote hunter for 102 damage")
 	probe.rpc_id(peer,"command","hit",{"id":actor.get_instance_id()})
 	if not await wait_report("hit"): return
 	actor.damage(10000,true)
@@ -53,9 +53,9 @@ func run_guest() -> void:
 				actor.damage(99999,true); check(not actor.begin_charge(game.player) and actor.health==680,"replica cannot author damage or initiate a new charge")
 			"gallop":
 				var actor=game.coop.replicas[request.data.id];var rig=actor.model.get_child(0)
-				check(await wait_for(func():return actor.rush_left==18 and actor.current_motion_speed>12 and rig.charging and rig.motion>12,8),"charge distance, speed and lowered-horn state replicate")
+				check(await wait_for(func():return actor.rush_left<18 and actor.rush_left>17 and actor.current_motion_speed==32 and rig.charging and rig.motion==32,8),"charge distance, speed and lowered-horn state replicate")
 			"hit":
-				check(await wait_for(func():return game.health==66,8),"only host-authorized horn impact removes guest health")
+				check(await wait_for(func():return game.health==0,8),"only host-authorized horn impact removes guest health")
 				check(game.coop.avatars[1].health==100,"host observer remains unharmed on the client")
 			"death":
 				check(await wait_for(func():return game.coop.replicas[request.data.id].dead,8),"authoritative death reaches the unicorn replica")

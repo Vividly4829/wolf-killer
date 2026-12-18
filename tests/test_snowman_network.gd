@@ -101,11 +101,11 @@ func run_host() -> void:
 	check(game.health==100 and victim.health==100 and snowballs().size()==1,"replica attack attempts cannot change host damage or projectile counts")
 	bolt.set_physics_process(true)
 	if not check(await wait_for(func():return victim.health<100,8),"host projectile collision damages the remote avatar"): return
-	check(is_equal_approx(victim.health,100-SNOWBALL_DAMAGE) and game.health==100,"only the intended guest loses exactly eight HP on authority")
+	check(is_equal_approx(victim.health,100-3*SNOWBALL_DAMAGE) and game.health==100,"only the intended guest loses exactly 24 HP on authority")
 	probe.rpc_id(peer,"command","hit",{"id":bolt_id,"health":victim.health})
 	if not await wait_report("hit"): return
 	await create_timer(.3).timeout
-	check(is_equal_approx(victim.health,100-SNOWBALL_DAMAGE) and game.health==100 and snowballs().is_empty(),"spent snowball cannot damage twice and is removed on host")
+	check(is_equal_approx(victim.health,100-3*SNOWBALL_DAMAGE) and game.health==100 and snowballs().is_empty(),"spent snowball cannot damage twice and is removed on host")
 	thrower.damage(10000,true)
 	probe.rpc_id(peer,"command","death",{"id":thrower.get_instance_id()})
 	if not await wait_report("death"): return
@@ -155,7 +155,7 @@ func run_guest() -> void:
 				check(game.health==hp and snowballs().size()==count and not thrower.is_physics_processing(),"replica attack methods cannot create snowballs or damage the guest")
 			"hit":
 				check(await wait_for(func():return is_equal_approx(game.health,float(request.data.health)),8),"guest receives exactly the host-authorized snowball damage")
-				check(is_equal_approx(game.health,92) and game.coop.avatars[1].health==100,"remote victim loses eight HP while local host remains unharmed")
+				check(is_equal_approx(game.health,76) and game.coop.avatars[1].health==100,"remote victim loses 24 HP while local host remains unharmed")
 				check(is_zero_approx(game.player.bleeding_rate),"snowball impact does not add gunshot bleeding")
 				check(await wait_for(func():return not game.coop.bolt_replicas.has(request.data.id),8),"spent snowball disappears from the guest snapshot")
 			"death":

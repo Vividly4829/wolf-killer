@@ -23,12 +23,12 @@ func run() -> void:
 	AudioServer.set_bus_mute(0,true); root.mode=Window.MODE_WINDOWED; root.size=Vector2i(1280,720)
 	var x:=140.0
 	for species in game.rituals.BOONS:
-		if species=="angel": continue
 		var animal=spawn(species,Vector3(x,80,140)); x+=5
 		animal.health=animal.max_health*.071
 		check(not animal.reaction.incapacitated(),species+" above 7% stays active")
 		animal.health=animal.max_health*.07
 		check(animal.reaction.hold_incapacitated(),species+" exactly 7% becomes incapacitated")
+		check(game.rituals.eligible(animal),species+" can be offered")
 		var p: Vector3=animal.position
 		animal.bleeding_rate=10; animal._physics_process(2); animal.reaction._process(5)
 		check(not animal.dead and animal.position==p and animal.reaction.down>0,species+" stays alive, down and stationary")
@@ -66,14 +66,14 @@ func run() -> void:
 	check(not game.rituals.start(1,offering.get_instance_id()),"corpse cannot grant another boon")
 	for species in game.rituals.BOONS: game.rituals.grant(species,game.level+3)
 	check(is_equal_approx(game.player.get_reload_multiplier(),.75) and is_equal_approx(game.player.get_aim_spread_multiplier(),.7*.85),"raider, musketeer and crow boons affect weapon handling")
-	check(is_equal_approx(game.weapon_spec().damage,game.WeaponCatalog.weapon(game.current_weapon).damage*1.25),"wolf boon increases actual weapon damage")
+	check(is_equal_approx(game.weapon_spec().damage,game.WeaponCatalog.weapon(game.current_weapon).damage*1.25*1.35),"wolf and Horseman boons increases actual weapon damage")
 	check(game.rituals.all_radar() and is_equal_approx(game.rituals.factor("sneak"),1.5*1.25) and is_equal_approx(game.rituals.factor("stamina"),pow(.65,1.75)*.8) and game.rituals.factor("struggle")==1.35,"bird and movement boons expose distinct live modifiers")
 	game.affliction.infected_wave=5; game.level=11
 	for species in game.rituals.BOONS: game.rituals.grant(species,14)
 	game.affliction.psychedelic=true
 	check(is_equal_approx(game.maximum_health(),321.3),"moon blood and unyielding stack with lycanthropy and psychedelic")
 	game.affliction.psychedelic=false; game.health=100; game._apply_health_damage(10,false)
-	check(is_equal_approx(game.health,100-10*pow(.8,1.75)*pow(.9,1.75)),"bear and troll boons both reduce incoming damage")
+	check(is_equal_approx(game.health,100-10*pow(.8,1.75)*pow(.9,1.75)*pow(.75,1.75)),"bear, steel mantle and troll boons both reduce incoming damage")
 	game.level=14; check(game.rituals.has_boon("deer") and is_equal_approx(game.rituals.factor("health"),2.295),"boons persist without round expiry")
 	game.start_run(false); game.set_process(false); game.player.set_physics_process(false); game.campaign.set_process(false); game.rituals.set_process(false)
 	game.player.position=game.world.exterior_rally_point; game.begin_wave()

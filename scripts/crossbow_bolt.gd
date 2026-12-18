@@ -131,6 +131,8 @@ func detonate() -> void:
 		if d<radius*1.5: blast_targets.append({"position":center,"blocked":not exposed,"inside":d<=radius,"species":animal.get("species") if animal.get("species")!=null else "wolf"})
 		if d>radius or not exposed: continue
 		var amount: float = float(spec.damage)*(1-d/radius)+float(spec.get("flat_damage",0))
+		var reduction: float=animal.area_reduction(global_position) if animal.has_method("area_reduction") else 0.0
+		amount*=1.0-reduction
 		var before: float = animal.health
 		var previous_shooter: int=game.coop.shooter
 		game.coop.shooter=shooter_peer
@@ -138,7 +140,7 @@ func detonate() -> void:
 		if animal.is_in_group("campaign_threats"): animal.damage(amount,true)
 		else: animal.damage(amount)
 		game.coop.shooter=previous_shooter
-		var report := {"entry":Vector3.ZERO,"end":Vector3.UP*.4,"organs":[],"zone":"BLAST","species":animal.get("species") if animal.get("species")!=null else "wolf","damage":before-animal.health,"calculated_damage":amount,"base_damage":spec.damage,"range_factor":1-d/radius,"multiplier":1.0,"distance":d,"weapon":spec.name}
+		var report := {"entry":Vector3.ZERO,"end":Vector3.UP*.4,"organs":[],"zone":"BLAST","species":animal.get("species") if animal.get("species")!=null else "wolf","damage":before-animal.health,"calculated_damage":amount,"base_damage":spec.damage,"range_factor":1-d/radius,"armor_reduction":reduction,"multiplier":1.0-reduction,"distance":d,"weapon":spec.name}
 		if report.species in ["legionary","musketeer","confederate","nazi"]: report.species="raider"
 		report.target_uid=animal.get_instance_id()
 		report.target_transform=animal.global_transform

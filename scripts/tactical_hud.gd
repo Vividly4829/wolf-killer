@@ -91,7 +91,7 @@ func _draw() -> void:
 		var job: Dictionary=game.campaign.job if game.campaign.running else game.campaign.preview()
 		var x:=25.0
 		if job.get("defense",false):
-			text(Vector2(20,51),game.campaign.objective_text() if game.campaign.running else "Leave to defend / %d waves"%game.campaign.defense.WAVES,PAPER,13,top_width-20)
+			text(Vector2(20,51),game.campaign.objective_text() if game.campaign.running else "Leave to defend / one assault",PAPER,13,top_width-20)
 		for kind in ["hunt","kill"]:
 			for species in job.get(kind,{}):
 				preload("res://scripts/radar_icons.gd").species_icon(self,species,Vector2(x,46),GOLD)

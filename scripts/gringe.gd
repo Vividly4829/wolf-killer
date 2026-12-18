@@ -59,6 +59,7 @@ func _physics_process(delta: float) -> void:
 	if game.get("guardians") and game.guardians.defend_against(self,delta): cancel_attack(); return
 	if attack_windup>0:
 		if not combat_target_valid(attack_victim): cancel_attack(); return
+		follow_through(attack_victim,minf(delta,attack_windup))
 		attack_windup=maxf(0,attack_windup-delta)
 		if attack_windup<=0:
 			if position.distance_to(attack_victim.position)<REACH and visible_to(attack_victim.position): strike(attack_victim,DAMAGE)
@@ -77,6 +78,7 @@ func _physics_process(delta: float) -> void:
 	var offset: Vector3=target.position-position
 	rotation.y=lerp_angle(rotation.y,atan2(offset.x,offset.z),minf(1,delta*5))
 	if cooldown<=0 and warning<=0 and offset.length()<REACH and visible_to(target.position):
+		commit_step(target)
 		attack_victim=target; attack_windup=WINDUP; clear_ground_path()
 	elif warning<=0 and offset.length()>REACH*.72:
 		var destination: Vector3=target.position

@@ -7,6 +7,7 @@ class Hunter extends Node3D:
 class Weather extends RefCounted:
 	func visibility_multiplier() -> float: return 1.0
 class Nav extends RefCounted:
+	func move_position(p: Vector3,x: float,z: float) -> Vector3: return p+Vector3(x,0,z)
 	func recover_position(p: Vector3) -> Vector3: return p
 class World extends Node3D:
 	var weather:=Weather.new()
@@ -36,7 +37,9 @@ class Coop extends Node:
 class Effects extends RefCounted:
 	var kills:=0
 	func blood_pool(_point: Vector3,_size: float) -> void: pass
-	func killed(_animal: Node3D,_amount: int) -> void: kills+=1
+	func killed(animal: Node3D,amount: int) -> void:
+		kills+=1
+		animal.game.coop.award(amount)
 	func animal_killed(_animal: Node3D,_paid: bool) -> void: kills+=1
 class Game extends Node3D:
 	var player:=Hunter.new()
@@ -48,6 +51,7 @@ class Game extends Node3D:
 	var campaign:=Effects.new()
 	var health:=100.0
 	var mode:="playing"
+	var level:=30
 	func _ready() -> void:
 		add_child(player); add_child(world); add_child(coop); add_child(sounds); coop.game=self
 	func is_playing() -> bool: return mode=="playing"
@@ -89,21 +93,40 @@ func run() -> void:
 	for frame in 18:model._process(1./60.)
 	check(actor.position==start and game.health==100 and model.joints.shoulderR.rotation.x>1.9,"Warning plants feet and visibly raises the swinging arm")
 	actor._physics_process(.41)
-	check(game.health==88 and actor.cooldown>2 and actor.attack_victim==null,"Swing deals twelve damage once then recovers")
+	check(game.health==64 and actor.cooldown>2 and actor.attack_victim==null,"Swing deals 36 damage once then recovers")
 	actor.position=Vector3(0,0,-1)
 	actor._physics_process(.1)
-	check(game.health==88,"Recovery cannot repeatedly damage the hunter")
+	check(game.health==64,"Recovery cannot repeatedly damage the hunter")
 	actor.attack_victim=game.player; actor.attack_windup=.2; game.player.position.x=75
 	actor._physics_process(.3)
-	check(game.health==88 and actor.attack_windup==0,"Entering shelter cancels a committed attack")
+	check(game.health==64 and actor.attack_windup==0,"Entering shelter cancels a committed attack")
 	game.player.position=Vector3.ZERO
 	var peer:=Hunter.new(); game.add_child(peer); game.coop.avatars[2]=peer
 	actor.attack_victim=peer; actor.attack_windup=.2; actor._physics_process(.3)
-	check(peer.health==88 and game.health==88,"Remote victim receives their own damage without hurting host")
+	check(peer.health==64 and game.health==64,"Remote victim receives their own damage without hurting host")
 	game.coop.guest=true; actor.attack_victim=peer; actor.attack_windup=.2
 	actor._physics_process(1); actor.damage(9999,true)
-	check(peer.health==88 and not actor.dead,"Replica cannot deal damage or decide death")
-	game.coop.guest=false; actor.health=5; actor.reaction.hold_incapacitated()
+	check(peer.health==64 and not actor.dead,"Replica cannot deal damage or decide death")
+	game.coop.guest=false
+	var sprint: float=preload("res://scripts/player.gd").SPRINT_SPEED
+	for direction in [Vector3.BACK,Vector3.RIGHT]:
+		game.player.position=Vector3.ZERO
+		game.health=100
+		actor.position=Vector3(0,0,-1.6)
+		actor.target=game.player; actor.sense_left=2
+		actor.attack_windup=0; actor.cooldown=0; actor.warning=0
+		actor._physics_process(.01)
+		check(actor.pursuit_speed(actor.WALK_SPEED)>sprint,"Late pursuit can close on a sprinter")
+		for frame in 43:
+			game.player.position+=direction*sprint/60
+			actor._physics_process(1./60)
+			if actor.attack_windup<=0: break
+		if direction==Vector3.BACK:
+			check(game.health==64,"Retreating straight at full sprint fails to evade the swing")
+		else:
+			check(game.health==100 and actor.position.x==0,"Sidestepping the tell beats the locked swing")
+	game.coop.avatars.erase(2)
+	actor.health=5; actor.reaction.hold_incapacitated()
 	check(actor.reaction.incapacitated(),"Wounded Gringe can be incapacitated for sacrifice")
 	actor.damage(9999,true); actor.damage(9999,true)
 	check(actor.dead and game.coop.money==35,"Death awards normal bounty exactly once")

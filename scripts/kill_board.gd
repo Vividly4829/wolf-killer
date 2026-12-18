@@ -17,15 +17,18 @@ func mark(animal: Node,weapon: String,peer: int=-1) -> void:
 func killed(animal: Node,reward: int) -> void:
 	if game.coop.client() or animal.get_meta("kill_recorded",false): return
 	animal.set_meta("kill_recorded",true)
-	finish.call_deferred(animal,reward)
-func finish(animal: Node,reward: int) -> void:
-	if not is_instance_valid(animal): return
+	# Capture the killer and payout before the shot handler resets its peer.
+	# Organ results arrive later in this frame, so defer only the feed.
 	var peer:int=animal.get_meta("kill_peer",game.coop.shooter)
-	if peer<=0: return
+	var credits: int=game.coop.award_kill(reward,peer)
+	if credits<=0: return
 	var slot:=1 if peer==1 else int(game.coop.slots.get(peer,1))+1
+	finish.call_deferred(animal,slot,credits)
+func finish(animal: Node,slot: int,credits: int) -> void:
+	if not is_instance_valid(animal): return
 	var species:String=("werewolf" if animal.werewolf else "wolf") if animal is IslandWolf else str(animal.species)
 	if not rows.has(slot): rows[slot]={"total":0,"credits":0,"species":{}}
-	var row:Dictionary=rows[slot]; row.total+=1; row.credits+=game.coop.reward_amount(reward,peer)
+	var row:Dictionary=rows[slot]; row.total+=1; row.credits+=credits
 	row.species[species]=int(row.species.get(species,0))+1
 	var organs:Array=animal.get_meta("kill_organs",[])
 	var event:Dictionary={"slot":slot,"species":species,"weapon":str(animal.get_meta("kill_weapon","BLEED / ENVIRONMENT")),"vital":"heart" if organs.has("heart") else "head" if organs.has("brain") or organs.has("head") else "","remaining":4.0}
@@ -62,20 +65,28 @@ func details(extent: Vector2) -> void:
 			preload("res://scripts/radar_icons.gd").species_icon(self,str(species[i]),p-Vector2(0,4),Color("d6c7ac"))
 			draw_string(font,p+Vector2(12,0),"%s ×%d"%[str(species[i]).capitalize(),row.species[species[i]]],HORIZONTAL_ALIGNMENT_LEFT,120,11)
 			if i%6==5 or i==species.size()-1: y+=18
+func feed_rect(extent: Vector2, index: int) -> Rect2:
+	var short_view := extent.y < 500
+	var left := 10.0
+	if short_view and game.shot_review.visible:
+		left += game.shot_review.get_rect().end.x
+	return Rect2(left, 90 + index * 38, 250 if short_view else 310, 35)
+
 func _draw() -> void:
 	if game.mode not in ["playing","waiting","paused","resting"]: return
 	var screen:=get_viewport_rect().size
 	var factor:=clampf(screen.x/1280.0,.55,1.0)
 	draw_set_transform(Vector2.ZERO,0,Vector2.ONE*factor)
 	var extent:=screen/factor
-	var width:=minf(380,extent.x*.35)
 	if expanded:
 		details(extent)
 		return
-	var top:=maxf(110,extent.y*.19)
 	for i in feed.size():
-		var event:Dictionary=feed[i]; var at:=Vector2((extent.x-width)*.5,top+i*42)
-		draw_rect(Rect2(at,Vector2(width,38)),Color(.06,.035,.035,.88))
+		var event:Dictionary=feed[i]
+		var rect:=feed_rect(extent,i)
+		var at:=rect.position
+		var width:=rect.size.x
+		draw_rect(rect,Color(.06,.035,.035,.88))
 		preload("res://scripts/radar_icons.gd").species_icon(self,event.species,at+Vector2(15,19),Color("e4b891"))
 		if event.vital=="heart":
 			var p:=at+Vector2(width-17,17)

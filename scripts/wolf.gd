@@ -839,7 +839,11 @@ func _tick_maul(player: Node3D, delta: float) -> void:
 func _tick_hunting(delta: float) -> void:
 	var goal: Vector3 = last_known_position
 	var pace: float = speed * 0.6
-	if not goal.is_finite() or awareness <= 0.12:
+	if has_meta("defense_rally") and not is_instance_valid(hunted_hunter):
+		behavior="investigate"
+		goal=get_meta("defense_rally")
+		pace=speed*1.8
+	elif not goal.is_finite() or awareness <= 0.12:
 		behavior = "patrol"
 		goal = _roaming_goal(delta)
 		pace = clampf(speed * .48, 1.0, 2.0) if werewolf else speed * .55
@@ -1340,7 +1344,7 @@ func _physics_process(delta: float) -> void:
 		# Wounded packs still bleed and patrol the outdoor navigation component.
 		if behavior=="maul": end_struggle(true)
 		alerted=false; awareness=0; last_known_position=Vector3.INF
-		if not _hunt_wildlife(delta): _tick_hunting(delta)
+		if has_meta("defense_rally") or not _hunt_wildlife(delta): _tick_hunting(delta)
 		return
 	if _hunt_raider(delta,player): return
 	var target: Vector3 = player.position
@@ -1389,7 +1393,7 @@ func _physics_process(delta: float) -> void:
 	match behavior:
 		"approach":
 			direction = _toward_goal(_circle_goal(center, pack) if pack.size()>1 else center)
-			pace = speed * 1.35
+			pace = speed * (1.35 if safe else 1.8)
 		"circle":
 			direction = _toward_goal(_circle_goal(center, pack))
 			pace = speed * (0.8 if safe else 1.05)
@@ -1399,7 +1403,7 @@ func _physics_process(delta: float) -> void:
 				var flank := Vector3(-toward.z, 0.0, toward.x).normalized()
 				pursuit += flank * (1.15 if role == "flank_left" else -1.15)
 			direction = _toward_goal(pursuit)
-			pace = charge_speed
+			pace = charge_speed * (1.12 if _target_velocity.dot(toward.normalized())>1.5 else 1.04)
 		"retreat":
 			direction = position - _retreat_from
 			direction.y = 0.0
@@ -1586,7 +1590,7 @@ func _hunt_raider(delta: float,hunter: Node3D) -> bool:
 	position=_move_scaled(direction.normalized().x*speed*1.3*delta,direction.normalized().z*speed*1.3*delta)
 	rotation.y=lerp_angle(rotation.y,atan2(direction.x,direction.z),delta*7)
 	if distance<1.7 and _attack_cooldown<=0 and _prey_contact_clear(prey):
-		prey.damage(bite_damage); _attack_cooldown=1.5; _bark()
+		preload("res://scripts/mob_damage.gd").uncredited_hit(game,prey,bite_damage); _attack_cooldown=1.5; _bark()
 	_animate(speed*1.3,distance<1.7)
 	return true
 

@@ -2,7 +2,8 @@ extends "res://scripts/headless_horseman.gd"
 ## Optional rainbow equine. Its lowered horn warns of one committed charge;
 ## host authority, swept body collision and shelter rules are shared with boss AI.
 const UNICORN_HEALTH:=680.0
-const CHARGE_SPEED:=12.5
+const PURSUIT_SPEED:=18.0
+const CHARGE_SPEED:=32.0
 const CHARGE_DISTANCE:=18.0
 const CHARGE_DAMAGE:=34.0
 const CHARGE_WARNING:=.95
@@ -29,13 +30,17 @@ func _physics_process(delta: float) -> void:
 	var was_winding:=attack_windup>0
 	super._physics_process(delta)
 	if was_winding and attack_windup<=0 and rush_left>0: rush_left=CHARGE_DISTANCE
+# Both the inherited last-known-position route and direct pursuit use this pace.
+func pursuit_speed(_base: float) -> float:
+	return PURSUIT_SPEED*(limbs.speed_factor() if limbs else 1.0)
+
 func walk(delta: float) -> void:
 	var offset: Vector3=target.position-position; offset.y=0
 	if cooldown<=0 and warning<=0 and offset.length()<19.0 and absf(target.position.y-position.y)<1.2 and visible_to(target.position):
 		begin_charge(target); update_motion(); return
 	update_ground_path(target.position,delta)
-	if warning<=0: move_ground_path(5.2,delta); current_motion_speed=ground_motion_speed
-	rotation.y=lerp_angle(rotation.y,atan2(offset.x,offset.z),minf(1,delta*4)); update_motion()
+	if warning<=0: move_ground_path(PURSUIT_SPEED,delta); current_motion_speed=ground_motion_speed
+	rotation.y=lerp_angle(rotation.y,atan2(offset.x,offset.z),minf(1,delta*9)); update_motion()
 func begin_charge(victim: Node3D) -> bool:
 	return begin_rush_warning(victim)
 func begin_rush_warning(victim: Node3D) -> bool:

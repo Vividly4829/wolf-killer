@@ -21,7 +21,7 @@ func run() -> void:
 	wolf._ensure_reaction()
 	host.player.position=host.world.exterior_rally_point
 	wolf.position=host.player.position+Vector3.FORWARD
-	host.health=100
+	host.health=500 # Survive repeated triple-damage bites for the duration of this test.
 	check(host.start_wolf_struggle(wolf),"ordinary wolf starts a pinned struggle")
 	for i in 10: host._update_struggle(.5)
 	check(host.is_struggling() and host.run_bites>1 and host.struggle_prompt().contains("STAB"),"no timed release and repeated biting")
@@ -51,7 +51,7 @@ func run() -> void:
 	host.coop.clock+=1; host.coop._process(.1)
 	check(avatar.mauling==0 and not guest.is_struggling(),"teammate killing wolf releases guest")
 	host.struggle_grace=0
-	host.health=100
+	host.health=500 # Survive repeated triple-damage bites for the duration of this test.
 	wolf=host.WolfScript.new(); wolf.configure(host,host.world.wolf_nav,5,72); host.add_child(wolf); wolf.set_physics_process(false)
 	wolf.position=host.player.position+Vector3.FORWARD
 	host.wolves.append(wolf)

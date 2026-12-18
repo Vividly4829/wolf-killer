@@ -54,11 +54,12 @@ func run() -> void:
 	host.campaign.running=true; host.campaign.job=preload("res://scripts/campaign_catalog.gd").wave(10).duplicate(true); host.campaign.job.hunt={}; host.campaign.job.kill={"wolf":3}; host.campaign.done={}; host.wave_total=3; host.intermission=false
 	check(guards.hostile(wolf),"wolves are hostile guard targets")
 	var money: int=host.progress.money
+	var guest_money: int=guest.progress.money
 	cat.think=0; cat.cooldown=0
 	guards._physics_process(.02)
 	check(wolf.dead,"guardian defeats nearby wolf")
 	check(int(host.campaign.done.get("kill_wolf",0))==1,"guardian kill advances mission")
-	check(host.progress.money==money+25 and guest.progress.money==host.progress.money,"guardian kill pays both hunters once")
+	check(host.progress.money==money and guest.progress.money==guest_money,"guardian kill pays neither hunter")
 	var deer=load("res://scripts/wildlife.gd").new(); deer.game=host; deer.species="deer"; host.add_child(deer)
 	check(not guards.hostile(deer),"peaceful deer are protected from cats")
 	deer.defensive_left=5; check(guards.hostile(deer),"attacking deer becomes eligible")

@@ -64,10 +64,10 @@ func _initialize() -> void:
 	recovered = ProgressStore.new()
 	recovered.save_path = test_path
 	recovered.load_progress()
-	check(recovered.money == 0 and recovered.best_level == 1 and recovered.total_kills == 0, "Legacy wallet resets and records are clamped")
+	check(recovered.money == 0 and recovered.best_level == 1 and recovered.total_kills == 0, "Negative wallet and records are clamped")
 	check(recovered.owned == [0, 2, 2, 17, 17, 24], "Loading restores the musket and keeps gun copies and ignores unknown or non-integer weapon IDs")
 
-	# Legacy wallet reset preserves records and weapon IDs.
+	# Legacy saves preserve credits, records and weapon IDs.
 	config = ConfigFile.new()
 	config.set_value("progress", "version", 1)
 	config.set_value("progress", "money", 777)
@@ -78,10 +78,10 @@ func _initialize() -> void:
 	var legacy = ProgressStore.new()
 	legacy.save_path = test_path
 	legacy.load_progress()
-	check(legacy.money == 0 and legacy.owned == [0, 1, 2] and legacy.best_level == 9 and legacy.total_kills == 34, "A version-one save resets its wallet and keeps original weapon IDs and records")
+	check(legacy.money == 777 and legacy.owned == [0, 1, 2] and legacy.best_level == 9 and legacy.total_kills == 34, "A version-one save keeps its wallet and original weapon IDs and records")
 	legacy.save_progress()
 	config.load(test_path)
-	check(config.get_value("progress", "version", 0) == 5 and config.get_value("progress", "money", -1) == 0, "Saving legacy progress upgrades the format and resets old credits")
+	check(config.get_value("progress", "version", 0) == 5 and config.get_value("progress", "money", -1) == 777, "Saving legacy progress upgrades the format and retains credits")
 	legacy.money=777
 	var count:=WeaponCatalog.WEAPONS.size()
 	var balance:=777-(count-3)

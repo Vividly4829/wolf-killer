@@ -188,7 +188,7 @@ func run_host() -> void:
 	if not await wait_report("rest","A") or not await wait_report("rest","B"): return
 	game.finish_rest(); local_game.finish_rest()
 	game.start_run()
-	check(local_game.progress.money==0 and local_game.rituals.boons.is_empty(),"mixed new run resets local seat")
+	check(local_game.progress.money==1694 and local_game.rituals.boons.is_empty(),"mixed restart keeps local earnings")
 	for id in [a,b]: probe.rpc_id(id,"command","reset",{})
 	if not await wait_report("reset","A") or not await wait_report("reset","B"): return
 	probe.rpc_id(b,"command","disconnect",{})
@@ -202,7 +202,7 @@ func run_host() -> void:
 	for id in [a,c]: probe.rpc_id(id,"command","roster",{"slots":{1:1,2:2,a:a_slot,c:b_slot}})
 	if not await wait_report("roster","A") or not await wait_report("roster","C"): return
 	game.coop.award(50)
-	check(local_game.progress.money==50,"local seat remains playable after online leave and rejoin")
+	check(local_game.progress.money==1744,"local seat remains playable after online leave and rejoin")
 	await finish_guests({a:"A",c:"C"})
 func combat_line() -> Array[Vector3]:
 	var nav=game.world.nav
@@ -261,7 +261,7 @@ func run_guest() -> void:
 			"rest":
 				check(await wait_for(func(): return game.level==2 and game.mode=="resting"),"wave recovery crosses real network connection")
 				game.finish_rest()
-			"reset": check(await wait_for(func(): return game.level==1 and game.mode=="playing" and game.progress.money==0 and game.rituals.boons.is_empty()),"new run clears network guest resources alongside local seats")
+			"reset": check(await wait_for(func(): return game.level==1 and game.mode=="playing" and game.progress.money==1250 and game.rituals.boons.is_empty()),"new run keeps network guest earnings and clears powers")
 			"roster":
 				check(await wait_for(func(): return game.coop.avatars.size()==3),"updated four-player roster reaches guest")
 				for peer in request.data.slots:

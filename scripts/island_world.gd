@@ -58,6 +58,7 @@ func _navigation_layout(allow_cache: bool=true) -> void:
 	exploration_data = JSON.parse_string(FileAccess.get_file_as_string("res://assets/exploration.json"))
 	for sample: Array in exploration_data.deck_samples:
 		world_data.grid.heights[int(sample[0])] = float(sample[1])
+	preload("res://scripts/island_clearings.gd").apply_navigation(world_data.grid)
 	TowerHouse.apply_navigation(world_data)
 	_read_cabin_footprint()
 	preload("res://scripts/cabin_portal.gd").open_navigation(world_data.grid)
@@ -334,6 +335,8 @@ func _prepare_model(node: Node, terrain: ShaderMaterial, buildings: ShaderMateri
 			mesh_instance.mesh=preload("res://scripts/natural_terrain_normals.gd").smooth(mesh_instance.mesh)
 		var foliage_key:=str(mesh_instance.mesh.get_rid())+":"+str(mesh_instance.global_transform)
 		if not str(node.name).begins_with("ground"):
+			mesh_instance.mesh=preload("res://scripts/island_clearings.gd").thin(mesh_instance.mesh)
+			if mesh_instance.mesh.get_surface_count()==0: return
 			mesh_instance.mesh = TowerHouse.clear_old_architecture(mesh_instance.mesh,mesh_instance.global_transform)
 		mesh_instance.mesh = _clear_bridge_mesh(mesh_instance.mesh,mesh_instance.global_transform,str(node.name).begins_with("ground"))
 		mesh_instance.mesh = preload("res://scripts/cabin_portal.gd").cut(mesh_instance.mesh,mesh_instance.global_transform)
@@ -378,7 +381,8 @@ func _create_foliage() -> void:
 	var tiles: Dictionary = {}
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 27613
-	for cluster: Dictionary in data.clusters:
+	for index in preload("res://scripts/island_clearings.gd").manifest().clusters:
+		var cluster: Dictionary=data.clusters[int(index)]
 		var center := Vector3(float(cluster.center[0]), float(cluster.center[1]), float(cluster.center[2]))
 		var radii := Vector3(float(cluster.radii[0]), float(cluster.radii[1]), float(cluster.radii[2]))
 		if TowerHouse.replaces_position(center,maxf(radii.x,radii.z)): continue

@@ -125,7 +125,7 @@ func fight(actor: Node3D) -> void:
 		ball=balls()[0]
 		ball.set_physics_process(false)
 		ball._physics_process(1.0)
-	check(game.health==hp-8 and game.player.bleeding_rate==0, "standing still takes one non-bleeding snowball hit")
+	check(game.health==hp-24 and game.player.bleeding_rate==0, "standing still takes one non-bleeding snowball hit")
 	var report: Dictionary=actor.receive_ballistic_hit(10,actor.to_global(Vector3(0,1.56,.285)),-actor.global_basis.z,"head",0)
 	check(report.species=="snowman" and report.organs.is_empty() and report.damage==15 and report.bleed==0, "review describes packed snow with a head bonus")
 	var display=load("res://scripts/wildlife_xray.gd").new()

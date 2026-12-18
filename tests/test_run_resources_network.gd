@@ -21,10 +21,26 @@ func run_host() -> void:
 	game.start_run()
 	probe.rpc_id(id,"command","restart",{})
 	if not await wait_report("restart"): return
-	check(game.progress.money==0 and game.rituals.boons.is_empty() and game.rituals.count("wolf",id)==0,"Host and authority reset at new online run")
+	check(game.progress.money==5000 and game.rituals.boons.is_empty() and game.rituals.count("wolf",id)==0,"Host retains earnings and clears powers")
 	game.rituals.give(id,"wolf"); game.rituals.give(1,"wolf"); game.coop.award(800)
 	probe.rpc_id(id,"command","earned",{})
 	if not await wait_report("earned"): return
+	game.level=14
+	game.campaign.rng.seed=30010
+	game.intermission=true
+	game.player.position=game.world.exterior_rally_point
+	game.begin_wave()
+	game.campaign._process(7)
+	game._apply_health_damage(10000)
+	check(game.mode=="waiting","Guest can finish the defense with the host down")
+	for mob in game.campaign.defense.attackers:
+		if mob is IslandWolf: mob.damage(100000)
+		else: mob.damage(100000,true)
+	game.campaign._process(.1)
+	check(game.is_player_safe() and game.health==game.maximum_health() and game.mode=="playing","Clearing a wave revives the host at home")
+	probe.rpc_id(id,"command","regroup",{"epoch":game.coop.generation})
+	if not await wait_report("regroup"): return
+	check(not game.kill_board.rows.is_empty(),"Final hits recorded before wave cleanup")
 	game.set_mode("victory"); game.coop.finish_expedition_for_all()
 	game.coop.send_to(id,"ritual_boon",["wolf",0])
 	game.coop.send_to(id,"grant_money",[500,game.coop.reward_serial+1])
@@ -59,9 +75,12 @@ func run_guest() -> void:
 				await create_timer(.4).timeout
 				check(game.rituals.boons=={"wolf":2},"Death after resurrection halves powers again")
 			"restart":
-				check(await wait_for(func():return game.mode=="playing" and game.health==100 and game.progress.money==0 and game.rituals.boons.is_empty()),"Wipe retry clears guest wallet and powers over ENet")
+				check(await wait_for(func():return game.mode=="playing" and game.health==100 and game.progress.money==4000 and game.rituals.boons.is_empty()),"Wipe retry keeps guest balance after paid revive over ENet")
 			"earned":
-				check(await wait_for(func():return game.progress.money==800 and game.rituals.count("wolf")==1),"New run can earn fresh money and powers")
+				check(await wait_for(func():return game.progress.money==4800 and game.rituals.count("wolf")==1),"New run can earn fresh money and powers")
+			"regroup":
+				check(await wait_for(func():return game.coop.generation>=request.data.epoch and game.health==game.maximum_health()),"Guest receives defense respawn and epoch")
+				check(game.is_player_safe() and game.health==game.maximum_health() and game.progress.money>=4800 and game.rituals.count("wolf")==1,"Online survivor regroups without losing money or powers")
 			"victory":
 				check(await wait_for(func():return game.mode=="victory"),"Online victory arrives reliably")
 				await create_timer(.3).timeout

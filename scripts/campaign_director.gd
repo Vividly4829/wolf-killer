@@ -130,6 +130,7 @@ func begin() -> void:
 		var choices: Array=encounter_choices(game.level)
 		choices.erase(last_event)
 		event=choices[rng.randi_range(0,choices.size()-1)]
+	game.supernatural.round_angel(false)
 	last_event=event
 	event_at=rng.randf_range(12,36)
 	repair_timer=10
@@ -157,13 +158,13 @@ static func snowman_army_size(level: int,players: int) -> int:
 	return mini(10,5+maxi(0,level-2)/8+maxi(0,players-1))
 
 static func polar_bear_patrol_size(level: int,players: int) -> int:
-	return mini(3,1+(1 if level>=24 else 0)+(1 if players>=3 else 0))
+	return 2+(1 if level>=24 else 0)+(1 if players>=3 else 0)
 
 func encounter_point() -> Vector3:
 	return approach.choose(game,rng)
 
-func advance(actor) -> void:
-	var goal: Vector3=game.world.exterior_rally_point
+func advance(actor,rally:=Vector3.INF) -> void:
+	var goal: Vector3=rally if rally.is_finite() else game.world.exterior_rally_point
 	var distance:=INF
 	for candidate in [game.player]+game.coop.avatars.values():
 		if not actor.combat_target_valid(candidate): continue
@@ -281,7 +282,7 @@ func job_ready() -> bool:
 func objective_text() -> String:
 	var data: Dictionary=job if running else preview()
 	if data.get("defense",false):
-		return defense.status() if running else "Defend the island / %d waves"%Catalog.DEFENSE_WAVES
+		return defense.status() if running else "Defend the island / one assault"
 	var parts: Array[String]=[]
 	for key in data.hunt: parts.append("Hunt %s %d/%d" %[key,int(done.get("hunt_"+key,0)),data.hunt[key]])
 	for key in data.kill:
@@ -359,7 +360,7 @@ func warn_event() -> void:
 	cues["gringes"]="Crooked bells and marching boots! A Gringe army approaches with stolen gifts. Watch for raised arms, then dodge their swings."
 	cues["unicorns"]="Rainbow manes flash through the trees. A unicorn patrol is charging! Watch for a lowered horn, then dodge sideways."
 	cues["snowmen"]="Snowman army incoming! When they raise their mittens, sidestep the snowballs or duck behind cover."
-	cues["armoured_polar_bears"]="Heavy steel rattles in the trees. Armoured polar bears approach! Aim for their exposed heads, legs or rear; heavy penetrating rounds weaken the plates."
+	cues["armoured_polar_bears"]="%d armored bears! Watch the flanks."%polar_bear_patrol_size(game.level,1+game.coop.avatars.size())
 	announce(approach.crossing+" / "+cues.get(event,"Something moves in the distance."))
 	if event in ["wolves","carcass_pack","scent_pack","migration","crossfire"]:
 		game.sounds.play_at("howl",event_origin,-8)
@@ -393,10 +394,12 @@ func launch_event() -> void:
 				advance(snowman)
 		"armoured_polar_bears":
 			if game.level<18 or game.level==30: return
+			var bears: Array[Node3D]=[]
 			for i in polar_bear_patrol_size(game.level,1+game.coop.avatars.size()):
 				var polar=spawn_threat("armoured_polar_bear",event_origin+Vector3(i*5,0,i*2),false,true)
-				polar.flank_rank=[0,1,-1][i%3]
+				bears.append(polar)
 				polar.cooldown=3.0+i; advance(polar)
+			preload("res://scripts/armoured_polar_bear.gd").form_pack(bears)
 		"gringes":
 			if game.level<5: return
 			pack_serial+=1

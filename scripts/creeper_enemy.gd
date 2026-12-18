@@ -5,7 +5,7 @@ const FUSE_SECONDS:=1.5
 const TRIGGER_RANGE:=2.7
 const DEFUSE_RANGE:=4.0
 const BLAST_RADIUS:=4.5
-const BLAST_DAMAGE:=42.0
+const BLAST_DAMAGE:=42.0*preload("res://scripts/mob_damage.gd").SCALE
 var creeper_state:="idle"
 var fuse_progress:=0.0
 var current_motion_speed:=0.0
@@ -123,15 +123,8 @@ func damage_nearby_creatures(center: Vector3) -> void:
 		var ray:=PhysicsRayQueryParameters3D.create(center,chest,1); ray.hit_from_inside=true
 		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): continue
 		var amount:=BLAST_DAMAGE*(1-distance/BLAST_RADIUS)
-		if creature is IslandWolf:
-			var was_environmental: bool=creature.get_meta("environmental_damage",false)
-			creature.set_meta("environmental_damage",true); creature.damage(amount)
-			if was_environmental: creature.set_meta("environmental_damage",true)
-			else: creature.remove_meta("environmental_damage")
-		else:
-			creature.damage(amount,false)
-			# Unpaid wildlife death otherwise omits mission accounting entirely.
-			if creature.dead and creature.is_in_group("wildlife"): game.wildlife_defeated(creature)
+		if creature.has_method("area_reduction"): amount*=1.0-creature.area_reduction(center)
+		preload("res://scripts/mob_damage.gd").uncredited_hit(game,creature,amount)
 func start_hiss(progress: float) -> void:
 	if is_instance_valid(hiss_player) and not bool(game.sounds.get("silent")): hiss_player.play(clampf(progress,0,.98)*FUSE_SECONDS)
 func update_visual() -> void:

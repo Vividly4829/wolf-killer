@@ -66,8 +66,14 @@ func run() -> void:
 	check(replay.ready_to_play and replay.elapsed==0 and review.remaining==4,"arrow completion starts a full four-second replay")
 	var serialized: Dictionary=bytes_to_var(var_to_bytes(review.displayed()))
 	check(serialized.trajectories[0].times==flight.times,"replay data survives multiplayer serialization")
-	review.scale=Vector2.ONE*.65; review.position=Vector2(1005,125)
-	check(review.position.x+replay.position.x*.65>=0 and review.position.x+review.size.x*.65<=1280 and review.position.y+review.size.y*.65<=360,"paired panels fit each split-screen HUD")
+	review._layout_review(360, false)
+	check(review.position.x+replay.position.x*review.scale.x>=0 and review.get_rect().end.x<350 and review.get_rect().end.y<=225,"paired panels fit each split-screen HUD")
+	for height in [360,720]:
+		for expanded in [false,true]:
+			review._layout_review(height, expanded)
+			for index in 2:
+				var card: Rect2=game.kill_board.feed_rect(Vector2(1280,height),index)
+				check(card.end.x<610 and not card.intersects(review.get_rect()),"kill feed clears aim and review at height %d"%height)
 	# Co-op confirms through the same report handler; misses and range targets are silent.
 	review.begin_shot()
 	var feedback := {"target_uid":991,"species":"deer","damage":12.5,"organs":[],"zone":"body","entry":Vector3.ZERO,"end":Vector3.UP}

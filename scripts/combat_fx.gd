@@ -37,11 +37,16 @@ func fragments(point: Vector3,normal: Vector3,kind: String) -> void:
 	particles.initial_velocity_min=.8; particles.initial_velocity_max=3.3
 	particles.angular_velocity_min=-180; particles.angular_velocity_max=180
 	var mesh:=BoxMesh.new(); mesh.size=Vector3(.06,.009,.12) if kind=="leaves" else Vector3(.026,.025,.085)
-	var color: Color={"leaves":Color("809347"),"wood":Color("9f754b"),"stone":Color("969589"),"soil":Color("85715a")}.get(kind,Color("85715a"))
+	var color: Color={"steel":Color(1,.68,.28),"leaves":Color("809347"),"wood":Color("9f754b"),"stone":Color("969589"),"soil":Color("85715a")}.get(kind,Color("85715a"))
 	mesh.material=material(color); particles.mesh=mesh
 	var ramp:=Gradient.new(); ramp.set_color(0,Color.WHITE); ramp.set_color(1,Color(1,1,1,0)); particles.color_ramp=ramp
+	if kind=="steel":
+		particles.lifetime=.22
+		particles.initial_velocity_min=3
+		particles.initial_velocity_max=7
+		particles.gravity=Vector3.DOWN*9.8
 	particles.emitting=true
-	if kind!="leaves":
+	if kind not in ["leaves","steel"]:
 		var dust:=MeshInstance3D.new(); var sphere:=SphereMesh.new(); sphere.radius=.12; sphere.height=.24; sphere.radial_segments=8; sphere.rings=4
 		dust.mesh=sphere; var mat:=material(Color(color,.28)); dust.material_override=mat; node.add_child(dust)
 		var tween:=dust.create_tween().set_parallel(true)
@@ -49,6 +54,7 @@ func fragments(point: Vector3,normal: Vector3,kind: String) -> void:
 func impact(point: Vector3,normal: Vector3,kind: String) -> void:
 	if normal.length_squared()<.1: normal=Vector3.UP
 	fragments(point,normal,kind)
+	if kind=="steel": return
 	var mark:=effect("BulletScar",12)
 	mark.position=point+normal*.012; mark.quaternion=Quaternion(Vector3.UP,normal.normalized())
 	var disk:=MeshInstance3D.new(); var mesh:=CylinderMesh.new(); mesh.top_radius=.037; mesh.bottom_radius=.05; mesh.height=.005; mesh.radial_segments=9

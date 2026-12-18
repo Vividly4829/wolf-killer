@@ -1,4 +1,4 @@
-# Windows build — 0.5.8
+# Windows build — 0.5.9
 
 For high-refresh displays, try **Play-4K-Split.cmd** after extracting the ZIP. Choose your split mode in the usual menu. The launcher selects Vulkan with Godot’s Mobile renderer at full resolution, disables V-Sync, caps rendering at 150 FPS and enables Godot’s experimental separate render thread. Use **WolfIsland.exe** if you see crashes or visual glitches. Both modes use the desktop resolution.
 

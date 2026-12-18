@@ -40,7 +40,7 @@ func run() -> void:
 	check(host.coop.peer_id()==1 and guest.coop.peer_id()==2,"two stable local player identities")
 	check(guest.player.camera.current and guest.level==host.level,"controller uses its gameplay camera and shared wave")
 	check(host.coop.avatars.size()==1 and guest.coop.avatars.size()==1 and guest.coop.client(),"both hunters can see their teammate immediately")
-	# Rewards are gross round income, shared through the same host snapshot as online play.
+	# Mission rewards remain shared. The snapshot shows individual gross earnings.
 	var host_money: int=host.progress.money; var guest_money: int=guest.progress.money
 	host.coop.award(25)
 	check(host.progress.money-host_money==25 and guest.progress.money-guest_money==25,"reward adds identical money exactly once to both wallets")
@@ -273,7 +273,10 @@ func run() -> void:
 	await physics_frame; await physics_frame
 	guest.coop.send_to(1,"ritual_request",[sacrifice.get_instance_id()])
 	check(guest.rituals.channeling() and host.rituals.tasks.has(2),"controller starts host-authoritative ritual")
+	var before_offer: int=host.progress.money
+	var guest_offer: int=guest.progress.money
 	host.rituals._process(4.1)
+	check(host.progress.money==before_offer and guest.progress.money==guest_offer+60,"Only the guest who performed the sacrifice receives its bounty")
 	check(sacrifice.dead and guest.rituals.has_boon("bear") and not host.rituals.has_boon("bear"),"sacrifice grants boon only to ritual performer")
 	var before_ritual_damage: float=guest.health
 	host.coop.shooter=1; host.coop.friendly_hit(2,10)
@@ -288,7 +291,7 @@ func run() -> void:
 	moose_copy.damage(1000)
 	check(not moose_copy.dead and guest.progress.money==gcash,"client replica cannot independently award a kill")
 	moose.damage(1000,true); moose.damage(1000,true)
-	check(host.progress.money-hcash==70 and guest.progress.money-gcash==70,"moose kill pays both players equally and only once")
+	check(host.progress.money-hcash==70 and guest.progress.money==gcash,"moose kill pays only the host killer once")
 	var mauler=host.campaign.spawn_wolf(host.world.exterior_rally_point,false,false,100)
 	mauler.set_physics_process(false); mauler.position=Vector3(145,80,145); mauler._ensure_reaction()
 	guest.player.position=mauler.position+Vector3.BACK; host.coop.avatars[2].position=guest.player.position

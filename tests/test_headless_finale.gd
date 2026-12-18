@@ -14,24 +14,18 @@ func run() -> void:
 	game.campaign.set_process(false); game.supernatural.set_process(false)
 	game.level=30; game.player.position=game.world.exterior_rally_point; game.begin_wave()
 	var defense=game.campaign.defense
-	for i in range(1,3):
-		game.campaign._process(13)
-		check(not defense.attackers.is_empty() and defense.attackers.all(func(a): return a.get("species")!="headless_horseman"),"No early boss in wave %d"%i)
-		for actor in defense.attackers: actor.damage(100000)
-		game.campaign._process(.1)
-		await process_frame
 	game.campaign._process(13)
 	await process_frame
 	for actor in game.wolves+game.nodes_in_group("wildlife")+game.nodes_in_group("campaign_threats"): actor.set_physics_process(false)
 	var bosses: Array=game.nodes_in_group("campaign_threats").filter(func(a): return a.species=="headless_horseman")
-	check(bosses.size()==1 and game.wave_total==3 and defense.remaining==13,"third attack includes one Horseman and helpers")
+	check(bosses.size()==1 and game.wave_total==1 and defense.remaining==22,"single attack includes one Horseman and helpers")
 	var boss: Node3D=bosses[0]
 	check(boss.get_meta("mission",false) and game.campaign.target_nodes().has(boss),"boss is a required radar target")
 	for wolf in game.wolves.duplicate(): wolf.damage(100000)
 	for actor in game.nodes_in_group("campaign_threats"):
 		if actor!=boss: actor.damage(100000,true)
 	await process_frame
-	check(game.wave_kills==2 and game.mode=="playing" and not game.campaign.job_ready(),"finale cannot complete while the boss lives")
+	check(game.wave_kills==0 and game.mode=="playing" and not game.campaign.job_ready(),"finale cannot complete while the boss lives")
 	var start: Vector3=boss.position
 	for tick in 1500:
 		preload("res://scripts/route_search.gd").spent=0

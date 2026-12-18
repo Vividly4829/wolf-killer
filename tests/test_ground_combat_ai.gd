@@ -39,6 +39,7 @@ class Redirector extends RefCounted:
 		enemy.move_ground_path(3.8,delta)
 		return true
 class Game extends Node3D:
+	var level:=24
 	var player:=Hunter.new()
 	var world:=World.new()
 	var coop:=Coop.new()
@@ -141,7 +142,7 @@ func run() -> void:
 	game.add_child(projectile); projectile.set_physics_process(false); projectile.position=Vector3(10,1,5); projectile.velocity=Vector3.RIGHT*100
 	musket.dead=true
 	projectile._physics_process(.02)
-	check(game.health==hp-10 and projectile.is_queued_for_deletion(),"released projectile still hits after shooter dies behind cover")
+	check(game.health==hp-30 and projectile.is_queued_for_deletion(),"released projectile still hits after shooter dies behind cover")
 	musket.dead=false; game.health=100
 	var replica_bolt=preload("res://scripts/raider_projectile.gd").new(); replica_bolt.game=game; replica_bolt.attacker=musket; replica_bolt.power=10
 	game.add_child(replica_bolt); replica_bolt.set_physics_process(false); replica_bolt.position=Vector3(10,1,5); replica_bolt.velocity=Vector3.RIGHT*100

@@ -58,7 +58,7 @@ static func generate(level: int, seed: int = -1, leader: bool = false) -> Dictio
 		"max_health": base_health * resilience,
 		"walk_speed": base_walk * walk_condition,
 		"charge_speed": base_charge * charge_condition,
-		"bite_damage": 14.0 * bite_strength,
+		"bite_damage": 14.0 * bite_strength * preload("res://scripts/mob_damage.gd").SCALE,
 		"boldness": random.randf_range(0.22, 0.82),
 		"hearing_multiplier": random.randf_range(0.82, 1.20),
 		"sight_multiplier": random.randf_range(0.85, 1.16),

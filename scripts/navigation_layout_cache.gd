@@ -4,7 +4,7 @@ extends RefCounted
 ## frontier queues, mutable search data and caches. A mismatch rebuilds live.
 const PATH:="res://assets/navigation-layout.bin"
 const SCHEMA:=1
-const SOURCE_FILES:=["world.json","exploration.json","tower-house.json","navigation-edges.json"]
+const SOURCE_FILES:=["world.json","foliage/island_clearings.json","exploration.json","tower-house.json","navigation-edges.json"]
 const FIELDS:=["width","depth","size","cell_size","origin","heights","blocked","links",
 	"_offsets","distances","reachable","base_size","extras","lookup","neighbors",
 	"crossings","deck_index","deck_planes"]

@@ -82,9 +82,6 @@ func run(game: Node) -> void:
 		host.campaign.rng.seed=88888
 		host.intermission=true
 		host.begin_wave()
-		# Jump directly to the last formation for the boss benchmark.
-		host.campaign.defense.wave=host.campaign.defense.WAVES-1
-		host.campaign.defense.prepare(host.campaign)
 		host.campaign._process(13)
 		host.frighten_wildlife(host.player.position,100)
 		for wolf in host.wolves: wolf.hear_gunshot(host.player.position)

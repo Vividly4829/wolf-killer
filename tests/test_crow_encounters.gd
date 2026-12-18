@@ -88,9 +88,9 @@ func run() -> void:
 	check(crow.dive_direction.is_equal_approx(committed),"dive direction does not home after dodge")
 	game.player.position=Vector3.ZERO; crow.target=game.player; crow.dive_hit=false
 	crow.try_swept_hit(Vector3(0,1.1,-1),Vector3(0,1.1,1))
-	check(game.health==hp-8,"swept dive contact inflicts8damage")
+	check(game.health==hp-24,"swept dive contact inflicts 24 damage")
 	crow.try_swept_hit(Vector3(0,1.1,-1),Vector3(0,1.1,1))
-	check(game.health==hp-8,"one dive cannot deal repeated contact damage")
+	check(game.health==hp-24,"one dive cannot deal repeated contact damage")
 	crow.start_recovery(); check(crow.cooldown>=4 and crow.flight_state=="recover","each dive has recovery and cooldown")
 	var barrier:=wall(game,Vector3(0,2,-3),Vector3(8,4,.2))
 	await physics_frame; await physics_frame

@@ -9,8 +9,8 @@ func run() -> void:
 	var progress=load("res://scripts/progress_store.gd").new()
 	progress.save_path="user://wallet_migration_test.cfg"
 	var cfg:=ConfigFile.new(); cfg.set_value("progress","money",5432); cfg.set_value("progress","owned",[0,2]); cfg.save(progress.save_path)
-	progress.load_progress(); check(progress.money==0 and progress.owned.has(2),"Old cash reset; inventory retained")
-	progress.earn(17); progress.load_progress(); check(progress.money==17,"New earnings persist after migration")
+	progress.load_progress(); check(progress.money==5432 and progress.owned.has(2),"Legacy wallet and inventory retained")
+	progress.earn(17); progress.load_progress(); check(progress.money==5449,"New earnings persist after migration")
 	for suffix in ["",".bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(progress.save_path+suffix))
 	var game=load("res://scripts/main.gd").new(); game.progress.transient=true; game.progress.save_path="user://unused_rabbit_test.cfg"
 	root.add_child(game); game.start_run(); game.player.position=game.world.exterior_rally_point; game.begin_wave()

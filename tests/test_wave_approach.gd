@@ -54,6 +54,13 @@ func run() -> void:
 	game.mode="playing"
 	game.intermission=false
 	director.approach.reserved.clear()
+	var inland: Array=director.approach.inland_fronts(game)
+	if inland.size()<2: failed=true
+	for route in inland:
+		director.approach.slots=route.slots
+		for i in 14:
+			if not director.approach.allows(game,director.approach.take(route.center)): failed=true
+	director.approach.reserved.clear()
 	for bank in director.approach.banks:
 		var start: Vector3=director.approach.choose(game,director.rng,bank.end)
 		var scout=director.spawn_threat("gringe",start,false,true)

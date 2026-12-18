@@ -14,6 +14,11 @@ func run() -> void:
 	check(meshes.size()==1 and meshes[0].mesh.get_surface_count()==4,"detailed unicorn uses one skin and four opaque material surfaces")
 	var choices=preload("res://scripts/campaign_director.gd")
 	check(not choices.encounter_choices(7).has("unicorns") and choices.encounter_choices(8).has("unicorns") and not choices.encounter_choices(30).has("unicorns"),"optional patrol begins at level 8 and leaves finale unchanged")
+	actor.route=PackedVector3Array([game.player.position])
+	actor.move_ground_path(2.0,.05)
+	check(is_equal_approx(actor.ground_motion_speed,18.0),"unicorn gallops at 18 m/s even on an approach route")
+	actor.position=Vector3(0,0,-9)
+	actor.clear_ground_path()
 	check(actor.begin_charge(game.player),"unicorn locks onto a visible hunter")
 	var heading: Vector3=actor.rush_direction; var start: Vector3=actor.position
 	actor._physics_process(.7)
@@ -21,17 +26,18 @@ func run() -> void:
 	game.player.position.x=4; actor._physics_process(.26)
 	check(actor.rush_left==18 and actor.position==start,"charge begins with eighteen metre travel budget")
 	actor._physics_process(.2)
-	check(actor.rush_direction==heading and is_equal_approx(actor.position.z,-6.5),"fast gallop moves at 12.5m per second without steering")
+	check(actor.rush_direction==heading and is_equal_approx(actor.position.z,-2.6),"fast gallop moves at 32m per second without steering")
 	for tick in 10: actor._physics_process(.15)
 	check(game.health==100 and actor.recovery_left>0,"sidestepping avoids the horn and creates a recovery opening")
+	game.health=200 # Measure all 102 damage without a lethal clamp.
 	game.player.position=Vector3.ZERO; actor.position=Vector3(0,0,-4); actor.recovery_left=0
 	actor.begin_charge(game.player); actor._physics_process(.96); actor._physics_process(.4)
-	check(game.health==66 and actor.rush_hit,"charge strikes the chosen hunter once for 34 damage")
-	actor.try_swept_hit(Vector3(0,0,-1),Vector3(0,0,1)); check(game.health==66,"same charge cannot damage a hunter twice")
+	check(game.health==98 and actor.rush_hit,"charge strikes the chosen hunter once for 102 damage")
+	actor.try_swept_hit(Vector3(0,0,-1),Vector3(0,0,1)); check(game.health==98,"same charge cannot damage a hunter twice")
 	var barrier:=wall(game,Vector3(0,2,-2),Vector3(12,4,.1)); await physics_frame; await physics_frame
 	actor.position=Vector3(0,0,-7); actor.attack_victim=game.player; actor.rush_direction=Vector3.BACK; actor.rush_left=18; actor.rush_hit=false
 	actor.advance_rush(1)
-	check(actor.position.z< -3.4 and game.health==66 and actor.rush_left==0,"whole horse stops before a wall during a long physics frame")
+	check(actor.position.z< -3.4 and game.health==98 and actor.rush_left==0,"whole horse stops before a wall during a long physics frame")
 	barrier.queue_free(); await physics_frame
 	actor.position=Vector3(0,0,-5); actor.recovery_left=0; actor.begin_charge(game.player)
 	game.player.position.x=71; actor._physics_process(.1)
@@ -46,7 +52,7 @@ func run() -> void:
 	actor.health=680; actor.bleeding_rate=0; actor.reaction.down=0; actor.reaction.flinch=0
 	rig.capture_pose(.4,8,"gallop")
 	check(rig.skeleton.get_bone_pose_rotation(rig.bones.LowerLeg_LF).get_angle()>.05,"gallop flexes lower legs separately")
-	rig.capture_pose(.4,12.5,"charge")
+	rig.capture_pose(.4,actor.CHARGE_SPEED,"charge")
 	check(rig.skeleton.get_bone_pose_rotation(rig.bones.Neck).get_angle()>.2,"charging visibly lowers the horn")
 	if OS.get_cmdline_user_args().has("--capture"):
 		actor.position=Vector3.ZERO; actor.rotation.y=-.5; actor.reaction.set_process(false); rig.set_process(false)
@@ -60,7 +66,7 @@ func run() -> void:
 		var camera:=Camera3D.new();game.add_child(camera);camera.position=Vector3(4,2.6,5);camera.look_at(Vector3(0,1.45,0));camera.fov=43;camera.current=true
 		rig.capture_pose(.22,0,"idle");await process_frame;await process_frame;await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://qa/unicorn-portrait.png")
-		rig.capture_pose(.46,12.5,"charge");await process_frame;await RenderingServer.frame_post_draw
+		rig.capture_pose(.46,actor.CHARGE_SPEED,"charge");await process_frame;await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://qa/unicorn-charge.png")
 	actor.damage(9999,true); await process_frame
 	check(actor.dead and game.campaign.kills==1 and game.kill_board.kills==1,"unicorn death enters normal host objective and reward accounting once")

@@ -105,6 +105,14 @@ func run_host() -> void:
 	var avatar=game.coop.avatars[peer]
 	avatar.position=ground; avatar.jump_height=0; avatar.is_climbing=false
 	game.coop.send_to(peer,"correct_position",[ground,false,0.0])
+	var attacker=game.supernatural.spawn("angel",ground+Vector3.UP*7)
+	attacker.set_physics_process(false)
+	check(attacker.begin_dive_warning(avatar),"Angel targets the online guest")
+	attacker.fly(.26)
+	check(attacker.aim_locked,"Host locks the dive before warning the guest")
+	probe.rpc_id(peer,"command","dive_warning",{})
+	if not await wait_report("dive_warning"): return
+	attacker.queue_free()
 	for reason in ["killed","retreated"]:
 		var wolf=game.WolfScript.new()
 		wolf.configure(game,game.world.wolf_nav,1,11337)
@@ -161,6 +169,8 @@ func run_guest() -> void:
 				check(is_equal_approx(sint.model.get_child(0).motion,float(expected.sinterklaas.speed)),"ground actor uses actual speed despite a retained route")
 				var devil=game.coop.replicas[expected.devil.id]
 				check(is_equal_approx(devil.model.get_child(0).motion,float(expected.devil.speed)),"devil animation replicates moving versus planted speed")
+		elif request.stage=="dive_warning":
+			check(await wait_for(func():return game.notice.contains("ANGEL DIVING"),6),"Only the targeted guest receives the dodge cue")
 		elif str(request.stage).begins_with("maul_prepare_"):
 			check(await wait_for(func():return game.coop.replicas.has(request.data.id) and game.player.position.distance_to(request.data.p)<.05,12),"remote victim and living wolf are ready outdoors")
 			game.struggle_grace=0

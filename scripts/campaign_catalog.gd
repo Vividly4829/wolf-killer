@@ -2,7 +2,7 @@ extends RefCounted
 ## Thirty authored jobs; only the director knows the rolled complication.
 ## hunt = hunter kills, kill = eliminate threats. Search fields remain zero
 ## for compatibility with shared mission snapshots; there are no finding objectives.
-const DEFENSE_WAVES := 3
+const DEFENSE_WAVES := 1
 static var cache: Dictionary = {}
 static func wave(number: int, hunters: int = 1) -> Dictionary:
 	var cache_key:=number*5+clampi(hunters,1,4)

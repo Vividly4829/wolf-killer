@@ -35,7 +35,7 @@ func run() -> void:
 	var host=session.games[0]
 	for game in session.games:
 		freeze(game); paths.append(game.progress.save_path)
-		check(game.progress.money==0 and game.rituals.boons.is_empty(),"Every fresh local seat starts at zero money and powers")
+		check(game.progress.money==(5000 if game==host else 0) and game.rituals.boons.is_empty(),"Every seat keeps its own balance and clears powers")
 	await physics_frame; await physics_frame
 	check(host.coop.sheltered_spawns.size()==4,"All four seats have a reserved clear sheltered spawn")
 	for index in session.games.size():
@@ -64,8 +64,9 @@ func run() -> void:
 	check(session.games.all(func(game): return game.mode=="dead"),"All four players enter team wipe")
 	host.start_run()
 	for game in session.games:
-		check(game.progress.money==0 and game.rituals.boons.is_empty() and game.level==1,"Wipe retry clears money and powers in every seat")
-		check_saved(game,0,{},"Wipe retry")
+		var expected:=3000 if game==guest else 5000
+		check(game.progress.money==expected and game.rituals.boons.is_empty() and game.level==1,"Wipe retry preserves individual balances after purchases")
+		check_saved(game,expected,{},"Wipe retry")
 	for id in host.coop.avatars: check(host.rituals.count("wolf",id)==0,"Authority has no stale guest power metadata")
 	host.coop.receive_local("restore_saved_boons",[{"wolf":999},host.coop.generation],2)
 	check(host.rituals.count("wolf",2)==0,"Delayed old-profile power upload cannot undo reset")
@@ -82,9 +83,9 @@ func run() -> void:
 	for index in session.games.size(): seed_resources(session.games[index],host,index+1,{"wolf":2})
 	host.start_run(false,false,5)
 	for game in session.games: check(game.progress.money==5000 and game.rituals.boons=={"wolf":2},"Continue retains current-run money and powers")
-	# A new online/local connection always resets its prior profile rather than importing it.
+	# Joining keeps personal credits and resets old powers.
 	host.coop.wake_remote(2,false)
-	check(guest.progress.money==0 and guest.rituals.boons.is_empty() and host.rituals.count("wolf",2)==0,"Joining hunter cannot bring a previous run's wallet or powers")
+	check(guest.progress.money==5000 and guest.rituals.boons.is_empty() and host.rituals.count("wolf",2)==0,"Joining hunter keeps money but clears old powers")
 	for game in session.games: game.coop.leave(); set_multiplayer(null,game.get_path())
 	session.queue_free(); await process_frame
 	for path in paths:
