@@ -41,7 +41,8 @@ func _process(delta: float) -> void:
 	super._process(delta)
 	torso.position.y+=1.12
 	torso.rotation.x=.12 if attacking else .02
-	horse.update_motion(motion,phase*.12,false,attacking)
+	horse.update_motion(motion,horse.last_stamp+delta,false,attacking)
+	torso.position.y+=horse.body_rise*.84
 	joints.shoulderL.rotation.x=.35
 	joints.elbowL.rotation.x=.15
 	joints.shoulderR.rotation.x=2.55 if attacking else .65

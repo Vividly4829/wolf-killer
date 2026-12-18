@@ -1,5 +1,10 @@
 # Wolf Island release notes
 
+## 0.4.1 — Equine update
+
+- Rebuilt both mounts in Blender, including new heads, shoulders, legs, feet, manes, tails and surface markings. Added a fitted bridle, girth and stirrups for the Horseman.
+- Changed the animation to place hooves by speed and stance phase. The rider now follows the motion of the saddle.
+
 ## 0.4.0 — Rainbow patrol
 
 - Added a host-controlled rainbow unicorn with 680 HP, a 0.95-second warning and a charge at 12.5 m/s. It hits once for 34 damage and respects shelter.

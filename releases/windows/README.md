@@ -1,4 +1,4 @@
-# Windows build — 0.4.0
+# Windows build — 0.4.1
 
 [WolfIsland-Windows-x64.zip](WolfIsland-Windows-x64.zip)
 

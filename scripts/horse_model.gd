@@ -13,7 +13,7 @@ func update_motion(speed: float,stamp: float=0,_aquatic: bool=false,attack: bool
 	if motion_frozen(): return
 	motion=maxf(0,speed)
 	# Integrate cadence so transitions never reset the stance foot.
-	phase+=clampf(stamp-last_stamp,0,.15)*(1.8+motion*.60)
+	phase+=clampf(stamp-last_stamp,0,.15)*stride_rate(motion)
 	last_stamp=stamp
 	windup=1.0 if attack and speed<.1 else 0.0; charging=attack and speed>.1
 	animate_pose(); skeleton.force_update_all_bone_transforms()

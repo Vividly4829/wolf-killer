@@ -2,9 +2,11 @@
 
 **[Download the Windows game](https://github.com/Vividly4829/wolf-killer/raw/refs/heads/main/releases/windows/WolfIsland-Windows-x64.zip)** — extract the ZIP and run **WolfIsland.exe**. No Godot installation is needed for this build. [Build details and checksums](releases/windows/README.md).
 
-## Rainbow patrol — version 0.4.0
+## Rainbow patrol — version 0.4.1
 
-**Install 0.4.0 on every PC before joining.** A rainbow unicorn can appear on levels 8–29. When it lowers its horn, move sideways. You have just under a second before it commits to an 18-metre charge. Groups of three or four hunters can encounter a pair from level 20 onward.
+The Horseman rides a seal bay with fitted tack. Both mounts now use rebuilt anatomy and foot placement that follows travel speed. [Watch both gaits](docs/media/Equines-0.4.1.mp4).
+
+**Install 0.4.1 on every PC before joining.** A rainbow unicorn can appear on levels 8–29. When it lowers its horn, move sideways. You have just under a second before it commits to an 18-metre charge. Groups of three or four hunters can encounter a pair from level 20 onward.
 
 [Watch the mobs in motion](docs/media/Wolf-Island-0.4.0-mobs.mp4) · [Blender sources](tools/blender/README.md) · [Performance and multiplayer checks](qa/realism/README.md)
 

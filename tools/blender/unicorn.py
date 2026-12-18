@@ -55,47 +55,32 @@ def pbr(name,color,metal=0,rough=.5):
 
 def hoof(joint,code):
     s=Sculpt()
-    loft(s,[(.13,.105,.12,0,.025),(.08,.12,.15,0,.04),(.018,.125,.165,0,.055),(.0,.117,.155,0,.055)],'84858e',n=28,ripple=.006)
-    for i in range(13):
-        a=-PI*.65+i*PI*1.3/12
-        s.pipe([(math.sin(a)*.107,.125,.025-math.cos(a)*.123),(math.sin(a)*.125,.025,.055-math.cos(a)*.162)],.0014,'c5c3b9',n=4)
-    loft(s,[(.127,.109,.123,0,.025),(.144,.10,.113,0,.022)],'b5b1a8',n=28)
+    loft(s,[(0,.078,.098,0,.037),(.012,.087,.107,0,.037),(.033,.087,.104,0,.036),(.098,.072,.078,0,.016),(.123,.068,.063,0,.006)],'443c37',n=28,ripple=.012)
+    loft(s,[(.107,.075,.076,0,.011),(.126,.072,.071,0,.009),(.144,.062,.062,0,.001)],'786656',n=28)
+    for i in range(22):
+        a=-PI*.66+i*PI*1.32/21
+        s.pipe([(math.sin(a)*.071,.106,.015+math.cos(a)*.076),(math.sin(a)*.087,.026,.036+math.cos(a)*.105)],.001,'75695f',n=4)
     finish(s,'Hoof_'+code,joint,COAT)
 
 def leg(root,code,front,side):
-    # Scapula/stifle, carpus/hock and pastern occupy distinct anatomical pivots.
-    hip=(side*.31,1.38,.64) if front else (side*.33,1.36,-.73)
+    hip=(side*.198,1.36,.645) if front else (side*.214,1.36,-.739)
     upper=empty('UpperLeg_'+code,hip,root);s=Sculpt()
-    rows=[(0,.14,.18),(-.18,.15,.17),(-.39,.097,.10,0,-.035 if front else .12),(-.60,.072,.085,0,-.055 if front else .24)]
-    loft(s,catmull([(*r,0,0)[:5] for r in rows],4),'e4e2db',n=24,ripple=.008)
-    s.ball((0,-.57,-.055 if front else .24),(.082,.105,.095),'d9d7d0',n=20,m=10)
+    if front:
+        rows=[(.255,.12,.145,-side*.036,-.126),(.11,.187,.254,0,-.081),(-.09,.166,.195,0,-.022),(-.215,.122,.141,0,-.082),(-.30,.104,.122,0,-.099),(-.46,.075,.089,0,-.065),(-.64,.052,.062,0,-.008),(-.703,.064,.072,0,.013),(-.765,.046,.055,0,.012)]
+        knee=(-.70,.013)
+    else:
+        rows=[(.29,.138,.19,-side*.03,-.02),(.081,.227,.334,0,-.013),(-.105,.202,.288,0,.012),(-.295,.166,.217,0,.088),(-.368,.125,.159,0,.112),(-.492,.092,.127,0,.043),(-.625,.064,.108,0,-.065),(-.676,.061,.095,0,-.103),(-.758,.049,.054,0,-.083)]
+        knee=(-.68,-.085)
+    loft(s,catmull(rows,3),'cec9be',n=26,ripple=.016)
     finish(s,'UpperAnatomy_'+code,upper,COAT)
-    lower=empty('LowerLeg_'+code,(0,-.60,-.055 if front else .24),upper);s=Sculpt()
-    loft(s,catmull([(0,.075,.08,0,0),(-.14,.058,.065,0,.01 if front else -.055),(-.57,.047,.052,0,.035 if front else -.12),(-.78,.061,.066,0,.07 if front else -.15)],4),'deddd7',n=20,ripple=.006)
-    for side_vein in [-1,1]:s.pipe([(side_vein*.034,-.05,-.046),(side_vein*.032,-.28,-.019),(side_vein*.037,-.68,.02)],[.008,.006,.004],'cccac4',n=6)
+    lower=empty('LowerLeg_'+code,(0,knee[0],knee[1]),upper);s=Sculpt()
+    dz=.017 if front else .11
+    h=1.36+knee[0]
+    loft(s,catmull([(.049,.046,.053,0,0),(-.023,.058,.063,0,0),(-.112,.039,.048,0,dz*.14),(-h+.32,.036,.042,0,dz*.54),(-h+.246,.054,.064,0,dz*.63-.022),(-h+.191,.046,.049,0,dz*.76-.009),(-h+.116,.061,.065,0,dz+.012),(-h+.088,.062,.063,0,dz+.015)],3),'bdb9b4',n=20,ripple=.012)
+    for x in [-.021,.021]:
+        s.pipe([(x,-.045,-.037),(x,-.162,dz*.26-.038),(x,-h+.235,dz*.63-.058)],[.018,.012,.015],'b7b2aa',n=7)
     finish(s,'Tendons_'+code,lower,COAT)
-    paw=empty('Paw_'+code,(0,-.78,.07 if front else -.15),lower);hoof(paw,code)
-
-def ribbon(s,points,width,color,width_axis=(1,0,0)):
-    rows=[];backs=[];points=[Vector(p) for p in points]
-    for i,p in enumerate(points):
-        t=i/(len(points)-1);w=width*(1-t*.65)*(math.sin(PI*min(.5,t*2))*.45+.55)
-        if i==len(points)-1:w=.0008
-        tangent=(points[min(i+1,len(points)-1)]-points[max(0,i-1)]).normalized()
-        side=Vector(width_axis);side=(side-tangent*side.dot(tangent)).normalized();normal=tangent.cross(side).normalized()
-        row=[];back=[]
-        for j in range(5):
-            k=(j-2)/2;shade=.86+.14*(1-abs(k))+.025*math.sin(i*2.1+j)
-            paint=tuple(v*shade for v in color[:3])+(1,);point=p+side*w*k+normal*.003*(1-k*k)
-            row.append(s.point(point,paint,0));back.append(s.point(point-normal*.002,paint,0))
-        rows.append(row);backs.append(back)
-    for i in range(len(rows)-1):
-        for j in range(4):
-            s.faces.append((rows[i][j],rows[i+1][j],rows[i+1][j+1],rows[i][j+1]))
-            s.faces.append((backs[i][j],backs[i][j+1],backs[i+1][j+1],backs[i+1][j]))
-        for j in [0,4]:s.faces.append((rows[i][j],backs[i][j],backs[i+1][j],rows[i+1][j]))
-    for i in [0,len(rows)-1]:
-        for j in range(4):s.faces.append((rows[i][j],rows[i][j+1],backs[i][j+1],backs[i][j]))
+    paw=empty('Paw_'+code,(0,-h,dz),lower);hoof(paw,code)
 
 def skin():
     bpy.context.view_layer.update();pivots=[o for o in bpy.context.scene.objects if o.type=='EMPTY']
@@ -112,7 +97,13 @@ def skin():
         parent=obj.parent.name;matrix=obj.matrix_world.copy();kind='tail' if obj.name=='SilkenTail' else 'mane' if obj.name=='CombedRainbowMane' else ''
         obj.parent=None;obj.matrix_world=matrix
         bpy.ops.object.select_all(action='DESELECT');obj.select_set(True);bpy.context.view_layer.objects.active=obj;bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
-        if not kind:
+        if parent in ['Head','Neck'] and obj.name.startswith('FittedBridle'):
+            for name in ['Head','Neck','Spine']:obj.vertex_groups.new(name=name)
+            for v in obj.data.vertices:
+                f=max(0.,min(1.,(.98+v.co.y)/.7))
+                obj.vertex_groups['Head'].add([v.index],1-f,'REPLACE')
+                obj.vertex_groups['Spine'].add([v.index],f,'REPLACE')
+        elif not kind:
             group=obj.vertex_groups.new(name=parent);group.add(list(range(len(obj.data.vertices))),1,'REPLACE')
         else:
             names=['Tail','Tail1','Tail2','Tail3'] if kind=='tail' else ['Neck','Mane1','Mane2']
@@ -135,17 +126,17 @@ def skin():
     tree=BVHTree.FromPolygons(vertices,triangles,all_triangles=True)
     groups=[g.name for g in flesh.vertex_groups];weights=[[(g.group,g.weight) for g in v.groups] for v in flesh.data.vertices]
     colors=[tuple(c.color_srgb) for c in flesh.data.color_attributes['Color'].data]
-    mod=flesh.modifiers.new('Continuous anatomical sculpture','REMESH');mod.mode='VOXEL';mod.voxel_size=.018;mod.use_smooth_shade=True;bpy.ops.object.modifier_apply(modifier=mod.name)
+    mod=flesh.modifiers.new('Continuous anatomical sculpture','REMESH');mod.mode='VOXEL';mod.voxel_size=.014;mod.use_smooth_shade=True;bpy.ops.object.modifier_apply(modifier=mod.name)
     smooth=flesh.modifiers.new('Soft anatomical transitions','SMOOTH');smooth.factor=.7;smooth.iterations=4;bpy.ops.object.modifier_apply(modifier=smooth.name)
     # Cut actual lateral breathing cavities into the sculpted muzzle.
     for side in [-1,1]:
-        bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=12,location=positions['Head']+Vector(axis((side*.137,-.283,.614))))
-        cutter=bpy.context.object;cutter.scale=(.033,.047,.033)
+        bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=12,location=positions['Head']+Vector(axis((side*.144,-.402,.551))))
+        cutter=bpy.context.object;cutter.rotation_euler.x=.52;cutter.scale=(.031,.028,.048)
         bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
         bpy.context.view_layer.objects.active=flesh
         carve=flesh.modifiers.new('Recessed nostril','BOOLEAN');carve.operation='DIFFERENCE';carve.solver='EXACT';carve.object=cutter
         bpy.ops.object.modifier_apply(modifier=carve.name);bpy.data.objects.remove(cutter,do_unlink=True)
-    reduce=flesh.modifiers.new('Silhouette preserving game topology','DECIMATE');reduce.ratio=.40;reduce.use_collapse_triangulate=True;bpy.ops.object.modifier_apply(modifier=reduce.name)
+    reduce=flesh.modifiers.new('Silhouette preserving game topology','DECIMATE');reduce.ratio=.235;reduce.use_collapse_triangulate=True;bpy.ops.object.modifier_apply(modifier=reduce.name)
     flesh.vertex_groups.clear()
     for name in groups:flesh.vertex_groups.new(name=name)
     for attr in list(flesh.data.color_attributes):flesh.data.color_attributes.remove(attr)
@@ -159,7 +150,40 @@ def skin():
             for channel in range(4):color[channel]+=colors[i][channel]*weight
         for group,value in influence.items():
             if value>.001:flesh.vertex_groups[group].add([v.index],value,'REPLACE')
+        x,z,y=abs(v.co.x),-v.co.y,v.co.z
+        def gauss(z0,y0,w,h):
+            return math.exp(-((z-z0)/w)**2-((y-y0)/h)**2)
+        # Rest-space coat markings remain fixed during skin deformation.
+        shade=.99-.18*gauss(1.125,2.275,.102,.083)-.13*gauss(1.046,2.028,.133,.173)
+        shade-=.26*gauss(.05,.81,.61,.234)+.14*gauss(-.42,1.2,.14,.23)
+        shade-=.16*gauss(.46,1.42,.106,.29)+.11*gauss(-.92,1.28,.135,.29)
+        shade-=.36*math.exp(-((y-.44)/.34)**2)
+        shade+=.02*math.sin(z*28+math.sin(y*34))*math.cos(41*y+23*x)
+        muzzle=gauss(1.49,1.825,.195,.136)
+        shade*=1-.31*muzzle
+        if HORSE:
+            # Seal bay, dark points, copper flanks and a narrow interrupted blaze.
+            warm=.52+.48*min(1,max(0,(y-.65)*2))
+            base=(.51*warm,.274*warm,.166*warm)
+            if x<.024+.008*math.sin(y*43) and z>1.125 and y>1.938:
+                base=(.82,.747,.64)
+            color=[c*shade for c in base]+[1.]
+        else:
+            grey=.93+.042*math.cos(19*z+math.sin(8*y))*.34
+            soot=1-.49*muzzle-.18*gauss(1.122,2.27,.067,.052)
+            color=[min(1.,c*shade*soot*grey) for c in (1,.983,.938)]+[1.]
         paint.data[v.index].color_srgb=color
+    # Blend the transferred vertex groups across joints, keeping the muzzle
+    # and feet rigid. This avoids hard folds at the sternum and scapula.
+    bpy.context.view_layer.objects.active=flesh
+    bpy.ops.object.mode_set(mode='WEIGHT_PAINT')
+    bpy.ops.object.vertex_group_smooth(group_select_mode='ALL',factor=.85,repeat=9,expand=0)
+    bpy.ops.object.vertex_group_normalize_all(lock_active=False)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    uv=flesh.data.uv_layers.new(name="CoatGrain")
+    for loop in flesh.data.loops:
+        x,ny,y=flesh.data.vertices[loop.vertex_index].co
+        uv.data[loop.index].uv=(.48-.23*ny+.074*x,.08+.32*y+.043*x)
     flesh.data.materials.clear();flesh.data.materials.append(COAT)
     for face in flesh.data.polygons:face.use_smooth=True
     parts=remainder+[flesh]
@@ -173,33 +197,54 @@ def skin():
 
 reset();COAT=pbr('EquineCoat','e9e7df',0,.63);HAIR=pbr('RainbowHair','ffffff',.12,.40);EYE=pbr('CornealGloss','131c22',0,.12);HORN=pbr('SpiralIvory','e8ddb7',.36,.27)
 root=empty('Creature');body=empty('Spine',(0,0,0),root);s=Sculpt()
-surface(s,[(-1.16,.035,.05,1.31),(-1.0,.28,.32,1.36),(-.78,.48,.47,1.37),(-.42,.47,.49,1.36),(-.02,.43,.48,1.40),(.29,.43,.47,1.45),(.56,.35,.43,1.48),(.78,.22,.31,1.48)])
-# Visible shoulder planes blend into the torso without round-ball limbs.
+surface(s,[(-1.154,.046,.085,1.37),(-1.094,.215,.321,1.351),(-.939,.382,.42,1.375),(-.732,.435,.472,1.382),(-.48,.394,.40,1.416),(-.264,.37,.388,1.405),(.046,.417,.452,1.38),(.296,.398,.466,1.39),(.545,.388,.479,1.417),(.749,.34,.411,1.375),(.866,.218,.263,1.341),(.931,.055,.11,1.348)])
 for side in [-1,1]:
-    s.pipe([(side*.29,1.72,.50),(side*.38,1.55,.63),(side*.32,1.30,.66)],[.07,.09,.07],'e1dfd8',n=14)
+    # Pectorals and the oblique plane of the shoulder blade.
+    s.pipe([(side*.217,1.78,.337),(side*.301,1.55,.525),(side*.287,1.31,.707),(side*.171,1.115,.724)],[.064,.124,.133,.105],'dedad1',n=22)
+    s.ball((side*.125,1.17,.739),(.155,.196,.154),'d9d6cd',n=22,m=14)
+    s.pipe([(side*.15,1.763,-.735),(side*.292,1.529,-.908),(side*.302,1.214,-.92)],[.096,.145,.087],'e2ddd1',n=20)
 finish(s,'ThoraxAndHaunches',body,COAT)
 neck=empty('Neck',(0,1.46,.61),body);s=Sculpt()
-loft(s,catmull([(0,.32,.33,0,0),(.20,.30,.31,0,.09),(.42,.255,.28,0,.21),(.65,.19,.23,0,.30),(.86,.14,.17,0,.31)],4),'e7e5de',n=32,ripple=.008)
-for side in [-1,1]:s.pipe([(side*.18,.13,.20),(side*.17,.36,.37),(side*.12,.60,.44)],[.014,.011,.007],'dad8d0',n=8)
-finish(s,'ArchedNeck',neck,COAT)
-head=empty('Head',(0,.80,.32),neck);s=Sculpt()
-surface(s,[(-.17,.055,.10,.015),(-.08,.15,.22,0),(.08,.17,.23,-.035),(.26,.14,.17,-.13),(.46,.115,.12,-.24),(.61,.135,.095,-.30),(.70,.11,.06,-.31)],n=32)
-s.ball((0,-.30,.64),(.14,.095,.10),'b9b5b2',n=26,m=14)
-s.ball((0,-.375,.51),(.11,.048,.145),'d9d4cd',n=24,m=12)
+loft(s,catmull([(-.24,.221,.217,0,.047),(.014,.312,.371,0,-.019),(.235,.296,.383,0,-.005),(.415,.235,.318,0,.099),(.632,.18,.245,0,.209),(.788,.147,.221,0,.303),(.877,.131,.171,0,.361),(.925,.093,.106,0,.407)],4),'e7e5de',n=36,ripple=.01)
 for side in [-1,1]:
-    s.ball((side*.125,-.12,-.005),(.084,.136,.12),'e1ded5',n=24,m=12)
-    s.pipe([(side*.145,-.17,.07),(side*.131,-.255,.26),(side*.10,-.32,.43)],[.014,.011,.007],'d2cec5',n=8)
-    s.ball((side*.135,-.283,.612),(.008,.035,.043),'45444a',n=18,m=10)
-    s.pipe([(side*.139,-.246,.583),(side*.145,-.241,.612),(side*.139,-.260,.651)],.006,'aaa4a1',n=8)
-    s.pipe([(side*.13,-.33,.67),(side*.115,-.37,.48),(side*.13,-.26,.28)],.004,'7b7775',n=7)
-    s.ball((side*.158,.032,.105),(.026,.025,.034),'b8b4ac',n=18,m=10)
-    s.pipe([(side*.16,.057,.068),(side*.177,.066,.104),(side*.165,.051,.143)],.006,'bab6af',n=7)
+    s.pipe([(side*.205,.105,.175),(side*.183,.308,.304),(side*.148,.509,.378),(side*.116,.697,.414)],[.056,.05,.031,.016],'dad8d0',n=12)
+finish(s,'ArchedNeck',neck,COAT)
+head=empty('Head',(0,.80,.375),neck);s=Sculpt()
+surface(s,[(-.153,.081,.119,.012),(-.086,.152,.204,-.019),(.02,.184,.257,-.047),(.129,.176,.248,-.085),(.218,.143,.199,-.153),(.297,.118,.159,-.236),(.394,.108,.135,-.315),(.486,.12,.125,-.393),(.559,.104,.095,-.428),(.595,.069,.042,-.441)],n=38)
+s.ball((0,-.432,.511),(.133,.097,.105),'968f89',n=26,m=14)
+s.ball((0,-.518,.446),(.107,.06,.101),'b1aaa2',n=24,m=12)
+for side in [-1,1]:
+    s.ball((side*.095,-.147,.019),(.095,.152,.143),'dbd8cf',n=26,m=15)
+    s.pipe([(side*.136,-.08,.18),(side*.109,-.193,.305),(side*.094,-.314,.421)],[.025,.019,.012],'c5bfb3',n=10)
+    s.ball((side*.103,-.408,.534),(.043,.058,.063),'776f6c',n=22,m=12)
+    s.ball((side*.155,.012,.137),(.045,.052,.066),'aba398',n=22,m=12)
 finish(s,'FaceAndMuzzle',head,COAT)
 for side in [-1,1]:
-    s=Sculpt();s.ball((side*.187,.035,.109),(.017,.021,.028),'131c22',n=22,m=12);finish(s,'LivingEye',head,EYE)
-    ear=empty('Ear_L' if side<0 else 'Ear_R',(side*.11,.17,-.055),head);s=Sculpt()
-    leaf(s,(0,0,0),(side*.055,.23,-.045),.052,'dedbd4',.018,n=12)
-    leaf(s,(0,.035,.009),(side*.045,.205,-.028),.030,'bca6a0',.020,n=12);finish(s,'EarShell',ear,COAT)
+    s=Sculpt()
+    # A sloping almond orbit, black lid margins and fine upper lashes.
+    s.ball((side*.191,.004,.146),(.022,.025,.039),'28190f',n=22,m=12)
+    s.ball((side*.125,-.401,.544),(.012,.029,.032),'130f10',n=18,m=10)
+    finish(s,'LivingEye',head,EYE)
+    s=Sculpt()
+    s.ball((side*.213,.016,.157),(.0024,.0035,.0056),'fffef5',n=9,m=5)
+    s.ball((side*.211,.013,.166),(.0018,.0016,.0021),'cee2ef',n=8,m=4)
+    for sign in [1,-1]:
+        edge=[(side*(.189+.019*math.sin(a)),.006+sign*.023*math.sin(a)+.008*math.cos(a),.144-.047*math.cos(a)) for a in [j*PI/14 for j in range(15)]]
+        s.pipe(edge,.0055,'403a35',n=7)
+    for i in range(10):
+        a=.16+i*.263
+        p=Vector((side*(.189+.019*math.sin(a)),.006+.023*math.sin(a)+.008*math.cos(a),.144-.047*math.cos(a)))
+        s.pipe([p,p+Vector((side*.016,.007,-.006))],[.0016,.0003],'211e1d',n=4)
+    s.pipe([(side*.138,-.439,.527),(side*.145,-.412,.52),(side*.134,-.378,.542),(side*.118,-.377,.572)],[.003,.008,.007,.002],'80716b',n=8)
+    s.pipe([(side*.083,-.486,.574),(side*.110,-.479,.519),(side*.106,-.463,.45),(side*.083,-.413,.38)],[.004,.006,.005,.001],'332829',n=7)
+    for i in range(12):
+        p=Vector((side*.096,-.464-R.random()*.026,.447+R.random()*.077))
+        s.pipe([p,p+Vector((side*R.uniform(.018,.04),-.026,R.uniform(.038,.07)))],[.00065,.0001],'938779',n=4)
+    finish(s,'LidsAndWhiskers',head,COAT)
+    ear=empty('Ear_L' if side<0 else 'Ear_R',(side*.109,.144,-.062),head);s=Sculpt()
+    loft(s,[(0,.048,.044,0,0),(.066,.059,.043,side*.012,0),(.136,.041,.033,side*.033,.009),(.201,.008,.009,side*.042,.034)],'c6bdb1',n=20)
+    leaf(s,(0,.025,.046),(side*.043,.192,.04),.042,'675750',.011,n=14)
+    finish(s,'EarShell',ear,COAT)
 s=Sculpt();loft(s,[(i*.026,.066*(1-i/23)**.8, .066*(1-i/23)**.8,0,.13+i*.010) for i in range(24)],'e4ddb9',n=28)
 pts=[];radii=[]
 for i in range(125):
@@ -208,35 +253,65 @@ s.pipe(pts,radii,'d2bc76',n=7);horn=empty('Horn',(0,.16,.02),head);finish(s,'Spi
 for side,letter in [(-1,'L'),(1,'R')]:
     leg(body,letter+'F',True,side);leg(body,letter+'R',False,side)
 empty('Mane1',(.14,.48,.02),neck);empty('Mane2',(.30,.22,-.13),bpy.data.objects['Mane1'])
+def lock(s,path,width,color,side):
+    # One double-sided tapered sheet per lock with a specular central ridge.
+    prev=None
+    for j,p in enumerate(path):
+        t=j/(len(path)-1)
+        v=Vector(p)
+        tangent=(Vector(path[min(len(path)-1,j+1)])-Vector(path[max(0,j-1)])).normalized()
+        across=Vector(side);across=(across-tangent*across.dot(tangent)).normalized()
+        normal=tangent.cross(across)
+        w=width*(1-.985*t**1.35)*(1+.18*math.sin(PI*t))
+        row=[]
+        for k in [-1,0,1]:
+            shade=(.56+.38*math.sin(PI*t*.76))*(1 if k==0 else .77)
+            row.append(s.point(v+across*(k*w)+normal*(.27*w if k==0 else 0),tuple(c*shade for c in color)+(1,),0))
+        if prev:
+            for k in range(2):s.faces.append((prev[k],prev[k+1],row[k+1],row[k]))
+        prev=row
+
+HAIR.use_backface_culling=False
 s=Sculpt()
 for side in [-1,1]:
-    for strand in range(120):
-        along=strand/119;root_y=.04+along*.83;root_z=-.24+along*.39
-        color=colorsys.hsv_to_rgb((.78-along*.84)%1,.64,.89)
-        points=[];layer=(strand%3)/2
-        for step in range(15):
-            t=step/14
-            sweep=(.37+.08*math.sin(along*8)+layer*.055)*math.sin(t*PI*.60)
-            points.append((side*(.025+layer*.026+sweep),root_y-t*(.58+.14*math.sin(along*5))+.035*math.sin(t*7+along*11),root_z-t*(.20+layer*.10)+.045*math.sin(t*5+along*9)))
-        ribbon(s,points,.027+R.random()*.008,color,(0,0,1))
+    for strand in range(198):
+        along=R.random()
+        layer=R.random()
+        length=R.uniform(.319,.601) if not HORSE else R.uniform(.21,.396)
+        ry=.332+along*.596
+        rz=-.278+along*.569
+        hue=(.78-along*.88+.028*math.sin(along*23)+R.uniform(-.025,.025))%1
+        color=colorsys.hsv_to_rgb(hue,.67,R.uniform(.79,1.18))
+        wave=R.random()*1.7+along*18
+        path=[]
+        for j in range(13):
+            t=j/12
+            x=.017+(.335-.153*along+.05*layer)*math.sin(min(t*1.85,1)*1.57)+.023*math.sin(t*7+wave)
+            y=ry+.058*math.sin(t*PI*1.56)-length*t**1.46+.027*math.sin(8*t+wave)
+            z=rz-.22*t-.105*layer*t-.08*t*t*math.sin(wave)+.044*math.sin(t*8+wave)
+            path.append((side*x,y,z))
+        lock(s,path,R.uniform(.009,.032),color,(0,.16,1))
 finish(s,'CombedRainbowMane',neck,HAIR)
 tail=empty('Tail',(0,1.42,-1.05),body);empty('Tail1',(0,-.32,-.32),tail);empty('Tail2',(0,-.40,-.15),bpy.data.objects['Tail1']);empty('Tail3',(0,-.37,-.07),bpy.data.objects['Tail2'])
 s=Sculpt()
-for strand in range(145):
-    along=strand/144;color=colorsys.hsv_to_rgb((along*.86+.02)%1,.65,.88);a=along*math.tau
-    points=[];length=1.28+R.random()*.17
-    for step in range(17):
-        t=step/16
-        width=.055+.19*math.sin(t*PI*.78)
-        points.append((math.sin(a)*width+.065*math.sin(t*5+along*6),-t*length,math.cos(a)*width-.04-t*.65+.10*math.sin(t*PI*1.1)))
-    ribbon(s,points,.018+R.random()*.009,color,(math.cos(a),0,-math.sin(a)))
+for strand in range(218):
+    a=R.random()*math.tau
+    color=colorsys.hsv_to_rgb((.43+.401*math.sin(a)+R.uniform(-.02,.02))%1,.69,R.uniform(.75,1.05))
+    length=R.uniform(.923,1.295);w=R.uniform(.06,.187);sweep=R.uniform(.25,.49)
+    path=[]
+    for j in range(15):
+        t=j/14;width=.038+w*math.sin(t*2.4)
+        path.append((math.sin(a)*width+.047*math.sin(7*t+a),-.96*length*t**1.3+.048*math.sin(6*t+a),math.cos(a)*width-.035-sweep*math.sin(t*1.32)-.095*math.sin(t*5+a*.46)))
+    lock(s,path,R.uniform(.011,.036),color,(math.cos(a),0,-math.sin(a)))
 finish(s,'SilkenTail',tail,HAIR)
 s=Sculpt()
-for strand in range(25):
-    a=strand/24;points=[]
-    for step in range(10):
-        t=step/9;points.append(((a-.5)*.15+t*.06,.16-t*.27,.01+t*.14+.025*math.sin(t*4+a*3)))
-    ribbon(s,points,.012,colorsys.hsv_to_rgb(.62+a*.18,.58,.83),(1,0,0))
+for strand in range(78):
+    a=R.random();length=R.uniform(.17,.271)
+    path=[]
+    for j in range(11):
+        t=j/10
+        path.append(((a-.5)*.19+.065*math.sin(t*4+a*3),.184+.04*math.sin(t*4)-t**1.7*length,-.035+.327*t+.044*math.sin(t*3)))
+    lock(s,path,.015,colorsys.hsv_to_rgb(.76+a*.17,.49,.95),(1,0,0))
 finish(s,'RainbowForelock',head,HAIR)
 if HORSE:
     bpy.data.objects.remove(bpy.data.objects['SpiraledIvoryHorn'],do_unlink=True)
@@ -247,30 +322,41 @@ if HORSE:
         hair=obj.data.materials[0]==HAIR
         for vertex in attr.data:
             old=vertex.color_srgb;value=.90+.10*sum(old[:3])/3
-            base=(.115,.091,.079) if hair else (.23,.19,.165)
+            if not hair:continue
+            base=(.132,.09,.071)
             vertex.color_srgb=tuple(c*value for c in base)+(1,)
     # Fitted raised pommel/cantle, saddle flaps, girth and fine bridling.
     leather=pbr('Saddle leather','241b16',0,.8)
-    leather.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(.035,.022,.016,1)
+    leather.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(.093,.043,.018,1)
     iron=pbr('Bridle iron','383d42',.8,.4)
-    iron.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(.12,.14,.16,1)
+    iron.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=(.45,.276,.109,1)
     s=Sculpt()
     surface(s,[(-.43,.29,.035,1.83),(-.34,.34,.045,1.84),(-.12,.33,.035,1.86),(.10,.31,.04,1.87),(.23,.28,.06,1.88)],'281c16',n=28)
-    for z in [-.38,.19]:
-        s.pipe([(-.30,1.85,z),(-.19,1.99,z),(0,2.035,z),(.19,1.99,z),(.30,1.85,z)],[.045,.05,.05,.05,.045],'302219',n=10)
+    for z in [-.31,.16]:
+        s.pipe([(-.30,1.85,z),(-.19,1.902,z),(0,1.935,z),(.19,1.902,z),(.30,1.85,z)],[.045,.05,.05,.05,.045],'302219',n=10)
     for side in [-1,1]:
         leaf(s,(side*.27,1.85,.05),(side*.47,1.31,-.05),.16,'302219',.018,n=14)
         s.pipe([(side*.31,1.78,.04),(side*.46,1.48,.04),(side*.39,1.06,.04)],.028,'302219',n=8)
+        for z in [-.25,-.203,-.153]:
+            s.pipe([(side*.26,1.84,z),(side*.429,1.55,z),(side*.451,1.33,z),(side*.391,1.111,z),(side*.24,.994,z),(0,.928,z)],.027,'402119',n=9)
+        for z in [-.18,.136]:
+            s.pipe([(side*.26,1.83,z),(side*.449,1.43,z),(side*.477,1.07,z-.084)],.014,'37201a',n=7)
     finish(s,'FittedSaddle',body,leather)
     s=Sculpt()
     for side in [-1,1]:
-        s.pipe([(side*.13,.12,-.10),(side*.18,.035,.10),(side*.14,-.20,.46),(side*.13,-.31,.53)],.012,'281c16',n=8)
-        s.pipe([(side*.13,-.31,.53),(side*.32,-.35,.01),(side*.38,-.38,-.43)],.006,'281c16',n=7)
-    s.pipe([(-.13,-.23,.54),(0,-.18,.55),(.13,-.23,.54)],.013,'281c16',n=8)
+        s.pipe([(side*.13,.12,-.10),(side*.193,-.052,.054),(side*.132,-.321,.421),(side*.14,-.45,.461)],.012,'281c16',n=8)
+        s.pipe([(side*.14,-.45,.461),(side*.233,-.426,.244),(side*.286,-.361,-.002),(side*.304,-.315,-.258),(side*.293,-.288,-.521),(side*.221,-.271,-.651),(0,-.239,-.666)],.008,'281c16',n=8)
+    s.pipe([(-.14,-.312,.425),(0,-.224,.46),(.14,-.312,.425)],.013,'281c16',n=8)
     finish(s,'FittedBridle',head,leather)
     s=Sculpt()
     for side in [-1,1]:
-        pts=[(side*.14,-.30+math.sin(i*math.tau/16)*.023,.53+math.cos(i*math.tau/16)*.023) for i in range(17)]
+        pts=[(side*.14,-.449+math.sin(i*math.tau/16)*.023,.46+math.cos(i*math.tau/16)*.023) for i in range(17)]
         s.pipe(pts,.004,'7e8588',n=6)
+        for y,z,x in [(-.313,.419,.138),(-.049,.054,.189),(-.131,.181,.178)]:
+            s.ball((side*x,y,z),(.009,.019,.019),'d3ac5b',n=12,m=6)
     finish(s,'BitRings',head,iron)
+    s=Sculpt()
+    for side in [-1,1]:
+        s.pipe([(side*.476,1.103,-.024),(side*.493,1.064,-.127),(side*.493,.958,-.129),(side*.492,.954,.053),(side*.483,1.053,.043),(side*.476,1.103,-.024)],.011,'887965',n=8)
+    finish(s,'Stirrups',body,iron)
 skin();write('horse_natural' if HORSE else 'unicorn_detailed')
