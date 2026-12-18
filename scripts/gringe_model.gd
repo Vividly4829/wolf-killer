@@ -19,7 +19,10 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	super._process(delta)
 	if not is_instance_valid(torso): return
-	torso.rotation.x=.12 if motion>0 else 0.0
-	if attacking:
-		joints.shoulderR.rotation.x=2.0; joints.elbowR.rotation.x=.4
-		joints.shoulderL.rotation.x=.8
+	torso.rotation.x=-.16*_activity-.17*_intent
+	torso.rotation.z+=.051*sin(phase*1.36)*_activity
+	joints.head.rotation.z+=.125*sin(phase*.55)
+	var slash:=smoothstep(.42,.70,_attack_age)
+	joints.shoulderR.rotation.x=lerpf(joints.shoulderR.rotation.x,2.31-1.12*slash,_intent)
+	joints.elbowR.rotation.x+=.37*_intent
+	torso.rotation.y+=.39*(1.-2.*slash)*_intent

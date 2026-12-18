@@ -85,7 +85,8 @@ func run() -> void:
 	var start: Vector3=actor.position
 	actor._physics_process(.01)
 	check(actor.attack_windup==actor.WINDUP and game.health==100,"Close enemy first raises arms for a warning")
-	actor._physics_process(.3); model._process(.02)
+	actor._physics_process(.3)
+	for frame in 18:model._process(1./60.)
 	check(actor.position==start and game.health==100 and model.joints.shoulderR.rotation.x>1.9,"Warning plants feet and visibly raises the swinging arm")
 	actor._physics_process(.41)
 	check(game.health==88 and actor.cooldown>2 and actor.attack_victim==null,"Swing deals twelve damage once then recovers")

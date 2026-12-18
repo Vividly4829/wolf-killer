@@ -8,6 +8,9 @@ static var _portraits := {}
 const FACES = [preload("res://assets/models/hunter_Face_winter.png"),preload("res://assets/models/face_cedar.png"),preload("res://assets/models/face_alder.png")]
 var _walk := 0.0
 var _activity := 0.0
+var _intent:=0.0
+var _attack_age:=0.0
+var _look_offset:=0.0
 var beast:=false
 var costume:="ranger"
 var player_slot:=0 # Zero leaves non-player costumes unchanged.
@@ -71,6 +74,7 @@ func _ready() -> void:
 		_beast_details(head,wool,shadow,skin,trim,dark)
 	# Finish tinting after subclasses have assigned their costume and skin.
 	_fit_material()
+	_look_offset=float(get_instance_id()%113)*.285
 	_blink_wait=2.7+float(get_instance_id()%41)*.05
 	if not beast and costume=="ranger": ranger_details(head,leather,dark,trim)
 	if player_slot>0:
@@ -142,22 +146,26 @@ func _swing(name_key:String) -> float:
 var seated := false
 var airborne := false
 func set_motion(speed: float,crouch: bool=false,aim: bool=false,attack: bool=false) -> void:
+	if attack and not attacking:_attack_age=0
 	motion=speed; crouched=crouch; aiming=aim; attacking=attack
 func _process(delta: float) -> void:
 	if not is_instance_valid(torso): return
 	_tick_blink(delta)
+	_attack_age+=delta
+	_intent=lerpf(_intent,1. if attacking else 0.,1.-exp(-delta*(18. if attacking else 10.)))
 	phase+=delta*(absf(motion)*5.0 if climbing else (3+minf(motion,10)*2.2))
 	_activity=lerpf(_activity,clampf(motion/2.0,0,1),1-exp(-delta*12))
 	var activity:=0.0 if airborne or seated else _activity
-	_walk=fposmod(_walk+delta*minf(motion/2.35,2.15),1.0)
+	_walk=fposmod(_walk+delta*minf(motion/1.79,2.35),1.0)
 	var step_phase := TAU * _walk
 	var run := clampf((motion-3.0)/3.0,0,1)
 	torso.rotation.y=sin(step_phase)*activity*(.085 if not aiming else .024)
-	torso.rotation.z=cos(step_phase)*activity*.037
-	torso.position.x=cos(step_phase)*activity*.026
+	torso.rotation.z=cos(step_phase)*activity*.045+.013*sin(phase*.47+_look_offset)*(1.-activity)
+	torso.position.x=cos(step_phase)*activity*.036
 	torso.position.y=lerpf(torso.position.y,(.625 if crouched else .65 if seated else .84)+(absf(sin(step_phase))*.041-.018)*activity+sin(phase*.68)*.0035,1-exp(-delta*12))
 	torso.rotation.x=-(.16+.13*activity if beast else .08*activity)-(.28 if crouched else 0)
-	joints.head.rotation.y=sin(phase*.22)*.045*(1-activity)-torso.rotation.y*.72
+	joints.head.rotation.y=(sin(phase*.54+_look_offset)*.081+.066*sin(phase*.21+_look_offset))*(1-activity)-torso.rotation.y*.76
+	joints.head.rotation.z=-torso.rotation.z*.68
 	joints.head.rotation.x=-torso.rotation.x*.65+sin(phase*.6)*.012
 	if not beast and costume=="ranger":
 		for side in [-1,1]: joints["coat_tail_%d"%side].rotation.x=sin(phase+side)*activity*.16
@@ -172,9 +180,11 @@ func _process(delta: float) -> void:
 		if airborne and not seated:
 			joints["hip"+suffix].rotation.x=.4 if side<0 else -.2
 			joints["knee"+suffix].rotation.x=-.8 if side<0 else -.45
-		if attacking:
-			joints["shoulder"+suffix].rotation.x=1.4+sin(phase*1.8+side)*.65
-			joints["elbow"+suffix].rotation.x=.45
+		if _intent>.001:
+			var reach_pose:=1.27+sin(_attack_age*6.3+side)*.45
+			var arm: Node3D=joints["shoulder"+suffix]
+			arm.rotation.x=lerpf(arm.rotation.x,reach_pose,_intent)
+			joints["elbow"+suffix].rotation.x=lerpf(joints["elbow"+suffix].rotation.x,.45,_intent)
 		if climbing:
 			# Opposite hand and foot reach for alternating ladder rungs.
 			var reach:=sin(phase+(0 if side<0 else PI))
@@ -183,6 +193,30 @@ func _process(delta: float) -> void:
 			joints["hip"+suffix].rotation.x=.55-reach*.35
 			joints["knee"+suffix].rotation.x=-.8+reach*.35
 	if climbing: torso.rotation.x=.12
+	elif costume=="angel":
+		joints.hipL.rotation.x=.37+.11*sin(phase*.66)
+		joints.hipR.rotation.x=-.19+.13*sin(phase*.66+.58)
+		joints.kneeL.rotation.x=-.61
+		joints.kneeR.rotation.x=-.35
+		joints.shoulderR.rotation.x=.87+1.51*_intent
+		joints.shoulderL.rotation.z=-.42-.18*cos(phase*.76)
+		torso.rotation.x=.19*_intent
+	elif costume=="devil":
+		torso.rotation.y+=.19
+		joints.head.rotation.y-=.17
+		joints.shoulderL.rotation.x=1.16+.032*sin(phase)
+		joints.elbowL.rotation.x=.41
+		joints.shoulderR.rotation.x=.15+.08*sin(phase)
+		joints.elbowR.rotation.x=.49
+	elif aiming and not seated and not beast and costume=="ranger":
+		joints.shoulderL.rotation.z=.17
+		joints.shoulderR.rotation.z=-.55
+		joints.elbowR.rotation.z=-.37
+		joints.head.rotation.z-=.097
+	else:
+		joints.shoulderL.rotation.z=0.
+		joints.shoulderR.rotation.z=0.
+		joints.elbowR.rotation.z=0.
 
 func _tick_blink(delta: float) -> void:
 	if not is_instance_valid(_portrait) or not _portrait.mesh is ArrayMesh or _portrait.mesh.get_blend_shape_count()==0: return
@@ -203,11 +237,8 @@ func ranger_details(head: Node3D,leather: Material,dark: Material,trim: Material
 	var pack:=preload("res://scripts/christmas_hat.gd").garment("Daypack")
 	pack.set_surface_override_material(0,torso.get_node("Jacket").get_surface_override_material(0))
 	torso.add_child(pack)
-	var lens:=mat("goggle",Color("af8d50"))
+	if player_slot<=0:preload("res://scripts/festival_art.gd").attach(head,"SmokedGoggles")
 	if player_slot<=0: preload("res://scripts/festival_art.gd").attach(head,"RangerHat")
 	for side in [-1,1]:
-		if player_slot<=0:
-			oval(head,Vector3(side*.052,.035,-.128),Vector3(.047,.033,.023),dark)
-			oval(head,Vector3(side*.052,.035,-.144),Vector3(.035,.025,.009),lens)
 		var tail:=joint(torso,"coat_tail_%d"%side,Vector3(side*.17,.03,.055))
 		tail.position.z=.08

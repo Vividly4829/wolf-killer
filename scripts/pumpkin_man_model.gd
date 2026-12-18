@@ -58,5 +58,7 @@ func _process(delta: float) -> void:
 			joints["elbow"+suffix].rotation.x=.20
 	else:
 		for side in [-1,1]: joints["shoulderL" if side<0 else "shoulderR"].rotation.z=side*.18
+	torso.rotation.y+=_intent*sin(phase)*.13
+	joints.head.rotation.z+=sin(phase*.78)*.084
 	lantern.emission_energy_multiplier=4.5+sin(phase*5)*.8 if attacking else 2.2
 	glow.light_energy=.85 if attacking else .45

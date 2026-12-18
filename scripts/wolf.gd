@@ -165,6 +165,8 @@ func configure(owner_game: Node, navigation: RefCounted, level: int, profile_see
 	model.position = Vector3(0.0, 0.00036, 0.06887)
 	add_child(model)
 	_style_coat(model)
+	for strands in model.find_children("*FurSilhouette","MeshInstance3D",true,false):
+		strands.material_override=_coat_material
 	_find_skeleton(model)
 	if _skeleton:
 		for i: int in range(_skeleton.get_bone_count()):
@@ -548,7 +550,8 @@ func _style_coat(node: Node) -> void:
 				_coat_shader = Shader.new()
 				_coat_shader.code = """
 shader_type spatial;
-render_mode diffuse_burley, specular_disabled, cull_disabled;
+render_mode diffuse_burley, cull_disabled;
+uniform sampler2D nap : filter_linear_mipmap,repeat_enable;
 uniform sampler2D coat_texture : source_color, filter_linear_mipmap;
 uniform vec4 coat_dark : source_color = vec4(.19,.23,.24,1.);
 uniform vec4 coat_light : source_color = vec4(.43,.45,.43,1.);
@@ -563,16 +566,22 @@ void fragment() {
     float broad_patch = sin(coat_position.z * 2.0 + coat_position.y * 1.7 + coat_phase);
     vec3 coat = mix(coat_light.rgb, coat_dark.rgb, clamp(back + broad_patch * coat_patch * .18, 0., 1.));
     coat *= .56 + value * .95;
-    float strands = sin(coat_position.y*195.0+sin(coat_position.z*83.0)*4.0+coat_position.x*310.0);
-    coat *= .95+strands*.055;
+    vec3 fibre=texture(nap,UV*vec2(7.,11.)).rgb-.5;
+    float mask=smoothstep(.12,.42,value);
+    coat=mix(coat,source,mask*.34);
+    coat*=1.+mask*(fibre.r*.38+fibre.g*.23);
+    NORMAL=normalize(NORMAL+vec3(fibre.b*.17,0.,0.));
+    RIM=.165*mask; RIM_TINT=.76;
+    SPECULAR=mix(.52,.18,mask);
     // Preserve the source facial markings and fine coat texture.
     coat = mix(vec3(0.055, 0.069, 0.069), coat, smoothstep(0.07, 0.22, value));
     ALBEDO = coat;
-    ROUGHNESS = 1.0;
+    ROUGHNESS = mix(.25,.87,mask);
     METALLIC = 0.0;
 }
 """
 			_coat_material.shader = _coat_shader
+			_coat_material.set_shader_parameter("nap",preload("res://assets/models/directional_nap.png"))
 			_coat_material.set_shader_parameter("coat_dark", profile.coat_dark)
 			_coat_material.set_shader_parameter("coat_light", profile.coat_light)
 			_coat_material.set_shader_parameter("coat_patch", profile.coat_patch)
@@ -1412,29 +1421,49 @@ func _pose(bone_name: String, angle: float) -> void:
 	var rest: Quaternion = joint[1]
 	_skeleton.set_bone_pose_rotation(int(joint[0]), rest * Quaternion(Vector3.RIGHT, angle))
 
+var _last_pose_time:=-1.0
+var _stride_angle:=0.0
+var replica_speed:=0.0
+
+func _process(delta: float) -> void:
+	if dead or not game or not game.get("coop") or not game.coop.client() or not game.is_playing() or not reaction or reaction.down>0:return
+	_time+=delta
+	_animate(replica_speed,behavior in ["charge","maul"])
+
 func _animate(velocity: float, attacking: bool) -> void:
 	if werewolf:
 		model.set_motion(velocity,false,false,attacking or behavior=="maul")
 		return
 	var activity: float = clampf(velocity / 2.5, 0.0, 1.0)
-	var phase: float = _time * (9.5 / sqrt(size_scale)) + _phase
+	var dt:=clampf(_time-_last_pose_time,0.,.17) if _last_pose_time>=0 else 0.
+	# Each split seat has its own local observer. Keep simulation and strikes at full rate.
+	if not attacking and _last_pose_time>=0 and dt>0 and game and is_instance_valid(game.player):
+		var d2:=position.distance_squared_to(game.player.position)
+		if (d2>1600 and dt<.080) or (d2>400 and dt<.032):return
+	_last_pose_time=_time
+	_stride_angle=fposmod(_stride_angle+dt*(4.8+minf(velocity,7.)*1.56)/sqrt(size_scale),TAU)
+	var run:=smoothstep(3.1,5.6,velocity)
+	var phase: float = _stride_angle + _phase
 	for side: String in ["L", "R"]:
 		var offset: float = 0.0 if side == "L" else PI
-		var fore: float = sin(phase + offset) * activity
-		var run:=smoothstep(3.1,5.6,velocity)
 		var lead:=phase+offset*(1.0-run*.87)
-		fore=sin(lead)*activity
+		var fore:=sin(lead)*activity
 		var rear: float = sin(lead + PI + run*.38) * activity
 		var front_zone: String = "front_left" if side == "L" else "front_right"
 		var rear_zone: String = "rear_left" if side == "L" else "rear_right"
 		fore *= 1.0 - float(leg_injuries.get(front_zone, 0.0)) * 0.8
 		rear *= 1.0 - float(leg_injuries.get(rear_zone, 0.0)) * 0.8
-		_pose("FrontLeg1_" + side, fore * 0.36)
+		_pose("FrontShoulder_"+side,fore*.121)
+		_pose("FrontLeg1_" + side, fore * (.35+.13*run))
 		_pose("FrontLeg2_" + side, maxf(0.0, -cos(lead)) * absf(activity) * (0.45+.23*run))
 		_pose("FrontLeg3_" + side, -fore * 0.13)
 		_pose("BackLeg1_" + side, rear * 0.38)
 		_pose("BackLeg2_" + side, -maxf(0.0, -rear) * 0.42)
 		_pose("BackLeg3_" + side, rear * 0.18)
+		_pose("FrontToe_"+side,-fore*.11)
+		_pose("BackToe_"+side,-rear*.13)
+	_pose("Neck2",sin(phase*2-.41)*.038*activity+sin(_time*1.85)*.029)
+	_pose("Neck3",.037*cos(_time*2.24+_phase)*(1.-activity))
 	_pose("Neck1", sin(phase * 2.0) * 0.035 * activity + (-0.32 if behavior == "maul" else (0.10 if attacking else 0.0)))
 	_pose("Head", (-0.18 if behavior == "maul" else -0.10) + sin(_time * 16.0) * 0.07 if attacking else sin(_time * 1.2 + _phase) * 0.025 + sin(phase*2-.48)*.036*activity)
 	_pose("Jaw1", (0.40 + sin(_time * 16.0) * 0.16) if behavior == "maul" else (0.15 + sin(_time * 16.0) * 0.10 if attacking else 0.015))

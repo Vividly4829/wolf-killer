@@ -42,7 +42,9 @@ def rough(s,x,y,z,w,h,d,col,amt=.02,n=24,m=13):
         v=(.4*sin(9*a+j*.3)+.22*cos(13*a+j*2.1)+.35*sin(4*a-j*.6)+r(-.36,.36))*amt
         return (p[0]+w*v*sin(a),p[1]+h*r(-amt,amt)*.36,p[2]-d*v*cos(a)),1.0+v*.8
     s.loft([(y+h*sin(t),w*cos(t),d*cos(t),x,z) for t in [(i/m-.5)*(pi-.05) for i in range(m+1)]],col,0,n,edit=shift)
+from trimmings import winter
 def done(s,name):
+    winter(s,name)
     s.finish(name,root)
 def mitten():
     s=Sculpt()
@@ -125,10 +127,10 @@ for side,letter in [(-1,'L'),(1,'R')]:
             z=-.065-.27*u+.042*layer
             col=['e9e5d7','fdf8e4','e6dece','d8d7ce'][i%4]
             loops=[]
-            for a,width in [(0,.033),(.37,.094),(.66,.095),(.86,.067),(.97,.031),(1,.002)]:
+            for a,width in [(0,.033),(.37,.12),(.66,.13),(.86,.091),(.97,.031),(1,.002)]:
                 a0=x*(.11+.89*a)
                 b=y*a+.29*sin(a*pi)
-                loops.append([s.point((a0+side*width*k*(.56-u*1.39),b+width*k*(.52+u*.48),z*a+.023*abs(k)),tint(col,.85+.15*a-.07*abs(k)),0) for k in [-1,0,1]])
+                loops.append([s.point((a0+side*width*k*(.76-u*1.21),b+width*k*(.68+u*.42),z*a+.023*abs(k)),tint(col,.85+.15*a-.07*abs(k)),0) for k in [-1,0,1]])
             for j in range(len(loops)-1):
                 for k in range(2):
                     f=(loops[j][k],loops[j+1][k],loops[j+1][k+1],loops[j][k+1])

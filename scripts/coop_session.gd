@@ -773,11 +773,12 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			if animal.get("bleed",0)>0 and not node.aquatic and clock-float(node.get_meta("last_trail",-10))>.55:
 				game.gore.blood_pool(node.position,.13)
 				node.set_meta("last_trail",clock)
-			node.update_animation(float(animal.get("move",0)))
+			node.replica_speed=float(animal.get("move",0))
+			if not node.model.has_meta("detailed_rig"):node.update_animation(node.replica_speed)
 		if animal.type=="wolf":
 			if not node.dead: game.wolves.append(node)
 			node.alerted = animal.get("alerted",false)
-			node._phase += .08
+			node.replica_speed=float(animal.move)
 			if not node.dead and node.reaction.down<=0: node._animate(float(animal.move),node.behavior in ["charge","maul"])
 	for id in replicas.keys():
 		if not seen.has(id):

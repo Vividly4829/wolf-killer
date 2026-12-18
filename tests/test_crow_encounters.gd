@@ -59,7 +59,8 @@ func run() -> void:
 	var other=bird(game,Vector3(3,6,-8))
 	await physics_frame; await physics_frame
 	check(crow.max_health==45 and crow.model.get_child(0).wings.size()==2,"crow has45HP and animated paired wings")
-	check(crow.model.get_child(0).materials.red_eyes.emission_enabled,"crow has bright red eyes")
+	var feathers=crow.model.get_child(0)
+	check(feathers.tips.size()==2 and feathers.torso.find_children("*","MeshInstance3D",true,false).all(func(part):return part.get_active_material(0)==feathers.feather_material()),"crow has two separately moving wing tips and shared feather finish")
 	check(crow.find_children("*","Area3D",true,false).size()==3,"body and both visible wings can be shot")
 	var canopy:=wall(game,Vector3(0,6.3,0),Vector3(8,2,8))
 	await physics_frame; await physics_frame

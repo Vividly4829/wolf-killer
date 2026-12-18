@@ -4,6 +4,7 @@ import sys, math
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import bpy
 from mathutils import Vector
+from fauna import bind
 from wildlife import reset,hull,finish,leaf,eyes,ear,limb,feather
 from sculpt import Sculpt,empty,axis,write,tint
 
@@ -21,13 +22,18 @@ def equine(reindeer=False):
         t=i/24;s.pipe([(0,.09+t*.57,-.18+t*.28),(.015,.04+t*.57,-.26+t*.28),(.014,-.08+t*.57,-.25+t*.28)],[.019,.021,.002],'252124' if not reindeer else 'ad9c82',n=5)
     if reindeer:
         # A pale throat bib with long hanging guard hairs under the chin.
-        for i in range(240):
+        for i in range(86):
             a=i*2.39996; t=(i%29)/29
             x=.21*math.sin(a)*(1-.26*t)
             z=.24*math.cos(a)*(1-.17*t)+.34*t
             y=.14+.48*t
             leaf(s,(x,y,z),(x*1.19,y-.13-.05*math.sin(i),z+.036),.016,
                  ['e5dcc2','aea08a','cbbc9f'][i%3],.004,n=4,normal=(math.sin(a),0,math.cos(a)))
+        # Shaped leather breast band and bell, combined with the one skin.
+        for side in [-1,1]:
+            s.pipe([(side*.23,.24,-.068),(side*.299,.151,.064),(side*.21,.084,.256),(0,.045,.313)],.031,'672c1b',n=8)
+            for j in range(3):s.ball((side*(.07+.07*j),.084+.006*j,.325-.027*j),(.019,.018,.024),'bd9258',n=8,m=5)
+        s.ball((0,-.02,.33),(.057,.062,.058),'c69c5c',n=12,m=7)
     finish(s,'CrestAndNeck',neck)
     head=empty('Head',(0,.63,.36),neck);s=Sculpt()
     hull(s,[(-.17,.06,.10,0),(-.08,.18,.26,0),(.11,.19,.24,-.035),(.36,.15,.16,-.15),(.56,.14,.10,-.23),(.66,.11,.075,-.24)],coat,28,250,.015)
@@ -40,7 +46,7 @@ def equine(reindeer=False):
         s.pipe([(side*.124,-.29,.652),(side*.145,-.28,.51),(side*.137,-.226,.37)],[.005,.008,.002],'2b231b',n=6)
         for i in range(8):
             s.pipe([(side*.142,-.231+i*.005,.52+i*.011),(side*.202,-.262+i*.007,.57+i*.011)],[.0016,.0002],'cfcabc',n=4)
-    eyes(s,.167,.055,.15,.027,'9a311c' if not reindeer else '513722')
+    if not reindeer:eyes(s,.167,.055,.15,.027,'9a311c')
     if reindeer:
         for side in [-1,1]:
             s.pipe([(side*.13,.17,-.02),(side*.25,.44,-.08),(side*.37,.72,-.13),(side*.42,.92,-.05)],[.035,.029,.018,.003],'d5c5a4',n=9)
@@ -75,36 +81,12 @@ def equine(reindeer=False):
         # 4 deer in every Santa: a single shared GPU skin per deer, with real
         # upper/lower leg bones, costs less than the old 5-mesh rigid animal.
         root.scale=(.60,.60,.60)
-        compact_skin();write('reindeer_detailed')
-
-def compact_skin():
-    bpy.context.view_layer.update()
-    pivots=[o for o in bpy.context.scene.objects if o.type=='EMPTY']
-    positions={o.name:o.matrix_world.translation.copy() for o in pivots}
-    parents={o.name:o.parent.name if o.parent else None for o in pivots}
-    arm_data=bpy.data.armatures.new('ReindeerAnatomy');arm=bpy.data.objects.new('ReindeerSkeleton',arm_data);bpy.context.scene.collection.objects.link(arm)
-    bpy.context.view_layer.objects.active=arm;arm.select_set(True);bpy.ops.object.mode_set(mode='EDIT')
-    for name,p in positions.items():
-        b=arm_data.edit_bones.new(name);b.head=p;b.tail=p+Vector((0,0,.10))
-    for name,parent in parents.items():
-        if parent:arm_data.edit_bones[name].parent=arm_data.edit_bones[parent]
-    bpy.ops.object.mode_set(mode='OBJECT');parts=[]
-    for obj in list(bpy.context.scene.objects):
-        if obj.type!='MESH':continue
-        parent=obj.parent.name;matrix=obj.matrix_world.copy();obj.parent=None;obj.matrix_world=matrix
-        bpy.ops.object.select_all(action='DESELECT');obj.select_set(True);bpy.context.view_layer.objects.active=obj
-        bpy.ops.object.transform_apply(location=True,rotation=True,scale=True)
-        group=obj.vertex_groups.new(name=parent);group.add(list(range(len(obj.data.vertices))),1,'REPLACE');parts.append(obj)
-    bpy.ops.object.select_all(action='DESELECT')
-    for obj in parts:obj.select_set(True)
-    bpy.context.view_layer.objects.active=parts[0];bpy.ops.object.join();mesh=bpy.context.object;mesh.name='ReindeerSkin'
-    mesh.parent=arm;mod=mesh.modifiers.new('Articulated limbs','ARMATURE');mod.object=arm
-    for obj in pivots:bpy.data.objects.remove(obj,do_unlink=True)
+        bind("reindeer");write('reindeer_detailed')
 
 def crow():
     reset();root=empty('Creature');body=empty('Spine',(0,0,0),root);s=Sculpt()
-    hull(s,[(-.38,.025,.035,.28),(-.22,.14,.15,.29),(.01,.18,.18,.31),(.22,.12,.13,.37),(.32,.07,.07,.41)],'222b34',28)
-    hull(s,[(.21,.06,.075,.46),(.29,.12,.13,.47),(.38,.11,.105,.46),(.44,.055,.055,.42)],'17202b',24)
+    hull(s,[(-.38,.025,.035,.28),(-.22,.14,.15,.29),(.01,.18,.18,.31),(.22,.12,.13,.37),(.29,.091,.094,.395),(.365,.023,.027,.412)],'222b34',28)
+    hull(s,[(.21,.06,.075,.46),(.29,.12,.13,.47),(.38,.11,.105,.46),(.44,.055,.055,.42),(.466,.016,.023,.413)],'17202b',24)
     hull(s,[(.40,.056,.04,.425),(.49,.05,.028,.412),(.61,.012,.008,.385)],'313840',18)
     s.pipe([(-.035,.407,.46),(0,.388,.60),(.035,.407,.46)],.003,'090d10',n=5)
     for side in [-1,1]:
@@ -124,6 +106,15 @@ def crow():
             a=i*.41
             x=side*(.02+.078*abs(math.sin(a)))
             leaf(s,(x,.42,.37-.025*math.cos(a)),(x*1.26,.29-.04*math.cos(a),.304),.014,'16212b',.003,n=5,normal=(0,0,1))
+    for side in [-1,1]:
+        # Distinct superciliary contour and layered copper-blue scapular feathers.
+        s.pipe([(side*.068,.514,.398),(side*.099,.528,.347),(side*.098,.502,.271)],[.006,.012,.004],'333c42',n=7)
+        for row in range(5):
+            for j in range(9):
+                a=.32+row*.241
+                x=side*.157*math.sin(a);z=.18-j*.041
+                h=.324+.168*math.cos(a)
+                leaf(s,(x,h,z),(x+side*.032,h-.028,z-.112),.021,'344152' if j%2 else '1e283b',.003,n=5,normal=(side,1,0))
     finish(s,'CrowAnatomy',body)
     for side,letter in [(-1,'L'),(1,'R')]:
         wing=empty('Wing_'+letter,(side*.13,.36,-.035),body);s=Sculpt()
@@ -133,9 +124,9 @@ def crow():
         finish(s,'SecondaryFeathers_'+letter,wing)
         tip=empty('WingTip_'+letter,(side*.36,-.005,-.02),wing);s=Sculpt()
         for i in range(9):
-            leaf(s,(side*i*.018,0,i*.015),(side*(.24+i*.026),-.012,-.27+i*.058),.034,'2b3846' if i%2 else '1c2836',.004,n=9,normal=(0,1,0))
+            leaf(s,(side*i*.018,0,i*.015),(side*(.265+i*.026+.052*math.sin(i*.46)),-.042+.033*math.sin(i*.56),-.296+i*.062),.034,'2b3846' if i%2 else '1c2836',.004,n=9,normal=(0,1,0))
             start=(side*i*.018,0,i*.015)
-            end=(side*(.24+i*.026),-.012,-.27+i*.058)
+            end=(side*(.265+i*.026+.052*math.sin(i*.46)),-.042+.033*math.sin(i*.56),-.296+i*.062)
             s.pipe([Vector(start)+Vector((0,.004,0)),Vector(end)+Vector((0,.003,0))],[.0026,.0005],'44505b',n=4)
         for j in range(2):
             for i in range(12):
@@ -155,11 +146,11 @@ def werewolf():
     finish(s,'BeastCoat',body)
     head=empty('Head',(0,.85,.48),body);s=Sculpt()
     hull(s,[(-.22,.05,.075,.015),(-.12,.22,.24,.035),(.07,.235,.23,.025),(.23,.16,.12,-.05),(.45,.125,.08,-.07),(.55,.10,.055,-.07)],coat,30,700,.027)
-    s.ball((0,-.055,.54),(.125,.075,.05),'17151b',n=20,m=10)
+    s.ball((0,-.055,.54),(.104,.064,.046),'17151b',n=20,m=10)
     for side in [-1,1]:
         s.ball((side*.055,-.045,.575),(.025,.015,.01),'090a0c',n=12,m=6)
-        s.pipe([(side*.12,-.10,.48),(side*.17,-.10,.30),(side*.20,-.05,.17)],.007,'1d1822',n=6)
-        s.pipe([(side*.11,.15,.28),(side*.22,.18,.16)],[.035,.029],'342d3c',n=9)
+        s.pipe([(side*.105,-.123,.46),(side*.141,-.111,.28),(side*.166,-.055,.163)],.005,'1d1822',n=6)
+        s.pipe([(side*.08,.124,.215),(side*.186,.157,.121)],[.014,.018],'342d3c',n=9)
         for i in range(8):
             z=.12+i*.05;s.pipe([(side*.12,-.15,z),(side*.12,-.20-(.045 if i==5 else 0),z+.004)],[.014,.001],'e4d5bb',n=8)
         # Layered cheek ruff, tapered whiskers and an arched supraorbital ridge.
@@ -170,9 +161,9 @@ def werewolf():
             leaf(s,(x*.87,y,z),(x*1.29,y-.073-u*.047,z-.135),.021,['38343a','716866','50474a'][i%3],.008,n=5,normal=(side,.18,0))
         for i in range(12):
             s.pipe([(side*.117,-.082+i*.004,.35+i*.011),(side*.212,-.109+i*.004,.37+i*.012),(side*.244,-.142+i*.005,.40+i*.011)],[.002,.001,.0002],'c9c0ab',n=4)
-        s.pipe([(side*.085,.135,.265),(side*.158,.167,.215),(side*.207,.137,.146)],[.018,.043,.012],'635952',n=10)
-    eyes(s,.181,.105,.25,.035,'b18137');finish(s,'BeastFace',head)
-    for side,letter in [(-1,'L'),(1,'R')]:ear(head,'Ear_'+letter,(side*.17,.19,-.02),.30,.095,coat,'765d68',side*.06)
+        s.pipe([(side*.082,.123,.214),(side*.152,.146,.166),(side*.192,.131,.092)],[.008,.024,.007],'635952',n=10)
+    finish(s,'BeastFace',head)
+    for side,letter in [(-1,'L'),(1,'R')]:ear(head,'Ear_'+letter,(side*.17,.19,-.02),.226,.097,coat,'765d68',side*.06)
     jaw=empty('Jaw',(0,-.18,.18),head);s=Sculpt()
     hull(s,[(-.03,.09,.035,-.01),(.10,.15,.055,-.03),(.26,.13,.04,-.025),(.42,.09,.025,-.02)],pale,24)
     s.ball((0,.012,.22),(.10,.014,.16),'aa3c52',n=20,m=7)
@@ -181,10 +172,10 @@ def werewolf():
     finish(s,'BitingJaw',jaw)
     for side,letter in [(-1,'L'),(1,'R')]:
         for front in [True,False]:
-            limb(root,letter+('F' if front else 'R'),(side*(.29 if front else .24),.62,.34 if front else -.50),.30,.23,.15 if front else .17,coat,(.135,.065,.18),claws=True)
+            limb(root,letter+('F' if front else 'R'),(side*(.242 if front else .218),.62,.34 if front else -.50),.31,.298,.15 if front else .17,coat,(.135,.065,.18),claws=True)
     tail=empty('Tail',(0,.62,-.63),body);s=Sculpt()
     hull(s,[(-.63,.01,.015,-.17),(-.48,.09,.11,-.14),(-.29,.15,.15,-.10),(-.08,.10,.10,-.035),(.01,.06,.065,0)],coat,24,500,.045)
-    finish(s,'BeastTail',tail);write('werewolf_detailed')
+    finish(s,'BeastTail',tail);bind('werewolf');write('werewolf_detailed')
 
 if __name__=='__main__':
     equine(True);crow();werewolf()

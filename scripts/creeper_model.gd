@@ -28,6 +28,7 @@ func _ready() -> void:
 			eye.position=Vector3(x*(.084+.051*n),1.464+.031*n,.237-.015*n)
 			eye.scale=Vector3.ONE*(1.0-.14*n)
 			eye.material_override=face_material
+			eye.set_meta("rest_y",eye.position.y)
 			face_pieces.append(eye)
 func set_motion(speed: float,_crouch: bool=false,_aim: bool=false,_attack: bool=false) -> void: motion=speed
 func set_fuse(state: String,progress: float) -> void:
@@ -49,4 +50,8 @@ func _process(delta: float) -> void:
 		var cycle: float=phase+(PI if i in [0,3] else 0)
 		legs[i].rotation.x=sin(cycle)*.55*stride
 		legs[i].position.y=.41+maxf(0,cos(cycle))*.045*stride
-	pieces[0].rotation.z=sin(phase)*.025*stride
+	pieces[0].rotation.z=sin(phase)*.045*stride
+	pieces[0].rotation.x=cos(phase*2.)*.043*stride
+	pieces[1].rotation.y=sin(phase*.52)*.077*stride
+	pieces[1].position.y=.034*absf(cos(phase))*stride
+	for eye in face_pieces:eye.position.y=eye.get_meta("rest_y",eye.position.y)+pieces[1].position.y

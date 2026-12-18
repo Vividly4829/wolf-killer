@@ -9,7 +9,8 @@ from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 import bpy
 from mathutils import Vector
-from sculpt import Sculpt, empty, tint, write, axis
+from sculpt import Sculpt, empty, tint, write, axis, OUT
+from fauna import bind,fur_map
 from math import sin,cos,pi,tau
 
 R=random.Random(80419)
@@ -93,8 +94,11 @@ def eyes(s,half,y,z,size,color='382819'):
 
 def ear(parent,name,p,height,width,coat,inside,lean=0):
     joint=empty(name,p,parent); s=Sculpt()
-    leaf(s,(0,0,0),(lean,height,-height*.09),width,coat,.025)
-    leaf(s,(0,height*.08,.008),(lean*.9,height*.92,-height*.065),width*.61,inside,.035)
+    if height<.18:
+        s.ball((lean*.73,height*.49,0),(width*.82,height*.68,.056),coat,n=18,m=10)
+        s.ball((lean*.81,height*.55,.038),(width*.57,height*.463,.023),inside,n=16,m=8)
+    else:leaf(s,(0,0,0),(lean,height,-height*.09),width,coat,.025)
+    if height>=.18:leaf(s,(0,height*.08,.008),(lean*.9,height*.92,-height*.065),width*.61,inside,.035)
     for i in range(9):
         t=(i+1)/11;s.pipe([(lean*t-width*.3*(1-t),height*t,.026),(lean*t+width*.25*(1-t),height*t+.013,.024)],.0025,coat,n=4)
     finish(s,name+'Skin',joint); return joint
@@ -130,21 +134,22 @@ def rabbit(were=False):
     head=empty('Head',(0,.57,.43),body); s=Sculpt()
     hull(s,[(-.19,.10,.12,0),(-.10,.21,.21,0),(.07,.21,.20,0),(.19,.14,.12,-.05),(.28,.065,.06,-.065)],coat,26,450,.016)
     for side in [-1,1]:s.ball((side*.055,-.075,.224),(.075,.06,.055),cream,n=16,m=8)
-    s.ball((0,-.045,.287),(.037,.027,.018),'6b4848',n=14,m=7)
+    s.ball((0,-.045,.284),(.037,.027,.018),'6b4848',n=14,m=7)
     eyes(s,.168,.064,.135,.037,'bd2436' if were else '3e2817')
     s.pipe([(0,-.065,.29),(0,-.103,.265)],.004,'332622',n=5)
     for side in [-1,1]:
         for i in range(5):s.pipe([(side*.045,-.08,.265),(side*.18,-.075+(i-2)*.015,.26),(side*.28,-.07+(i-2)*.024,.23)],.0018,cream,n=4)
         if were:
-            s.pipe([(side*.08,.12,.16),(side*.21,.11,.12)],.026,'292326',n=8)
+            s.pipe([(side*.067,.111,.156),(side*.125,.112,.133),(side*.178,.093,.112)],[.006,.014,.008],'433329',n=8)
             for i in range(3):s.pipe([(side*(.023+i*.022),-.105,.24),(side*(.023+i*.022),-.158,.25)],[.012,.001],'e4dac0',n=6)
     finish(s,'RabbitFace',head)
     ear(head,'Ear_L',(-.11,.11,-.02),.62,.075,coat,'a87575',-.07)
     ear(head,'Ear_R',(.11,.11,-.02),.59,.075,coat,'a87575',.065)
     for side,letter in [(-1,'L'),(1,'R')]:
-        limb(root,letter+'F',(side*.22,.40,.28),.17,.15,.074,coat,(.075,.055,.16),were)
-        limb(root,letter+'R',(side*.25,.38,-.28),.14,.15,.13,coat,(.13,.065,.25),were)
+        limb(root,letter+'F',(side*.22,.40,.28),.19,.202,.074,coat,(.075,.055,.16),were)
+        limb(root,letter+'R',(side*.25,.38,-.28),.17,.20,.13,coat,(.13,.065,.25),were)
     tail=empty('Tail',(0,.39,-.49),body);s=Sculpt();s.ball((0,0,-.025),(.14,.145,.13),cream,n=18,m=10);finish(s,'CottonTail',tail)
+    bind('wererabbit' if were else 'rabbit')
     write('wererabbit_detailed' if were else 'rabbit_detailed')
 
 def feather(s,p,length,width,color,angle=0,normal=(0,1,0)):
@@ -154,7 +159,7 @@ def feather(s,p,length,width,color,angle=0,normal=(0,1,0)):
 
 def bird(goose=False):
     reset();root=empty('Creature');body=empty('Spine',(0,0,0),root);s=Sculpt();coat='c4c2b5' if goose else '867667'
-    contours=[(-.39,.015,.02,.24),(-.28,.15,.115,.25),(-.10,.21,.18,.28),(.13,.18,.16,.28),(.27,.09,.10,.30)]
+    contours=[(-.39,.015,.02,.24),(-.28,.15,.115,.25),(-.10,.21,.18,.28),(.13,.18,.16,.28),(.27,.09,.10,.30),(.303,.029,.036,.312)]
     hull(s,contours,coat,28)
     for side in [-1,1]:
         for row in range(8):
@@ -166,7 +171,7 @@ def bird(goose=False):
                 feather(s,(x,y,z),.052,.018,['c9c5b7','bab9ad','d0cdbf'][row%3] if goose else ['948b80','81766c','a19586'][row%3],side*.12,(side*sin(angle),cos(angle),0))
     finish(s,'WaterbirdContourFeathers',body)
     neck=empty('Neck',(0,.31,.19),body);s=Sculpt()
-    rows=[(0,.075,.07),(.12,.061,.06,0,.015),(.28,.055,.056,0,.045),(.40,.055,.06,0,.06)] if goose else [(0,.08,.07),(.08,.075,.07,0,.025),(.13,.075,.07,0,.03)]
+    rows=[(0,.075,.07),(.086,.072,.068,0,.031),(.157,.061,.06,0,.076),(.24,.056,.053,0,.065),(.308,.057,.056,0,.049),(.40,.061,.069,0,.06)] if goose else [(0,.08,.07),(.08,.075,.07,0,.025),(.13,.075,.07,0,.03)]
     s.loft(rows,'d7d6c9' if goose else '28523e',n=22,ripple=.012)
     if not goose:s.loft([(.015,.081,.073),(.032,.081,.073)],'eee8d6',n=22)
     finish(s,'NeckFeathers',neck)
@@ -175,8 +180,8 @@ def bird(goose=False):
     hull(s,[(.10,.055,.025,-.035),(.17,.062,.023,-.037),(.24,.051,.018,-.042),(.265,.026,.009,-.043)],'d78732' if goose else 'caa543',20)
     s.pipe([(-.045,-.039,.155),(0,-.044,.264),(.045,-.039,.155)],.003,'51402c',n=4)
     for side in [-1,1]:
-        s.ball((side*.078,.025,.055),(.012,.014,.012),'151a18',n=12,m=6)
-        s.ball((side*.085,.031,.063),(.003,.004,.003),'fffde9',n=8,m=4)
+        s.ball((side*.084,.025,.055),(.012,.014,.012),'151a18',n=12,m=6)
+        s.ball((side*.092,.031,.063),(.003,.004,.003),'fffde9',n=8,m=4)
         s.ball((side*.034,-.010,.163),(.006,.003,.009),'65512e',n=8,m=4)
     finish(s,'WaterbirdFace',head)
     for side,letter in [(-1,'L'),(1,'R')]:
@@ -185,6 +190,12 @@ def bird(goose=False):
             for i in range(10):
                 col=['a7a89e','d1cfc0','8b8f89'][row%3] if goose else ('324c83' if row==1 and i<6 else ['555d58','a4a59a','3b443f'][row%3])
                 feather(s,(side*(row*.009),.055-row*.027,.17-i*.037),.14+(3-row)*.015,.024,col,side*.12,(side,.24,0))
+        for i in range(9):
+            q=.115-i*.021
+            a=(side*.025,q,.087)
+            b=(side*.012,q-.048,-.274+i*.013)
+            leaf(s,a,b,.027,'797972' if goose else ('234779' if 3<=i<6 else '39322e'),.004,n=7,normal=(side,0,0))
+            s.pipe([(a[0]+side*.004,a[1],a[2]),b],[.0016,.0003],'c1ac8b',n=4)
         finish(s,'LayeredWing_'+letter,wing)
         leg=empty('UpperLeg_'+letter+'F',(side*.075,.17,.015),root);s=Sculpt()
         s.pipe([(0,0,0),(0,-.075,-.015),(0,-.12,.015)],[.011,.010,.008],'b66e30',n=8)
@@ -195,7 +206,7 @@ def bird(goose=False):
         finish(s,'WebbedFoot_'+letter,leg)
     tail=empty('Tail',(0,.28,-.30),body);s=Sculpt()
     for i in range(9):feather(s,((i-4)*.021,0,0),.15,.019,'e1ddcd' if goose else '3d4845',(i-4)*.045)
-    finish(s,'TailFan',tail);write('goose_detailed' if goose else 'duck_detailed')
+    finish(s,'TailFan',tail);bind('goose' if goose else 'duck');write('goose_detailed' if goose else 'duck_detailed')
 
 def antlers(s,side):
     horn='ad9575'
@@ -203,13 +214,17 @@ def antlers(s,side):
     # Irregular solid palmate fan instead of a flattened oval.
     center=Vector((side*.68,.42,-.06)); rim=[]
     for i in range(11):
-        a=-.25+i*pi/10;rim.append(Vector((side*(.68+.49*sin(a)),.43+.14*sin(a),-.06+.32*cos(a))))
+        a=-.23+i*pi/10;rim.append(Vector((side*(.68+.504*sin(a)),.43+.20*sin(a)+.045*cos(3*a),-.06+.39*cos(a))))
     for face_side in [-1,1]:
         c=s.point(center+Vector((0,face_side*.012,0)),tint(horn,.9),0)
         ids=[s.point(p+Vector((0,face_side*.012,0)),tint(horn,1+.08*sin(i)),0) for i,p in enumerate(rim)]
         for i in range(len(ids)-1):s.faces.append((c,ids[i],ids[i+1]) if side*face_side>0 else (ids[i+1],ids[i],c))
     for i,p in enumerate(rim[1:-1]):
-        s.pipe([p,p+Vector((side*.065,.16+(.07 if i%2 else 0),-.025)),p+Vector((side*.10,.27+(.07 if i%2 else 0),-.05))],[.037,.023,.003],horn,n=8)
+        d=Vector((side*(.075+.082*sin(i*.73)),.115+.122*sin(i*1.1)**2,.133*cos(i*.41)))
+        s.pipe([center.lerp(p,.58),p,p+d*.64,p+d*1.1+Vector((-side*.04,.036,-.018))],[.018,.042,.024,.002],horn,n=10)
+        for j in range(3):
+            shift=Vector((side*.021*j,.012,0))
+            s.pipe([center+shift,p+shift,p+d*.48],[.004,.005,.001],'937153',n=4)
 
 def polar_armor(parent):
     def mat(name,color,metal,rough):
@@ -295,23 +310,18 @@ def mammal(kind):
     elif cat:rows=[(-1.22,.06,.08,1.24),(-.95,.42,.52,1.27),(-.35,.53,.55,1.28),(.20,.54,.60,1.35),(.61,.46,.58,1.43),(.85,.28,.36,1.50)]
     else:rows=[(-1.06,.06,.08,.91),(-.86,.43,.45,.89),(-.43,.53,.53,.92),(.15,.51,.57,1.0),(.49,.43,.50,1.12),(.79,.30,.31,1.12)]
     s=Sculpt();hull(s,rows,coat,32,1700 if not moose else 1400,.045 if cat else .036)
-    if moose:s.loft(list(reversed([(1.4,.12,.16,0,.95),(1.2,.10,.11,0,1.03),(.99,.02,.035,0,1.04)])),dark,n=16,ripple=.06)
     if cat:
         # Tabby flank stripes follow the rib cage and remain baked in the mesh.
-        for side in [-1,1]:
-            for i in range(9):
-                z=-.93+i*.17;s.pipe([(side*.26,1.78,z),(side*.47,1.55,z+.06),(side*.54,1.25,z+.13),(side*.48,1.01,z+.17)],[.020,.030,.024,.007],dark,n=5)
         for i in range(14):
-            a=i*tau/14;s.pipe([(cos(a)*.33,1.53+sin(a)*.35,.59),(cos(a)*.65,1.40+sin(a)*.62,.57)],[.08,.003],'b9b29f' if kind=='cat_silver' else '636b66',n=5)
+            a=i*tau/14;s.pipe([(cos(a)*.33,1.53+sin(a)*.35,.59),(cos(a)*.50,1.44+sin(a)*.42,.57)],[.034,.003],'b9b29f' if kind=='cat_silver' else '636b66',n=5)
     finish(s,'SculptedCoat',body)
     head_at=(0,1.85,1.05) if moose else (0,1.96,.72) if cat else (0,1.12,.90)
     head=empty('Head',head_at,body);s=Sculpt()
     if moose:
         hull(s,[(-.35,.12,.22,-.02),(-.16,.27,.38,0),(.10,.26,.30,.03),(.35,.25,.24,-.04),(.59,.27,.21,-.12),(.72,.19,.11,-.15)],coat,28,600,.025)
         for side in [-1,1]:
-            s.ball((side*.17,-.05,.62),(.054,.027,.018),'1d1714',n=14,m=6)
+            s.pipe([(side*.136,-.224,.665),(side*.229,-.181,.688),(side*.25,-.089,.569)],[.007,.012,.005],'9a806a',n=7)
             antlers(s,side)
-        eyes(s,.235,.16,.20,.032)
         s.pipe([(-.20,-.27,.54),(0,-.29,.66),(.20,-.27,.54)],.012,'35291f',n=6)
     elif cat:
         hull(s,[(-.36,.08,.12,0),(-.24,.36,.34,.02),(.03,.48,.40,0),(.23,.40,.30,-.08),(.36,.21,.16,-.16)],coat,30,700,.029)
@@ -323,24 +333,23 @@ def mammal(kind):
         s.pipe([(0,-.19,.48),(0,-.25,.44)],.010,'231f1c',n=5)
     else:
         hull(s,[(-.30,.10,.13,0),(-.16,.27,.29,.01),(.03,.29,.29,0),(.20,.23,.21,-.04),(.41,.17,.14,-.12),(.65 if polar else .56,.13,.09,-.11)],coat,28,650,.026)
-        s.ball((0,-.085,.66 if polar else .57),(.12,.075,.045),'19201f',n=20,m=10)
-        eyes(s,.205,.075,.22,.027)
-        for side in [-1,1]:s.ball((side*.055,-.07,.692 if polar else .603),(.028,.014,.010),'080c0c',n=12,m=6)
+        s.ball((0,-.085,.66 if polar else .57),(.099,.066,.045),'19201f',n=20,m=10)
+        for side in [-1,1]:s.ball((side*.051,-.078,.698 if polar else .608),(.028,.014,.010),'080c0c',n=12,m=6)
         s.pipe([(-.13,-.19,.38),(0,-.205,.60 if polar else .52),(.13,-.19,.38)],.006,dark,n=5)
     finish(s,'FaceAnatomy',head)
     if moose:
-        for side,letter in [(-1,'L'),(1,'R')]:ear(head,'Ear_'+letter,(side*.22,.19,-.10),.28,.17,coat,'a08972',side*.27)
+        for side,letter in [(-1,'L'),(1,'R')]:ear(head,'Ear_'+letter,(side*.217,.12,-.072),.36,.132,coat,'a08972',side*.27)
     elif cat:
         for side,letter in [(-1,'L'),(1,'R')]:
             ear(head,'Ear_'+letter,(side*.27,.23,-.05),.46,.16,coat,'9c7570',side*.16)
             e=Sculpt();e.pipe([(0,.42,0),(side*.035,.61,-.02)],[.023,.001],dark,n=5);finish(e,'EarTuft_'+letter,bpy.data.objects['Ear_'+letter])
     else:
-        for side,letter in [(-1,'L'),(1,'R')]:ear(head,'Ear_'+letter,(side*.20,.18,-.08),.16,.085,coat,'726e61',side*.025)
+        for side,letter in [(-1,'L'),(1,'R')]:ear(head,'Ear_'+letter,(side*.228,.172,-.012),.166,.108,coat,'726e61',side*.049)
     for side,letter in [(-1,'L'),(1,'R')]:
         for front,z in [(False,-.70 if moose else -.63 if not cat else -.86),(True,.64 if moose else .59 if not cat else .56)]:
-            if moose:hip=(side*.36,1.35,z);a=.65;b=.58;width=.135;paw=(.135,.07,.18)
-            elif cat:hip=(side*.40,1.12,z);a=.47;b=.48;width=.22;paw=(.23,.12,.29)
-            else:hip=(side*.34,.83,z);a=.36;b=.34;width=.195;paw=(.21,.10,.29)
+            if moose:hip=(side*.289,1.35,z);a=.68;b=.66;width=.135;paw=(.135,.07,.18)
+            elif cat:hip=(side*.343,1.12,z);a=.53;b=.56;width=.22;paw=(.23,.12,.29)
+            else:hip=(side*.291,.83,z);a=.41;b=.398;width=.195;paw=(.21,.10,.29)
             limb(root,letter+('F' if front else 'R'),hip,a,b,width,coat,paw,not moose and not cat,moose)
     tail=empty('Tail',(0,1.38 if cat else 1.54 if moose else .96,-1.05),body);s=Sculpt()
     if cat:
@@ -349,8 +358,10 @@ def mammal(kind):
     else:s.ball((0,-.03,-.04),(.10,.15 if moose else .105,.11),coat,n=18,m=9)
     finish(s,'TailCoat',tail)
     if polar:polar_armor(body)
+    bind(kind)
     write(kind+'_detailed')
 
 if __name__=='__main__':
+    fur_map(OUT/'directional_nap.png')
     rabbit();rabbit(True);bird();bird(True)
     for kind in ['moose','bear','polar_bear','cat_silver','cat_black']:mammal(kind)

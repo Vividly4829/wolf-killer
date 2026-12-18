@@ -10,7 +10,10 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 root=empty('CostumeLibrary')
 rng=random.Random(8721)
 GOLD='ae8d54'; STEEL='8a9293'; DARK='282a29'; LEATHER='4c3529'; IVORY='c9c1a6'
-def finish(s,name): return s.finish(name,root)
+from trimmings import ornament
+def finish(s,name):
+    ornament(s,name)
+    return s.finish(name,root)
 def ring(s,y,rx,rz,color,tag=0,t=.004,x=0,z=0,n=32):
     s.pipe([(x+rx*sin(i*tau/n),y,z-rz*cos(i*tau/n)) for i in range(n+1)],t,color,tag,6)
 def seam(s,pts,col=IVORY,t=.0015):
@@ -226,6 +229,23 @@ s.ball((.01,-1.08,.01),(.13,.19,.12),'59432e',4,28,16)
 for i in range(12):
     a=i*tau/12;s.pipe([(.041*sin(a),-.3,.041*cos(a)),(.052*sin(a),-.62,.052*cos(a)),(.12*sin(a),-1.05,.12*cos(a)),(.09*sin(a),-1.2,.09*cos(a))],[.0018,.002,.003,.001],'8d7759',4,5)
 finish(s,'RootClub')
+# Narrow carved spectacle rings, strap keepers and smoked lenses.
+s=Sculpt()
+for side in [-1,1]:
+    s.ball((side*.048,.025,-.109),(.039,.029,.012),'4d5047',3,24,9)
+    for z in [-.108,-.118]:
+        s.pipe([(side*.048+.039*sin(a),.025+.029*cos(a),z) for a in [i*tau/25 for i in range(26)]],.0035,'795e42',3,7)
+    s.pipe([(side*.087,.033,-.108),(side*.114,.042,-.049),(side*.112,.045,.035),(side*.075,.048,.091)],.008,'513828',4,7)
+s.pipe([(-.015,.026,-.119),(0,.035,-.126),(.015,.026,-.119)],.004,GOLD,3,8)
+finish(s,'SmokedGoggles')
+# Moss and shredded cloth along the collar of the risen hunter.
+s=Sculpt()
+for side in [-1,1]:
+    for i in range(15):
+        a=side*(.26+i*.14)
+        x=.175*sin(a);z=-.15*cos(a)
+        s.pipe([(x,.593,z),(x*1.19,.537,z*1.17),(x*1.32,.488-.104*rng.random(),z*1.28)],[.016,.011,.001],rng.choice(['584936','6a6a48','7c7355']),4,6)
+finish(s,'RagCollar')
 # The rider's gorget is genuinely hollow. Its rolled lip surrounds a dark
 # empty interior rather than placing a solid sphere where a head should be.
 s=Sculpt();loops=[]

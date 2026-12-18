@@ -37,6 +37,7 @@ func _ready() -> void:
 			materials.leather.albedo_color=Color("66745a")
 			COSTUMES.attach(torso,"TatteredHem").set_surface_override_material(0,COSTUMES.material(coat_color))
 			COSTUMES.attach(torso,"ScarecrowPatches")
+			COSTUMES.attach(torso,"RagCollar")
 		"troll":
 			materials.coat.albedo_color=Color("657b55")
 			torso.scale=Vector3(1.28,1.0,1.22)
@@ -56,12 +57,42 @@ func build_sleigh(gold: Material,_ivory: Material) -> void:
 			var deer=preload("res://scripts/reindeer_model.gd").new(); add_child(deer)
 			deer.position=Vector3(side*.60,.25,-2.15-row*1.75); deer.rotation.y=PI
 			deer_models.append(deer); deer_legs.append_array(deer.legs)
-			panel(deer,Vector3(0,.71,.20),Vector3(.50,.05,.05),gold)
+
 func _process(delta: float) -> void:
 	super._process(delta)
-	if species=="zombie":
-		joints.shoulderL.rotation.x=-1.25+sin(phase*.4)*.12
-		joints.shoulderR.rotation.x=-1.15+cos(phase*.4)*.12
-		torso.rotation.z=sin(phase*.5)*.06
-	if species=="santa":
-		for i in deer_models.size(): deer_models[i].update_motion(phase*1.6+i*PI*.5)
+	var pulse:=sin(_walk*TAU)
+	match species:
+		"zombie":
+			# Forward reach, uneven shoulder recovery and a dragging left leg.
+			joints.shoulderL.rotation.x=1.08+sin(phase*.41)*.16+.4*_intent
+			joints.shoulderR.rotation.x=.9+cos(phase*.41)*.21+.54*_intent
+			joints.hipL.rotation.x*=.61
+			joints.kneeL.rotation.x*=.56
+			joints.head.rotation.z=.21+sin(phase*.58)*.11
+			torso.rotation.x=-.21-_intent*.136
+			torso.rotation.z=pulse*.081-.07
+		"troll":
+			var follow:=smoothstep(.39,.84,_attack_age)
+			torso.rotation.z=pulse*.076+.115*_intent
+			torso.rotation.x=-.137+.21*_intent-.36*follow*_intent
+			torso.rotation.y+=.24*_intent*(1.-2.*follow)
+			joints.shoulderR.rotation.x=lerpf(joints.shoulderR.rotation.x,2.55-1.84*follow,_intent)
+			joints.elbowR.rotation.x=.195+.33*_intent
+			joints.head.rotation.x=-.64*torso.rotation.x
+		"santa":
+			joints.shoulderL.rotation.x=.77+.14*sin(phase*.5)
+			joints.shoulderR.rotation.x=.92+1.21*_intent
+			joints.elbowL.rotation.x=.548
+			torso.rotation.z=.047*sin(phase*.344)
+			for i in deer_models.size():
+				var cycle:=phase*.86+i*1.34
+				deer_models[i].update_motion(cycle)
+				deer_models[i].position.y=.25+.038*sin(cycle)
+		"sinterklaas":
+			joints.shoulderR.rotation.x=.26+.16*pulse+.63*_intent
+			joints.elbowR.rotation.x=.38+.051*pulse
+			torso.rotation.y*=.71
+		"piet":
+			torso.rotation.x-=.13*_activity
+			joints.shoulderR.rotation.x+=.23*pulse
+			torso.position.y+=absf(pulse)*.016*_activity

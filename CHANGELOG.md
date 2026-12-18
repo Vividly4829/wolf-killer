@@ -1,5 +1,11 @@
 # Wolf Island release notes
 
+## 0.5.0 — Island bestiary
+
+- Rebuilt animal skins, fur, feathers, armor and costume details in Blender. Updated gait, attack and recovery motion across the cast.
+- Animated remote wolves and wildlife between network snapshots. Reduced pose updates for distant animals independently in each split-screen view.
+- Added a [36-second showcase](docs/media/Wolf-Island-0.5.0-bestiary.mp4) captured with the game’s controllers in staged scenes.
+
 ## 0.4.1 — Equine update
 
 - Rebuilt both mounts in Blender, including new heads, shoulders, legs, feet, manes, tails and surface markings. Added a fitted bridle, girth and stirrups for the Horseman.

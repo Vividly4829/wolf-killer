@@ -27,6 +27,8 @@ func run() -> void:
 	game.player.position=game.world.exterior_rally_point
 	soldier.position=game.player.position+Vector3(0,0,1.5); soldier.target=game.player; soldier.warning=0; soldier.cooldown=0; soldier.think=10; soldier.reaction.down=0
 	var hp: float=game.health; soldier._physics_process(.016)
+	check(game.health==hp and soldier.committed_swing>0,"legionary warns before striking")
+	soldier._physics_process(soldier.committed_swing+.001)
 	check(game.health<hp and soldier.cooldown>0,"legionary deals sword damage at close range")
 	if "--capture" in OS.get_cmdline_user_args():
 		game.player.yaw=PI; game.player.pitch=0; game.player._update_rotation(); game.notice_left=0; game.dialogue_left=0

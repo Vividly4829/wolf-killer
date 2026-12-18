@@ -28,3 +28,6 @@ func update_motion(phase: float) -> void:
 		pose("Paw_"+code,-cycle*.18)
 	pose("Neck",sin(phase*2)*.025)
 	pose("Head",sin(phase*2-.38)*.048+sin(phase*.31)*.028)
+	pose("Ear_L",sin(phase*.59)*.15)
+	pose("Ear_R",cos(phase*.43)*.094)
+	pose("Tail",sin(phase-.4)*.19)

@@ -17,6 +17,7 @@ var game: Node
 var rest := Transform3D.IDENTITY
 var links: Array[Link] = []
 var bones: Array = []
+var driven_skin: Node3D
 var slope := Basis.IDENTITY
 var floor_plane := Plane(Vector3.UP, 0)
 var height := .9
@@ -58,7 +59,9 @@ func start(root: Node3D, context: Node, neutral: Transform3D, h: float, width: f
 	lift = maxf(radius, (start_pose * center).y + actor.global_position.y - ground_point.y)
 	var nodes: Dictionary = {}
 	var rig = root.get_meta("detailed_rig") if root.has_meta("detailed_rig") else null
-	if is_instance_valid(rig): nodes = rig.get_ragdoll_joints()
+	if is_instance_valid(rig):
+		nodes = rig.get_ragdoll_joints()
+		if rig.has_method("sync_skin") and rig.skin: driven_skin=rig
 	var character := root
 	if root.get("joints") == null and root.get_child_count() > 0 and root.get_child(0) is Node3D:
 		character = root.get_child(0)
@@ -78,6 +81,7 @@ func start(root: Node3D, context: Node, neutral: Transform3D, h: float, width: f
 	_link(nodes,"Neck","Head",-h*.36,.69)
 	_link(nodes,"Head","",-.14,.45)
 	for skeleton: Skeleton3D in root.find_children("*","Skeleton3D",true,false):
+		if driven_skin and driven_skin.skin==skeleton:continue
 		for i in skeleton.get_bone_count():
 			var label := skeleton.get_bone_name(i).to_lower()
 			if "leg" in label or "neck" in label or "tail" in label or "head" in label:
@@ -104,6 +108,7 @@ func restore() -> void:
 		if is_instance_valid(link.joint): link.joint.transform = link.rest
 	for bone in bones:
 		if is_instance_valid(bone[0]): bone[0].set_bone_pose_rotation(bone[1],bone[2])
+	if is_instance_valid(driven_skin): driven_skin.sync_skin()
 	pivot.set_process(true)
 	sleeping = true
 
@@ -113,6 +118,8 @@ func advance(delta: float) -> void:
 	while accumulator >= DT and not sleeping:
 		accumulator -= DT
 		_step()
+
+	if is_instance_valid(driven_skin): driven_skin.sync_skin()
 
 func _step() -> void:
 	age += DT

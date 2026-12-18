@@ -2,7 +2,7 @@ extends SceneTree
 
 const Wolf=preload("res://scripts/wolf.gd")
 const Profile=preload("res://scripts/wolf_profile.gd")
-const Nav=preload("res://scripts/island_nav.gd")
+const Nav=preload("res://scripts/coastal_nav.gd")
 const Main=preload("res://scripts/main.gd")
 
 class Prey extends Node3D:
@@ -17,10 +17,20 @@ class Gore extends Node3D:
 	func blood_burst(_point: Vector3,_direction: Vector3,_intensity: float=1.) -> void: pass
 	func blood_pool(_point: Vector3,_size: float=.25) -> void: pass
 	func severed_limb(_point: Vector3,_direction: Vector3,_coat: Color,_size: float=1.) -> void: limb_scale=_size
+class LocalCoop extends RefCounted:
+	func broadcast_voice(_kind: String,_p: Vector3,_volume: float,_pitch: float) -> void: pass
+	var avatars: Dictionary={}
+	var active:=false
+	func client() -> bool:return false
 class Ground extends Node3D:
+	func is_mob_excluded(_p: Vector3) -> bool:return false
+	func is_safe_position(_p: Vector3) -> bool:return false
 	var nav: RefCounted
 	var exterior_rally_point:=Vector3(0,0,5)
 class Fixture extends Node3D:
+	var health:=1000.0
+	var coop:=LocalCoop.new()
+	func nodes_in_group(group: String) -> Array:return get_tree().get_nodes_in_group(group)
 	var player: Prey
 	var world: Ground
 	var sounds: Sounds
@@ -120,6 +130,7 @@ func run_checks() -> void:
 		member.alerted=true
 		member.warned=true
 		member._warning_until=0.
+		member._close_warning_until=0.
 		member._attack_cooldown=0.
 		member._personal_caution_until=0.
 		member._commit_wait=0.
@@ -149,13 +160,18 @@ func run_checks() -> void:
 		member.hear_gunshot(Vector3.ZERO)
 	leader.hear_gunshot(Vector3.ZERO)
 	var distant:=make_wolf(Vector3(38,0,38),121)
-	simulate(1.25)
+	# Let the full four to six second warning elapse.
+	simulate(6.5)
 	check(leader.role=="lead" and int(leader._pack.serial)>0,"The living leader guides pack positioning while coordinated attacks proceed")
 	var survivor_health: Dictionary={}
 	var assignments: Dictionary={}
 	for member: Node3D in game.wolves:
 		survivor_health[member.get_instance_id()]=member.health
 		assignments[member.get_instance_id()]=Vector2i(member.pack_slot,member.flank_side)
+		# Exercise both temperament branches with a controlled loss roll.
+		if member!=leader and member!=distant:
+			member.position=leader.position+Vector3.RIGHT.rotated(Vector3.UP,member.pack_slot*TAU/6.)*3.
+			member.rng.seed=1
 	leader.damage(999.)
 	var debug: Dictionary=distant.get_pack_debug()
 	check(leader.dead and leader.is_alpha and debug.disruption_left>=5.4 and debug.charge_limit==1,"Leader death retains corpse identity and briefly reduces simultaneous pack rushes")
@@ -166,7 +182,7 @@ func run_checks() -> void:
 		if member!=leader and member!=distant:
 			responses[member.leader_reaction]=true
 			witnesses+=int(member.last_pack_event=="leader_killed")
-	check(witnesses==6 and responses.size()>=2,"Nearby individuals vary between holding ground and withdrawing after the loss")
+	check(witnesses==6 and responses.has("hold") and responses.has("retreat"),"Nearby individuals vary between holding ground and withdrawing after the loss")
 	var damage_before: float=game.damage_total
 	simulate(8.0)
 	var successor: Node3D=null
@@ -235,8 +251,10 @@ func check_real_island() -> void:
 	island.start_run()
 	island.intermission=false
 	island.pending_spawns=1
-	island.player.reset_at(island.world.nav.point(island.world.nav.nearest(-1.,4.75,1.)))
-	var spawn: Vector3=island.world.wolf_nav.point(island.world.wolf_nav.nearest(-1.,15.,2.))
+	var lawn: Vector3=island.world.exterior_rally_point
+	island.player.reset_at(lawn)
+	island.player.cabin_exited=true
+	var spawn: Vector3=island.world.wolf_nav.point(island.world.wolf_nav.nearest_reachable(lawn.x+10.,lawn.z+5.,5.))
 	island._add_wolf_at(spawn,large_seed)
 	var wolf: Node3D=island.wolves.back()
 	wolf.hear_gunshot(island.player.position)
@@ -250,7 +268,7 @@ func check_real_island() -> void:
 			attack_at=float(frame+1)/60.
 			break
 	check(wolf.size_scale>1.18 and valid_positions,"Exceptional-large wolf remains on valid real-island terrain outside the cabin")
-	check(attack_at>0. and attack_at<25.,"Exceptional-large wolf navigates the actual lawn and latches onto an exposed doorway player")
+	check(attack_at>0. and attack_at<25.,"Exceptional-large wolf navigates the actual lawn and latches onto an exposed rally point player")
 	print("LARGE_ISLAND_PURSUIT: first latch %.2fs, size %.3f, position %s"%[attack_at,wolf.size_scale,str(wolf.position)])
 	island.queue_free()
 	await process_frame

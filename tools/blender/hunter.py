@@ -56,6 +56,17 @@ for i in range(6):
     s.ball((0,h,z-.004),(.014,.014,.009),hide,LEATHER)
     s.ball((0,h,z-.011),(.009,.009,.004),brass,METAL,8,4)
 s.pipe([(-.035,.055,-.186),(.036,.055,-.186),(.036,.095,-.186),(-.035,.095,-.186),(-.035,.055,-.186)],.005,brass,METAL,8)
+# Piped collar, lapped placket and tightly spaced brass button threads.
+for side in [-1,1]:
+    for i in range(20):
+        h=.137+i*.02
+        z=-.155-.019*sin(i*pi/20)
+        s.pipe([(side*.024,h,z),(side*.024,h+.011,z-.001)],.0015,thread,0,4)
+    for i in range(9):
+        h=.256+.043*i
+        x=side*(.177+.012*sin(i*.7))
+        s.pipe([(x,h,-.121),(x*.96,h+.017,-.124),(x*.92,h+.02,-.127)],[.002,.004,.001],shade,1,4)
+    s.pipe([(side*.013,.667,-.116),(side*.089,.649,-.085),(side*.124,.626,-.033)],.003,thread,0,5)
 s.finish('Jacket',torso)
 
 import portrait
@@ -108,13 +119,16 @@ for side in (-1,1):
                 (-side*.006,-.383+i*.004,z),(-side*.037,-.362,z)],
                [.017,.017,.015,.011],'382b24',LEATHER,8)
     s.pipe([(-side*.03,-.305,-.043),(-side*.043,-.33,-.062),(-side*.036,-.35,-.021)],[.026,.02,.014],hide,LEATHER,9)
+    for i in range(3):
+        z=(i-1)*.019
+        s.pipe([(side*.042,-.277,z),(side*.048,-.302,z),(side*.043,-.341,z)],.002,'957149',LEATHER,4)
     s.finish('Gloves'+suffix,elbow)
 
 # Keyed stride in Blender. Runtime blends this motion with crouch, jump,
 # ladder, riding and special attacks using the same named pivots.
-for f,hip,knee,shoulder,elbow in [(0,.50,-.14,-.35,.27),(4,.30,-.33,-.24,.23),
-    (8,-.02,-.17,-.02,.20),(12,-.35,-.1,.20,.32),(16,-.51,-.2,.4,.45),
-    (20,-.34,-.72,.34,.56),(24,.09,-1.05,.11,.51),(28,.52,-.64,-.22,.37)]:
+for f,hip,knee,shoulder,elbow in [(0,.43,-.19,-.39,.31),(4,.244,-.27,-.28,.23),
+    (8,.04,-.092,-.05,.18),(12,-.206,-.08,.212,.33),(16,-.41,-.21,.403,.424),
+    (20,-.19,-.74,.318,.533),(24,.277,-.978,.083,.50),(28,.557,-.592,-.198,.374)]:
     for suffix,shift in [('L',0),('R',16)]:
         frame=(f+shift)%32+1
         for base,value in [('hip',hip),('knee',knee),('shoulder',shoulder),('elbow',elbow)]:

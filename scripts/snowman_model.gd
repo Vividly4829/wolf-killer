@@ -66,7 +66,7 @@ func _pose() -> void:
 	var wave:=sin(phase)
 	body.position.y=absf(wave)*.025*stride
 	body.rotation=Vector3(0,0,wave*.045*stride)
-	head.rotation=Vector3(0,wave*.045*stride,-wave*.035*stride)
+	head.rotation=Vector3(.017*sin(phase*.7),wave*.045*stride,-wave*.035*stride)
 	scarf.rotation=Vector3(wave*.12*stride,0,-.12+cos(phase)*.09*stride)
 	for i in 2:
 		var step:=sin(phase+(PI if i else 0))
@@ -75,6 +75,10 @@ func _pose() -> void:
 		feet[i].rotation.y=(-.16 if i==0 else .16)+step*.06*stride
 	var amount:=smoothstep(0,.8,wind_time) if winding else (1.0 if releasing else 0.0)
 	var follow:=smoothstep(0,.25,release_time) if releasing else 0.0
+	body.rotation.y=-.29*amount+.46*follow
+	body.rotation.x=-.073*amount+.192*follow
+	head.rotation.y-=.83*body.rotation.y
+	scarf.rotation.z+=.13*amount-.22*follow
 	var elbow:=Vector3(.59,1.05,.02).lerp(Vector3(.62,1.40,-.12),amount)
 	var hand:=Vector3(.81,1.09,.20).lerp(Vector3(.55,1.73,-.26),amount)
 	elbow=elbow.lerp(Vector3(.50,1.25,.25),follow)

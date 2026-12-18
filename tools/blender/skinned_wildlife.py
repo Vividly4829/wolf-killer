@@ -6,7 +6,7 @@ volume, deforming with the original skin. No runtime fur emitter is required.
 """
 from pathlib import Path
 from random import Random
-from math import sin,cos,pi
+from math import sin,cos,pi,exp
 from mathutils import Vector
 import bpy
 ROOT=Path(__file__).resolve().parents[2]
@@ -24,10 +24,13 @@ def animate_mink():
             for bone in arm.pose.bones:
                 bone.rotation_mode='XYZ';bone.rotation_euler=(0,0,0);bone.location=(0,0,0)
                 if bone.name.startswith(('Front','Back')) and moving:
-                    offset=0 if bone.name.endswith('_L')==bone.name.startswith('Front') else pi
+                    offset=(0 if bone.name.startswith("Front") else pi+.19)+(.37 if bone.name.endswith("_L") else 0)
                     cycle=sin(phase+offset)
-                    bone.rotation_euler.x=cycle*(.46 if 'Paw' not in bone.name else -.25)
-                if bone.name=='Body':bone.location.z=abs(sin(phase))*(.014 if moving else .002)
+                    bone.rotation_euler.x=cycle*(.52 if 'Paw' not in bone.name else -.25)+.14*max(0,cos(phase+offset))
+                if bone.name=='Body':
+                    bone.location.z=abs(sin(phase))*(.018 if moving else .002)
+                    bone.rotation_euler.x=sin(phase*2)*(.083 if moving else .015)
+                if bone.name=='Head':bone.rotation_euler.z=sin(phase)*(.047 if moving else .20)
                 if bone.name=='Head':bone.rotation_euler.x=sin(phase)*(.035 if moving else .016)
                 if bone.name.startswith('Tail'):bone.rotation_euler.z=sin(phase+int(bone.name[-1])*.7)*(.14 if moving else .07)
                 bone.keyframe_insert(data_path='rotation_euler',frame=frame,group=bone.name)
@@ -58,8 +61,11 @@ def vertex_colors(obj):
 
 def coat(obj,species):
     if not obj.vertex_groups:return
-    count=4200 if species=='wolf' else 1200 if species=='deer' else 1000
-    length=max(obj.dimensions)*(.011 if species=='wolf' else .0025 if species=='deer' else .006)
+    count=3450 if species=='wolf' else 2100 if species=='deer' else 1730
+    length=max(obj.dimensions)*(.009 if species=='wolf' else .0046 if species=='deer' else .006)
+    surface=obj.data.uv_layers.active
+    source_uv={loop.vertex_index:surface.data[loop.index].uv.copy() for loop in obj.data.loops} if surface else {}
+    strand_uv=[]
     sample=vertex_colors(obj);verts=[];faces=[];colors=[];weights=[];normals=[]
     for i in range(count):
         v=R.choice(obj.data.vertices)
@@ -73,10 +79,16 @@ def coat(obj,species):
             names=[obj.vertex_groups[g.group].name.lower() for g in v.groups if g.weight>.24]
             hair*=1.75 if any("neck" in name or "tail" in name for name in names) else .43 if any("head" in name or "leg" in name for name in names) else 1
             flow=(flow+side*R.uniform(-.18,.18)).normalized()
-        at=len(verts);verts.extend([p+side*hair*.17,p-side*hair*.17,p+flow*hair+normal*hair*(.34 if species=="wolf" else .16)])
+        at=len(verts)
+        glaze=R.uniform(.89,1.04)
+        color=tuple(c*glaze for c in color[:3])+(1,)
+        strand_uv.extend([source_uv.get(v.index,(0,0))]*3)
+        verts.extend([p+side*hair*.095,p-side*hair*.095,p+flow*hair+normal*hair*.27])
         faces.append((at,at+1,at+2));normals.extend([normal]*3)
         for j in range(3):colors.append(tuple(min(1,c*(1.01 if j==2 else .99)) for c in color[:3])+(1,));weights.append([(g.group,g.weight) for g in v.groups])
     mesh=bpy.data.meshes.new(obj.name+'Coat');mesh.from_pydata(verts,[],faces);mesh.update()
+    uv=mesh.uv_layers.new(name='FibreRoot')
+    for loop in mesh.loops:uv.data[loop.index].uv=strand_uv[loop.vertex_index]
     mesh.normals_split_custom_set_from_vertices(normals)
     attr=mesh.color_attributes.new(name='Coat',type='FLOAT_COLOR',domain='POINT')
     for dest,color in zip(attr.data,colors):dest.color=color
@@ -110,6 +122,14 @@ for species,path in [('wolf','assets/wolf.glb'),('deer','assets/wildlife/deer.gl
         sub=obj.modifiers.new('Anatomical silhouette refinement','SUBSURF');sub.levels=1;sub.render_levels=1
         while obj.modifiers.find(sub.name)>0:bpy.ops.object.modifier_move_up(modifier=sub.name)
         bpy.ops.object.modifier_apply(modifier=sub.name)
+        if species=='wolf':
+            # Add volume over the blades, tuck up the flanks and taper the
+            # muzzle. Keep original texture space and all 32 bone bindings.
+            for vertex in obj.data.vertices:
+                x,y,z=vertex.co
+                def g(a,b,c,d):return exp(-((y-a)/c)**2-((z-b)/d)**2)
+                vertex.co.x=x*(1+.118*g(-.9,2.45,.52,.61)+.157*g(-1.71,3.11,.26,.18)-.059*g(-2.31,2.79,.24,.24))
+                vertex.co.z=z+.122*g(-.71,3.20,.49,.28)+.081*g(.917,1.889,.66,.33)
         for face in obj.data.polygons:face.use_smooth=True
         if obj.name.lower() not in ['eyes','horns']:coat(obj,species)
     print('PRESERVED',species,[(obj.name,[bone.name for bone in obj.data.bones]) for obj in bpy.context.scene.objects if obj.type=='ARMATURE'])

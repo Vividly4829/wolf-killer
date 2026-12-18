@@ -32,6 +32,7 @@ var animation: AnimationPlayer
 var idle_clip := ""
 var movement_heading := Vector3.ZERO
 var network_replica := false
+var replica_speed:=0.0
 var network_position := Vector3.ZERO
 var network_yaw := 0.0
 var reward := 10
@@ -444,11 +445,17 @@ func _physics_process(delta: float) -> void:
 	if aquatic: position.y = -.1+sin(phase*2)*.025
 	update_animation(velocity.length())
 
+var last_rig_pose:=-1.0
 func update_animation(speed: float) -> void:
 	if model.has_meta("detailed_rig"):
 		if not dead and reaction.down<=0:
-			if species in ["rabbit","wererabbit"]: set_meta("hop_height",maxf(0,sin(phase*13))*minf(1.0,speed*.35)*(.10 if species=="rabbit" else .22))
-			model.get_meta("detailed_rig").update_motion(speed,phase,aquatic,defensive_hit>0)
+			if defensive_hit<=0 and last_rig_pose>=0 and phase>last_rig_pose and game and is_instance_valid(game.player):
+				var d2:=position.distance_squared_to(game.player.position)
+				if (d2>1600 and phase-last_rig_pose<.080) or (d2>400 and phase-last_rig_pose<.032):return
+			last_rig_pose=phase
+			var rig=model.get_meta("detailed_rig")
+			rig.update_motion(speed,phase,aquatic,defensive_hit>0)
+			if species in ["rabbit","wererabbit"]:set_meta("hop_height",maxf(0,sin(rig.motion_phase))*minf(1.0,speed*.35)*(.10 if species=="rabbit" else .22))
 		return
 	if species in ["rabbit","wererabbit"] and not dead and reaction.down<=0:
 		var stride:=sin(phase*13)*minf(1.0,speed*.35)
@@ -466,7 +473,7 @@ func update_animation(speed: float) -> void:
 	var clip: String="Run" if speed>.12 else idle_clip
 	if animation.has_animation(clip):
 		if animation.current_animation!=clip or not animation.is_playing(): animation.play(clip,.2)
-		animation.speed_scale=clampf(speed/4.5,.15,1.4) if clip=="Run" else 1.0
+		animation.speed_scale=clampf(speed/(2.3 if species=="mink" else 4.5),.28,1.6) if clip=="Run" else .94+.115*sin(phase*.47)
 
 func set_network_pose(p: Vector3,yaw: float) -> void:
 	if not network_replica: position=p; rotation.y=yaw
@@ -475,6 +482,7 @@ func set_network_pose(p: Vector3,yaw: float) -> void:
 func _process(delta: float) -> void:
 	if network_replica:
 		phase+=delta
+		if not dead and reaction.down<=0 and model.has_meta("detailed_rig"): update_animation(replica_speed)
 		position=position.lerp(network_position,1-exp(-delta*18))
 		rotation.y=lerp_angle(rotation.y,network_yaw,1-exp(-delta*12))
 

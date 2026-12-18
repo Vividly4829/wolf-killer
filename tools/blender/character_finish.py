@@ -40,7 +40,7 @@ def carve_lantern():
 for stem in ['hunter','festival','wardrobe']:
     src=OUT/(stem+'.glb'); original=BACK/(stem+'.glb')
     generator=ROOT/'tools/blender'/(stem+'.py');stamp=BACK/(stem+'.sha256')
-    digest=hashlib.sha256(generator.read_bytes()+(ROOT/'tools/blender/sculpt.py').read_bytes()).hexdigest()
+    digest=hashlib.sha256(generator.read_bytes()+(ROOT/'tools/blender/sculpt.py').read_bytes()+((ROOT/'tools/blender/trimmings.py').read_bytes() if stem=='festival' else b'')).hexdigest()
     if not original.exists() or not stamp.exists() or stamp.read_text()!=digest:
         runpy.run_path(str(generator),run_name='__main__')
         original.write_bytes(src.read_bytes());stamp.write_text(digest)

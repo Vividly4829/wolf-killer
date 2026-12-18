@@ -14,7 +14,12 @@ func ranger_details(head: Node3D,_leather: Material,_dark: Material,_trim: Mater
 
 func _process(delta: float) -> void:
 	super(delta)
-	joints.shoulderL.rotation.x=.22; joints.elbowL.rotation.x=.38
-	if attacking:
-		joints.shoulderR.rotation.x=1.1+sin(phase*2)*.45
-		joints.elbowR.rotation.x=.4
+	var thrust:=_intent*smoothstep(.09,.29,_attack_age)
+	torso.rotation.y+=.162-.31*thrust
+	joints.shoulderL.rotation.x=.45+.044*sin(phase)-.09*thrust
+	joints.shoulderL.rotation.z=-.16
+	joints.elbowL.rotation.x=-.17
+	joints.shoulderR.rotation.z=.16
+	joints.shoulderR.rotation.x=.139+.47*thrust
+	joints.elbowR.rotation.x=.29-.64*thrust
+	torso.position.z=-.097*thrust

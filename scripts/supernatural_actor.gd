@@ -214,5 +214,9 @@ func _process(delta: float) -> void:
 	if game.coop.client(): flight_phase+=delta
 	for i in wings.size():
 		var side:=1 if i==0 else -1
-		wings[i].rotation.z=side*(.12+sin(flight_phase*5)*(.55 if flight_state=="windup" else .3))
+		var beat:=flight_phase*5
+		var glide:=smoothstep(.25,.91,sin(flight_phase*1.58)) if flight_state=="approach" else 0.
+		wings[i].rotation.y=side*(.23+.25*glide+.074*cos(beat))
+		wings[i].rotation.x=sin(beat-.63)*.13*(1.-glide)
+		wings[i].rotation.z=side*(.12+(sin(beat)+.13*sin(2*beat))*(.55 if flight_state=="windup" else .37)*(1.-glide))
 		if flight_state=="dive": wings[i].rotation.z=side*.16

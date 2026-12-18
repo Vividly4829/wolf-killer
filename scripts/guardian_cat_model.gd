@@ -21,7 +21,7 @@ func get_ragdoll_joints() -> Dictionary: return rig.get_ragdoll_joints()
 func _process(delta: float) -> void:
 	body.rotation.z=lerp_angle(body.rotation.z,1.4 if fallen else 0.0,1-exp(-delta*5))
 	body.position.y=lerpf(body.position.y,-.65 if fallen else 0.0,1-exp(-delta*8))
-	if fallen: return
+	if fallen: rig.sync_skin(); return
 	phase+=delta
 	rig.update_motion(moving,phase,false,attacking>0,airborne)
 	attacking=maxf(0,attacking-delta)
