@@ -1,4 +1,4 @@
-# Thirty-wave expedition
+# Thirty-level expedition
 
 Restart the native game using `Play Wolf Island.cmd`, then start an expedition.
 Every new run, including a wipe retry, resets every participant to zero credits and no powers. Ordinary rounds and Continue preserve the active run; victory clears money and powers. This campaign replaces the old endless wolf-count progression.
@@ -21,9 +21,15 @@ A team-wipe retry starts at wave 1 with all wallets and powers cleared. Objectiv
 Additional hunters increase later food quotas, ordinary wolves and raider counts;
 they do not increase enemy hit points. Required vital hits are still fatal.
 
+## Island defense
+
+When the party's combined hunting and combat quota reaches five, the level becomes a three-wave defense. The host determines this when the level begins. Optional enemies do not count toward the threshold. The opening levels keep their fixed quotas.
+
+The first attack arrives after six seconds. Clear every attacker to start a 12-second break. The HUD shows the incoming crossing, wave number and remaining attackers. There is no bed recovery between attacks. Each defense draws three distinct primary enemy types and a randomized mix of heavy attackers. The level multiplier rises from 1× at level 4 to 2× at level 30. It scales the base groups of four, five and six and increases the share of heavy attackers. Each extra hunter adds one attacker. The last wave brings twelve guards solo or fifteen with four hunters, plus the boss. The third wave of level 30 includes the Headless Horseman. Defeat him and all his helpers to win.
+
 ## Missions (solo counts)
 
-Every wave can have optional danger. Wolf populations below are minimums, not limits.
+Ordinary missions can have optional danger. Wolf populations below are minimums, not limits.
 
 | Wave | Title | Job and starting threats |
 |---|---|---|
@@ -40,27 +46,27 @@ Every wave can have optional danger. Wolf populations below are minimums, not li
 | 11 | Three Clean Kills | Hunt 3 deer; explosives ruin meat. |
 | 12 | Unwelcome Guests | Kill 3 raiders. |
 | 13 | Tea Before Dark | Hunt 2 geese. |
-| 14 | Two Packs | Kill 6 wolves in separate groups. |
+| 14 | Island Defense | Survive three waves. |
 | 15 | Red Water | Kill 1 werewolf. 5 optional wolves. |
 | 16 | Follow the Blood | Track and finish a wounded bear. |
 | 17 | The Empty Pantry | Hunt 2 deer and 2 waterbirds. |
 | 18 | Crossfire | Kill 4 raiders. |
-| 19 | The Forest Feast | Hunt 2 deer and 2 geese. |
+| 19 | Island Defense | Survive three waves. |
 | 20 | Two Howls | Kill 2 werewolves. 6 optional wolves. |
 | 21 | Lean Hunting | Hunt 3 alert deer; 4 wolves occupy hunting ground. |
-| 22 | The Roadblock | Kill 5 raiders. |
-| 23 | Pack Country | Kill 8 wolves across three groups. |
+| 22 | Island Defense | Survive three waves. |
+| 23 | Island Defense | Survive three waves. |
 | 24 | Nothing Complicated | Hunt a goose from a remote shoreline. |
 | 25 | The Red Hunt | Kill 2 werewolves. 8 optional wolves. |
-| 26 | Winter Provisions | Hunt 2 deer and 1 goose. |
+| 26 | Island Defense | Survive three waves. |
 | 27 | Claimed Ground | Kill a bear. 4 raiders occupy the area. |
-| 28 | The Scattered Pack | Kill 10 wolves in separate groups. |
+| 28 | Island Defense | Survive three waves. |
 | 29 | Last Provisions | Hunt 2 deer and 2 geese. |
-| 30 | The Headless Hunt | Kill 15 wolves, 5 werewolves, 10 trolls (1,000 HP each) and the Headless Horseman (2,400 HP). Victory clears all wallets and powers. |
+| 30 | The Headless Siege | Survive three waves, including the Horseman and his guard in wave three. |
 
 ## Variation and escalation
 
-Every wave rolls an optional dangerous encounter: **25% at wave 1, 44% at wave 10,
+Outside island defenses, optional encounter chances scale with level. **25% at wave 1, 44% at wave 10,
 64% at wave 20, 85% at wave 30**, increasing linearly. This includes opening hunts
 and blood moons. Encounters include Sinterklaas with Piet helpers, flying Santa and zombie waves from wave 1, plus wolves, raider patrols, bears and, from wave 6,
 stray werewolves. The last encounter is deweighted to reduce repetition.
@@ -68,7 +74,7 @@ stray werewolves. The last encounter is deweighted to reduce repetition.
 Warning cues occur after 12–36 seconds, or sooner after repeated gunfire. Actual
 arrivals follow six seconds later. Fast completion can avoid an arrival. Enemies
 investigate the hunter's area, entering on reachable ground away from hunters,
-preferably off-camera or occluded and roughly 48 metres away. Optional threats
+at least 20 metres beyond the island and 40 metres from hunters. Optional threats
 never add objectives; optional wolves can satisfy wolf quotas.
 
 On jobs without authored ordinary wolves, a separate background-pack roll rises
@@ -94,7 +100,7 @@ vary. Every fifth round is midnight with a red full moon. The existing lycanthro
 system remains active. Wolf stat escalation is capped at the existing level-12 profile;
 later difficulty comes from the expedition and its combined dangers.
 
-Completing waves 1–29 awards 40 + 8 × wave credits, in addition to hunting earnings. Completing wave 30 ends the expedition and clears all participant wallets and powers.
+Completing levels 1–29 awards 40 + 8 × level credits, in addition to hunting earnings. Completing level 30 ends the expedition and clears all participant wallets and powers.
 This is an initial playable balance pass. Automated completion proves progression
 and mechanics, not that the entire campaign's difficulty has been calibrated by humans.
 

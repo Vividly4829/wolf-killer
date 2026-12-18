@@ -2,7 +2,13 @@
 
 **[Download the Windows game](https://github.com/Vividly4829/wolf-killer/raw/refs/heads/main/releases/windows/WolfIsland-Windows-x64.zip)** — extract the ZIP and run **WolfIsland.exe**. No Godot installation is needed for this build. [Build details and checksums](releases/windows/README.md).
 
-## Split-screen performance — version 0.5.7
+## Island defense — version 0.5.8
+
+Survive three attacks on defense levels. A wolf that grabs you keeps biting until you or the wolf goes down. Hold F, left mouse or RT to stab. Teammates can kill the wolf to free you, and there is no longer a countdown to revive a downed teammate.
+
+Scripted tests, headless runs, QA mode and split-screen benchmarks store profiles in a unique directory under 'user://test-runs/' for each process. This includes controller profiles, backups and temporary saves. Run 'tests/test_save_isolation.gd' to check the isolation before running gameplay tests.
+
+## Split-screen performance
 
 [Watch all 29 firearms in motion](docs/media/Armory-0.5.6.mp4). The studio reel compresses reload times for comparison. In game, watch the coach gun hinge open, the revolver cylinder index and the lever cycle as the sights settle.
 
@@ -20,7 +26,7 @@ For high-refresh split screen, extract the archive and try **Play-4K-Split.cmd**
 
 The Horseman rides a seal bay with fitted tack. Both mounts now use rebuilt anatomy and foot placement that follows travel speed. [Watch both gaits](docs/media/Equines-0.4.1.mp4).
 
-**Install 0.5.7 on every PC before joining.** A rainbow unicorn can appear on levels 8–29. When it lowers its horn, move sideways. You have just under a second before it commits to an 18-metre charge. Groups of three or four hunters can encounter a pair from level 20 onward.
+**Install 0.5.8 on every PC before joining.** A rainbow unicorn can appear on levels 8–29. When it lowers its horn, move sideways. You have just under a second before it commits to an 18-metre charge. Groups of three or four hunters can encounter a pair from level 20 onward.
 
 [Watch the mobs in motion](docs/media/Wolf-Island-0.4.0-mobs.mp4) · [Blender sources](tools/blender/README.md) · [Performance and multiplayer checks](qa/realism/README.md)
 
@@ -71,7 +77,7 @@ See [co-op validation and play instructions](qa/holiday-coop/README.md).
 - Every death immediately removes **half the total power stacks, rounding loss up**, once per life. Paid and end-of-wave resurrection retain only the remainder.
 - Stacks diminish more gently: **100%, 75%, 56.25%, 42.19%…**. Reduction perks compound remaining costs, keeping resistance, reloads and stamina use above zero.
 - From wave 5, optional **Gringe armies of 6–12** arrive with a warning and a [Grieg melody from the 1888 score](assets/audio/GRINGE_SCORE.md). Sacrifice a wounded Gringe for **Stolen Momentum**, adding 10% sprint speed at the first stack.
-- Wave 30 adds a required **Headless Horseman with 2,400 HP** alongside its wolves, werewolves and trolls. The mounted boss warns for 1.4 seconds, then commits to a straight 10-metre gallop at 8 m/s. Sidestep and attack during recovery.
+- The third attack of level 30 brings the **Headless Horseman with 2,400 HP** and a randomized guard. The mounted boss warns for 1.4 seconds, then commits to a straight 10-metre gallop at 8 m/s. Sidestep and attack during recovery.
 - Angel/Santa batching cuts draw calls by **72%** in the fixed 48-flyer benchmark; collision-query allocations and repeated landing searches are reduced. See [performance checks](docs/flyer_performance.md).
 
 ## Navigation and enemy behavior review — version 0.2.4
@@ -109,7 +115,7 @@ See the [AI/navigation review and validation report](qa/ai-navigation-release/RE
 ## December 2026 update — version 0.2.0
 
 - Optional early encounters: **Sinterklaas and his Piet helpers**, **Santa in a flying reindeer sleigh**, and **zombie waves**. Warnings precede arrivals; Santa shouts “ho ho ho” and launches slow, dodgeable presents.
-- Wave 30 now requires **15 wolves, 5 werewolves and 10 trolls with 1,000 HP each**. The vampire is removed.
+- Missions requiring five or more kills after party scaling become three-wave island defenses. Solo defenses occur on levels 14, 19, 22, 23, 26, 28 and 30. You have 12 seconds to regroup between waves.
 - Completing wave 30 resets **every participating player's wallet to zero**. Ordinary wave completion preserves money; new runs and wipe retries reset money and powers (updated in 0.2.5). All 38 weapon purchase prices increase by 50%, rounded up; the free starting musket remains free.
 - The island uses the selected **timber lighthouse house remodel**, with its narrow west wing and glazed tower.
 - Clear, overcast, rain, mild snow and fog combine with day/night lighting and reduced enemy visibility. Weather is shared in co-op.
@@ -122,7 +128,7 @@ Roman legionary patrols can now roll as optional surprise encounters from **leve
 
 
 
-A native Godot 4 first-person survival game on the existing Bremnesvegen 96 / Hestavikholmen island model. Every wake rolls a season and hour: spring/summer greens, autumn foliage or winter ground, with changing daylight and night lighting. The 30-wave campaign mixes hunting, exploration and dangerous expeditions. Every fifth wave forces a reddish full-moon night with one to three werewolves. See [the campaign guide](CAMPAIGN.md). The wolves retain their individual builds and coats, with sharper fur shading. Animated smoke rises from the real chimney; the cabin has an animated wood-stove fire, warm flickering light and steaming coffee in the tower armory. No artwork, sounds or game assets from The Long Dark are included.
+A native Godot 4 first-person survival game on the existing Bremnesvegen 96 / Hestavikholmen island model. Every wake rolls a season and hour: spring/summer greens, autumn foliage or winter ground, with changing daylight and night lighting. The 30-level campaign mixes hunting, exploration and dangerous expeditions. Every fifth level forces a reddish full-moon night. See [the campaign guide](CAMPAIGN.md). The wolves retain their individual builds and coats, with sharper fur shading. Animated smoke rises from the real chimney; the cabin has an animated wood-stove fire, warm flickering light and steaming coffee in the tower armory. No artwork, sounds or game assets from The Long Dark are included.
 
 
 
@@ -171,7 +177,7 @@ The southern rock stub now crosses onto the mainland, creating a loop. The longe
 
 - The musket fires one powerful shot, then needs a **1.08-second reload**: pour powder, load a ball, ram it home, and cock the hammer. **Only reloading the musket stops walking, sprinting and new jumps**, while you can still look around. Other weapons allow movement during reloads. Switching weapons cancels an unfinished reload and restores movement. Every shot requires a fresh trigger press. Carried and stored copies both count toward the death penalty. Every new attempt begins with the musket.
 
-- Levels 1–3 require hunting one deer, two deer, then a water goose. Optional danger can now occur even in these opening hunts. Level 4 asks you to kill any two wolves, with at least six available across three independent groups. All eligible wolves are marked on the map; you choose which group to hunt. Co-op retains its extra-player quota scaling and also adds spare targets. Later missions follow the authored [30-wave campaign](CAMPAIGN.md), with a dangerous surprise chance rising from 25% on wave 1 to 85% on wave 30, including blood moons. Background packs are rolled separately. Wave 30 is the finale; there is a victory screen instead of endless automatic escalation.
+- Levels 1–3 require hunting one deer, two deer, then a water goose. Optional danger can now occur even in these opening hunts. Level 4 asks you to kill any two wolves, with at least six available across three independent groups. All eligible wolves are marked on the map; you choose which group to hunt. Co-op retains its extra-player quota scaling and also adds spare targets. Later missions follow the authored [30-wave campaign](CAMPAIGN.md), with a dangerous surprise chance rising from 25% on wave 1 to 85% at the top of the progression. Only ordinary missions roll surprise encounters and background packs. Wave 30 is the finale; there is a victory screen instead of endless automatic escalation.
 
 - New expeditions start with **0 credits and no powers for every hunter**. Explicit unlocked starting credits apply to all participants for that run. Each HUD shows its own wallet; defeating a wolf earns **25 credits**, saved immediately.
 
@@ -193,13 +199,15 @@ The pack acts as hungry, persistent predators. Wolves begin roaming and detect y
 
 
 
-Every wolf is an individual adult: **six natural coat families**, varied size and build, and its own health, movement, bite strength, boldness and senses. Traits are rolled once when it spawns. Rare, especially large adults are tougher and hit harder, with a modest agility tradeoff; coat color does not determine combat strength. Strength also affects mauling damage and how hard it is to escape a struggle. Calls vary in pitch. Models, hit areas and detached limbs match each animal's size.
+Every wolf is an individual adult: **six natural coat families**, varied size and build, and its own health, movement, bite strength, boldness and senses. Traits are rolled once when it spawns. Rare, especially large adults are tougher and hit harder, with a modest agility tradeoff; coat color does not determine combat strength. Strength also affects mauling damage and how many stabs it takes to kill the wolf. Calls vary in pitch. Models, hit areas and detached limbs match each animal's size.
 
 
 
 The pack's **alpha** is an experienced leader. It helps initiate approaches and nearby flanking, with a warning that carries farther. Leadership adds no health, size or damage bonus. Losing a leader can make nearby witnesses hesitate, back away or call before regrouping. Bolder wolves can stand their ground, and an attacker already mauling you remains dangerous. The response temporarily disrupts coordination rather than granting the entire pack a revenge damage boost; a surviving adult can later take over leadership. Aim at a visible wolf to identify its coat, size class and alpha status. Solid walls block identification. Alpha kills still earn 25 credits.
 
 
+
+Incoming waves start on connected land at least 20 metres beyond the main island and 40 metres from every hunter. The six-second warning names the crossing. If a hunter moves too close, the game checks the formation again and announces any change of crossing.
 
 Wolves first snarl and circle for at least four seconds on a close encounter before they can rush or bite. A distant alert cannot use up that warning. Wolves give positional barks, growls and long howls, approach from separate angles and take turns committing to short rushes. At most two rush at once, with staggered starts; the others keep approaching or flanking. Flanking positions adapt to visible movement and facing, without a synchronized orbit around the player or knowledge of hidden health and reload timers.
 
@@ -225,53 +233,53 @@ All designs predate 1890. Each has an original procedural model, distinct action
 
 | --- | --- | ---: | ---: | ---: |
 
-| Frontier Musket | 1777 | Free | 1 + 14 | 1.08 s |
+| Frontier Musket | 1777 | Free starter, 376 extra | 1 + 14 | 1.08 s |
 
-| Hammer Coach Gun | 1878 | 450 | 2 + 14 | 2.00 s |
+| Hammer Coach Gun | 1878 | 900 | 2 + 14 | 2.00 s |
 
-| Winchester 1873 | 1873 | 1,100 | 12 + 24 | 3.17 s |
+| Winchester 1873 | 1873 | 1,950 | 12 + 24 | 3.17 s |
 
-| Hunting Crossbow | c. 1650 | 120 | 1 + 12 | 5.5 s |
+| Hunting Crossbow | c. 1650 | 676 | 1 + 12 | 5.5 s |
 
-| Dueling Flintlock | c. 1790 | 90 | 1 + 12 | 2.40 s |
+| Dueling Flintlock | c. 1790 | 226 | 1 + 12 | 2.40 s |
 
-| Brass Blunderbuss | c. 1780 | 220 | 1 + 10 | 2.80 s |
+| Brass Blunderbuss | c. 1780 | 300 | 1 + 10 | 2.80 s |
 
-| Allen Pepperbox | 1837 | 200 | 6 + 18 | 4.67 s |
+| Allen Pepperbox | 1837 | 450 | 6 + 18 | 4.67 s |
 
-| Colt 1851 Navy | 1851 | 380 | 6 + 18 | 5.33 s |
+| Colt 1851 Navy | 1851 | 600 | 6 + 18 | 5.33 s |
 
-| Remington 1858 | 1858 | 530 | 6 + 18 | 4.67 s |
+| Remington 1858 | 1858 | 750 | 6 + 18 | 4.67 s |
 
-| LeMat Revolver | 1856 | 800 | 9 + 18 | 6.33 s |
+| LeMat Revolver | 1856 | 976 | 9 + 18 | 6.33 s |
 
-| Remington Derringer | 1866 | 150 | 2 + 12 | 1.60 s |
+| Remington Derringer | 1866 | 270 | 2 + 12 | 1.60 s |
 
-| Colt Single Action | 1873 | 700 | 6 + 18 | 3.00 s |
+| Colt Single Action | 1873 | 1,050 | 6 + 18 | 3.00 s |
 
-| Schofield Revolver | 1875 | 900 | 6 + 18 | 1.83 s |
+| Schofield Revolver | 1875 | 1,200 | 6 + 18 | 1.83 s |
 
-| Snider-Enfield | 1866 | 600 | 1 + 12 | 1.43 s |
+| Snider-Enfield | 1866 | 1,126 | 1 + 12 | 1.43 s |
 
-| Martini-Henry | 1871 | 850 | 1 + 12 | 1.27 s |
+| Martini-Henry | 1871 | 1,500 | 1 + 12 | 1.27 s |
 
-| Sharps 1874 | 1874 | 1,250 | 1 + 10 | 1.50 s |
+| Sharps 1874 | 1874 | 2,100 | 1 + 10 | 1.50 s |
 
-| Spencer Carbine | 1865 | 1,000 | 7 + 21 | 2.50 s |
+| Spencer Carbine | 1865 | 1,650 | 7 + 21 | 2.50 s |
 
-| Winchester 1887 | 1887 | 1,500 | 5 + 15 | 3.00 s |
+| Winchester 1887 | 1887 | 1,726 | 5 + 15 | 3.00 s |
 
-| Throwing knives | traditional | 8 | 3 + 0 | Ready; 0.22 s between throws |
+| Throwing knives | traditional | 106 | 3 + 0 | Ready; 0.22 s between throws |
 
-| Belt axe | traditional | 16 | 1 + 8 | 1.8 s |
+| Belt axe | traditional | 136 | 1 + 8 | 1.8 s |
 
-| Hunting spear | traditional | 24 | 1 + 0 | Ready; single throw |
+| Hunting spear | traditional | 76 | 1 + 0 | Ready; single throw |
 
-| Ash self bow | traditional | 35 | 1 + 16 | 2.6 s |
+| Ash self bow | traditional | 196 | 1 + 16 | 2.6 s |
 
-| Yew longbow | traditional | 75 | 1 + 16 | 2.6 s |
+| Yew longbow | traditional | 346 | 1 + 16 | 2.6 s |
 
-| Horn recurve bow | traditional | 110 | 1 + 16 | 2.6 s |
+| Horn recurve bow | traditional | 480 | 1 + 16 | 2.6 s |
 
 
 
@@ -297,7 +305,7 @@ Quick keys follow your **owned inventory order**, not the store's catalog number
 
 - Bites can cause bleeding, leg injuries, arm injuries and concussion. Bleeding continues inside shelter until treated. Leg injuries reduce movement and jumping; arm injuries make aim less steady and reloading slower; concussion briefly disturbs the view and gradually fades.
 
-- A wolf can grab you in a close struggle. **Hold F or the left mouse button** to fight it off; you cannot shoot or move normally while grabbed. A percentage and filling bar show escape progress for each hunter, including split-screen. Controller players hold **RT**. Breaking free briefly prevents another grab.
+- An ordinary wolf keeps biting until it dies or downs you. **Hold F, left mouse or RT to stab repeatedly** while pinned. The bar shows the wolf’s remaining health. A teammate can kill it to rescue you. Werewolves retain their break-free meter.
 
 - Press **B** to apply one of your two bandages. The 2.4-second action stops bleeding, but leaves other injuries. Store first aid costs 40 credits between missions; active expeditions allow coffee for HP, bandages for bleeding, or finishing the round for full recovery. Completing the wave restores everything during bed recovery.
 
@@ -357,7 +365,7 @@ Choose **HOST INTERNET** for one local hunter, or **2 LOCAL + ONLINE FRIENDS** f
 
 
 
-The host runs the animals and resolves shots. Friendly fire is enabled outdoors. Rewards are shared. The host starts in the original cabin; the second and third hunters spawn in two different neighboring buildings. Each hunter returns to their assigned building on every round. A fallen hunter waits while surviving teammates continue the objective. Completing the main objective revives and heals everyone for the next round. Only a total team wipe resets the shared run to level 1. Death removes half of that hunter’s weapon copies, preserving the starter. Survivors keep their weapons. Neighboring buildings remain accessible to wolves. Friendly-fire hits show a human bone X-ray with the bullet path, injured organs, placement multiplier and actual health lost. Host/join is intended for friends, not competitive anti-cheat play.
+The host runs the animals and resolves shots. Friendly fire is enabled outdoors. Rewards are shared. The host starts in the original cabin; the second and third hunters spawn in two different neighboring buildings. Each hunter returns to their assigned building on every round. A surviving teammate can revive a fallen hunter at any time for free. Move within 2.5 metres with a clear line of sight and press **E / controller Y** to restore 10 HP. Completing the main objective revives and heals everyone for the next round. Only a total team wipe resets the shared run to level 1. Death removes half of that hunter’s weapon copies, preserving the starter. Survivors keep their weapons. Neighboring buildings remain accessible to wolves. Friendly-fire hits show a human bone X-ray with the bullet path, injured organs, placement multiplier and actual health lost. Host/join is intended for friends, not competitive anti-cheat play.
 
 
 
@@ -685,7 +693,7 @@ Validation: `tests/test_combat_world_fx.gd`, `tests/test_hunting_combat_polish.g
 
 ## Weapon economy and field guide
 
-All 38 purchase prices were raised by 50% in version 0.2.0, rounded upward to whole credits. The spear now costs 38; the drum Luger costs 1,500. Prices weigh practical reach, accuracy, capacity, reload downtime, stealth and crowd control. The starter musket is still granted at the beginning of a run; extra copies cost 188.
+All 38 weapon prices have doubled. The hunting spear costs 76 credits and the drum Luger costs 3,000. Each player still starts with a free musket. Extra muskets cost 376 credits each.
 
 Budget fieldcraft and simple firearms cost 38–263 credits; quiet precision weapons and revolvers occupy the middle; repeaters, heavy precision rifles and dual weapons cost more. Recurring explosives cost 413 for a grenade and 638 for dynamite. The launcher costs 1,350 and the rechargeable aether musket 1,425.
 

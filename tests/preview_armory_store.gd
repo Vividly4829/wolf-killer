@@ -12,7 +12,7 @@ func _check(value: bool, reason: String) -> void:
 
 func _run() -> void:
 	var game := preload("res://scripts/main.gd").new()
-	var test_path := "user://armory_preview_%s.cfg" % Time.get_ticks_usec()
+	var test_path := preload("res://scripts/progress_store.gd").profile_path("user://armory_preview_%s.cfg" % Time.get_ticks_usec())
 	game.progress.save_path = test_path
 	root.add_child(game)
 	await process_frame

@@ -7,9 +7,9 @@ func check(ok: bool, label: String) -> void:
 	if not ok: failures += 1
 func run() -> void:
 	var catalog = preload("res://scripts/weapon_catalog.gd")
-	check(catalog.weapon(0).price == 188, "125-credit musket now costs188, rounded up")
-	check(catalog.weapon(1).price == 450, "300-credit coach gun now costs450")
-	check(catalog.weapon(33).price == 1500, "1000-credit drum Luger now costs1500")
+	check(catalog.weapon(0).price == 376, "Additional muskets cost 376 credits")
+	check(catalog.weapon(1).price == 900, "Coach gun costs 900 credits")
+	check(catalog.weapon(33).price == 3000, "Drum Luger costs 3000 credits")
 	var first = preload("res://scripts/main.gd").new()
 	first.progress.save_path = "user://economy_host_%d.cfg" % OS.get_process_id()
 	paths.append(first.progress.save_path)
@@ -54,9 +54,9 @@ func run() -> void:
 	host.set_mode("victory"); host.coop.finish_expedition_for_all()
 	host.start_run(); host.coop.award(25)
 	check(host.progress.money == 25, "Solo victory then restart earns rewards again")
-	host.progress.money = 449
+	host.progress.money = 899
 	check(not host.progress.buy(1, catalog.weapon(1).price), "Shop rejects balance below increased price")
-	host.progress.money = 450
+	host.progress.money = 900
 	check(host.progress.buy(1, catalog.weapon(1).price) and host.progress.money == 0, "Shop charges increased price exactly")
 	host.progress.money = 333; host._apply_health_damage(10000)
 	check(host.progress.money == 333, "Defeat preserves money; only full completion resets it")

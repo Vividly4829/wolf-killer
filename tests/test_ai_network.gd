@@ -105,7 +105,7 @@ func run_host() -> void:
 	var avatar=game.coop.avatars[peer]
 	avatar.position=ground; avatar.jump_height=0; avatar.is_climbing=false
 	game.coop.send_to(peer,"correct_position",[ground,false,0.0])
-	for reason in ["incapacitated","retreated"]:
+	for reason in ["killed","retreated"]:
 		var wolf=game.WolfScript.new()
 		wolf.configure(game,game.world.wolf_nav,1,11337)
 		game.add_child(wolf); game.wolves.append(wolf)
@@ -117,10 +117,12 @@ func run_host() -> void:
 		check(game.coop.begin_remote_maul(wolf,avatar),"authority starts a real remote maul before "+reason)
 		probe.rpc_id(peer,"command","maul_active_"+reason,{"id":wolf.get_instance_id()})
 		if not await wait_report("maul_active_"+reason): return
-		if reason=="incapacitated":
+		if reason=="killed":
 			wolf.health=wolf.max_health*.05; wolf.reaction.hold_incapacitated()
+			check(wolf.locked_bite(),"ordinary wolf stays attached even at low health")
+			wolf.damage(1000)
 		else: wolf.end_struggle(false)
-		check(not wolf.dead and wolf.behavior!="maul","living wolf leaves maul after "+reason)
+		check(wolf.behavior!="maul","wolf leaves maul after "+reason)
 		check(await wait_for(func():return avatar.mauling==0,12),"host clears stale remote maul lock after "+reason)
 		probe.rpc_id(peer,"command","maul_released_"+reason,{"id":wolf.get_instance_id()})
 		if not await wait_report("maul_released_"+reason): return
@@ -167,8 +169,11 @@ func run_guest() -> void:
 			check(await wait_for(func():return game.is_struggling(),12),"actual maul RPC starts the guest's struggle")
 			check(game.struggle_wolf==game.coop.replicas[request.data.id],"guest struggle targets the authoritative wolf replica")
 		elif str(request.stage).begins_with("maul_released_"):
-			check(await wait_for(func():return not game.is_struggling(),12),"living wolf "+str(request.stage).trim_prefix("maul_released_")+" reliably releases guest struggle")
-			check(game.coop.replicas.has(request.data.id) and not game.coop.replicas[request.data.id].dead,"release does not require killing or deleting the wolf")
+			check(await wait_for(func():return not game.is_struggling(),12),"wolf "+str(request.stage).trim_prefix("maul_released_")+" reliably releases guest struggle")
+			if request.stage=="maul_released_killed":
+				check(await wait_for(func(): return not game.coop.replicas.has(request.data.id) or game.coop.replicas[request.data.id].dead,12),"guest sees wolf death")
+			else:
+				check(game.coop.replicas.has(request.data.id) and not game.coop.replicas[request.data.id].dead,"forced retreat clears stale locks")
 		else:
 			match request.stage:
 				"discovery":

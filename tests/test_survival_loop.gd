@@ -27,7 +27,7 @@ func _initialize() -> void:
 func run_checks() -> void:
 	AudioServer.set_bus_mute(0, true)
 	seed(873)
-	test_path = "user://test_survival_%s_%s.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
+	test_path = preload("res://scripts/progress_store.gd").profile_path("user://test_survival_%s_%s.cfg" % [OS.get_process_id(), Time.get_ticks_usec()])
 	game = SurvivalGame.new()
 	game.progress = ProgressStore.new()
 	game.progress.save_path = test_path
@@ -121,16 +121,16 @@ func run_checks() -> void:
 	set_key(KEY_F, true)
 	for frame in 90:
 		await advance_frame(attacker, true)
-	check(game.health == paused_health and game.run_bites == paused_bites and game.struggle_tick == paused_tick and game.struggle_progress == 0.0 and game.player.concussion == paused_concussion, "Pause freezes mauling, bleed damage, injury recovery and escape progress")
+	check(game.health == paused_health and game.run_bites == paused_bites and game.struggle_tick == paused_tick and game.struggle_progress == 1.0 and game.player.concussion == paused_concussion, "Pause freezes mauling, bleed damage, injury recovery and escape progress")
 	set_key(KEY_ESCAPE, true)
 	set_key(KEY_ESCAPE, false)
 	var escape_frames := 0
-	while game.is_struggling() and game.is_playing() and escape_frames < 360:
+	while game.is_struggling() and game.is_playing() and escape_frames < 900:
 		await advance_frame(attacker, true)
 		escape_frames += 1
 	set_key(KEY_F, false)
-	check(game.is_playing() and not game.is_struggling() and escape_frames > 150, "Holding actual F escapes a live maul through sustained effort")
-	check(game.struggle_grace > 0.0 and game.player.weapon.visible and game.player.stamina < 100.0, "Escaping restores the gun, costs stamina and grants a brief release window")
+	check(game.is_playing() and not game.is_struggling() and attacker.dead and escape_frames > 0, "Holding F stabs until the wolf dies")
+	check(game.player.weapon.visible and game.player.stamina < 100.0, "Killing the wolf restores the gun and costs stamina")
 	check(game.run_bites > paused_bites and game.player.leg_injury > 0.0 and game.player.arm_injury > 0.0 and game.player.concussion > 0.0, "The maul accumulates bleeding, leg, arm and head injuries")
 	set_key(KEY_W, true)
 	for frame in 20:

@@ -12,7 +12,7 @@ func run() -> void:
 	var catalog=preload("res://scripts/campaign_catalog.gd")
 	for hunters in range(1,5):
 		var job: Dictionary=catalog.wave(30,hunters)
-		check(job.kill.get("headless_horseman",0)==1 and catalog.total(job)==31,"one required Horseman for %d hunters alongside existing finale"%hunters)
+		check(job.get("defense",false) and catalog.total(job)==3,"three-wave finale for %d hunters"%hunters)
 	var game=Fixtures.Game.new(); root.add_child(game)
 	barrier(game,Vector3(0,-.5,0),Vector3(200,1,200))
 	var boss=preload("res://scripts/headless_horseman.gd").new(); boss.game=game; game.add_child(boss)

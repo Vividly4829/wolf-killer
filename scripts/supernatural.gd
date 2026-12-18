@@ -36,7 +36,12 @@ func spawn_angel_batch(arrival: Dictionary,limit: int) -> void:
 		var angle:=float(arrival.angle)+(i-(quantity-1)*.5)*.10
 		var distance:=ANGEL_DISTANCE+floori(i/63.0)*4.0
 		var origin: Vector3=arrival.origin
-		var angel=spawn("angel",origin+Vector3(cos(angle)*distance,18,sin(angle)*distance))
+		var point:=origin+Vector3(cos(angle)*distance,18,sin(angle)*distance)
+		for attempt in 32:
+			if game.campaign.approach.allows(game,point): break
+			angle+=0.2
+			point=origin+Vector3(cos(angle)*distance,18,sin(angle)*distance)
+		var angel=spawn("angel",point)
 		angel.marked_peer=int(arrival.peer)
 	arrival.spawned=end
 

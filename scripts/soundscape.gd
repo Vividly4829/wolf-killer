@@ -21,8 +21,9 @@ const LOCAL_GUN_DB := -6.0
 
 const WOLF_HOWL = preload("res://assets/audio/wolf_howl_denali.mp3")
 var samples: Dictionary = {}
-var score: Array[AudioStreamPlayer] = []
-var tension := 0.0
+const Director=preload("res://scripts/adaptive_score.gd")
+var score:Director
+var shot_left:=0.
 var seasonal_duck := 0.0
 var voices: Array[AudioStreamPlayer] = []
 var voice_index: int = 0
@@ -114,16 +115,16 @@ func _ready() -> void:
 	add_child(wind)
 	if not silent:
 		wind.play()
-		for track in ["island_calm","island_tension"]:
-			var music := AudioStreamPlayer.new()
-			var stream := load("res://assets/audio/"+track+".wav") as AudioStreamWAV
-			stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			stream.loop_end = 32*22050
-			music.stream = stream
-			music.volume_db = -20 if score.is_empty() else -60
-			add_child(music)
-			score.append(music)
-			music.play()
+
+func start_score(game:Node) -> void:
+	if score or game.controller_device>=0:return
+	score=Director.new()
+	score.game=game
+	add_child(score)
+
+func reset_music() -> void:
+	shot_left=0.
+	if score:score.reset_encounter()
 
 func gun_sample(kind: String) -> AudioStream:
 	var variants: Array=Gunshots.SAMPLES[kind]
@@ -158,6 +159,7 @@ func play_flesh_hit() -> void:
 	voice.play()
 
 func play_weapon(kind: String) -> void:
+	shot_left=2.25
 	play(kind,LOCAL_GUN_DB if Gunshots.SAMPLES.has(kind) else -12.0)
 
 func play(kind: String, volume: float = -12.0) -> void:
@@ -353,16 +355,7 @@ func _synth(duration: float, frequency: float, noise_mix: float, decay: float) -
 
 func _process(delta: float) -> void:
 	maul_cooldown=maxf(0,maul_cooldown-delta)
-	if score.size()!=2: return
-	var game = get_parent()
-	var alert := false
-	for wolf in game.wolves:
-		if is_instance_valid(wolf) and wolf.alerted and not wolf.dead: alert = true; break
-	for threat in game.nodes_in_group("campaign_threats"):
-		if not threat.dead and threat.alerted and threat.position.distance_to(game.player.position)<45: alert=true
-	tension = move_toward(tension,1.0 if alert else 0.0,delta*.12)
-	score[0].volume_db = lerpf(-20,-28,tension)-seasonal_duck*8.0
-	score[1].volume_db = linear_to_db(lerpf(.001,.09,tension))-seasonal_duck*8.0
+	shot_left=maxf(0.,shot_left-delta)
 
 func play_angel_arrival() -> void:
 	if silent: return

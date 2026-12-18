@@ -136,7 +136,8 @@ func _physics_process(delta: float) -> void:
 			if state_left<=0: flight_state="orbit"
 		_:
 			target=choose_target()
-			var center: Vector3=target.position if is_instance_valid(target) else home
+			memory_left=maxf(0,memory_left-delta)
+			var center: Vector3=target.position if is_instance_valid(target) else (memory if memory_left>0 else home)
 			var angle:=flight_phase*.6+float(flock_slot)*TAU/6
 			var destination:=center+Vector3(cos(angle)*(7+flock_slot%3),5.5+flock_slot%3*.8,sin(angle)*(7+flock_slot%3))
 			var direction:=destination-position

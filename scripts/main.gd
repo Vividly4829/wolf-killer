@@ -186,6 +186,7 @@ func _ready() -> void:
 	menu_camera.current = true
 	sounds = SoundScript.new()
 	add_child(sounds)
+	if not sounds.silent:sounds.start_score(self)
 	coop = preload("res://scripts/coop_session.gd").new()
 	coop.game = self
 	add_child(coop)
@@ -386,6 +387,7 @@ func start_run(sandbox: bool = false, use_menu_settings: bool = false, resumed_l
 		coop.send_to(1,"restart_run",[])
 		return
 	set_meta("resuming_run",resumed_level>0)
+	sounds.reset_music()
 	coop.reset_round_earnings()
 	combat_fx.shots.clear()
 	restore_campaign()
@@ -531,7 +533,7 @@ func _spawn_wolf() -> void:
 	_add_wolf_at(spawn)
 
 func _wolf_spawn_clear(point: Vector3) -> bool:
-	if world.is_safe_position(point):
+	if world.is_safe_position(point) or not campaign.approach.allows(self,point):
 		return false
 	for other: Node3D in wolves:
 		if Vector2(point.x - other.position.x, point.z - other.position.z).length_squared() < WOLF_SPAWN_SPACING * WOLF_SPAWN_SPACING:
@@ -651,16 +653,17 @@ func wolf_defeated(wolf: Node3D) -> void:
 
 
 func begin_rest() -> void:
-	var expired_down: bool=coop.active and health<=0 and coop.revive_seconds_left(coop.peer_id())<=0
+	coop.downed.erase(coop.peer_id())
 	player.cabin_exited=false
+	sounds.reset_music()
 	coop.reset_round_earnings()
 	if not coop.client(): world.houses.reroll()
 	world.weather.wake(level)
 	end_wolf_struggle(false)
 	_clear_projectiles()
 	affliction.psychedelic = false
-	health = 0.0 if expired_down else maximum_health()
-	if not expired_down: weapon_loss_applied=false
+	health = maximum_health()
+	weapon_loss_applied=false
 	player.clear_injuries()
 	_replenish_ammunition()
 	reload_left = 0.0
@@ -1109,7 +1112,10 @@ func start_wolf_struggle(wolf: Node3D) -> bool:
 		return false
 	if guardians and not coop.client() and guardians.occupied(1)>=0: guardians.dismount(guardians.cats[guardians.occupied(1)])
 	struggle_wolf = wolf
-	struggle_progress = 0.0
+	if not wolf.werewolf and not coop.client():
+		wolf.hunted_hunter=player
+		wolf._enter_state("maul",99.0)
+	struggle_progress = 0.0 if wolf.werewolf else wolf.health/wolf.max_health
 	stab_left=0
 	struggle_tick = wolf.get_maul_interval()
 	reload_left = 0.0
@@ -1121,7 +1127,17 @@ func start_wolf_struggle(wolf: Node3D) -> bool:
 	player.weapon.visible = false
 	sounds.play_at("bark", wolf.position, -3, float(wolf.profile.voice_pitch))
 	receive_wolf_bite(8.0 * float(wolf.bite_damage) / 14.0, wolf.position,wolf.werewolf)
-	return is_playing()
+	return is_playing() and is_struggling()
+
+func struggle_stab_damage(wolf: Node3D,peer: int=0) -> float:
+	var bonus: float=1.0 if wolf.werewolf else rituals.factor("struggle",peer)
+	return (10.0+rituals.flat_damage(peer))*bonus
+
+func struggle_prompt(compact:=false) -> String:
+	var control: String="RT" if controller_device>=0 else ("F / LMB" if compact else "F OR LEFT MOUSE")
+	if struggle_wolf.werewolf:
+		return "HOLD %s · BREAK FREE %d%%"%[control,roundi(struggle_progress*100)]
+	return "HOLD %s TO STAB%sWOLF %d HP"%[control," · " if compact else "\n",ceili(struggle_wolf.health)]
 
 func _update_struggle(delta: float) -> void:
 	if not is_struggling():
@@ -1134,13 +1150,15 @@ func _update_struggle(delta: float) -> void:
 		if coop.client(): coop.send_to(1,"struggle_stab",[])
 		else:
 			var victim:=struggle_wolf
-			victim.damage(10+rituals.flat_damage())
+			victim.damage(struggle_stab_damage(victim))
 			gore.blood_burst(victim.position+Vector3.UP*.8,-player.camera.global_basis.z,.45)
 		if not is_struggling(): return
-	if fighting:
+	if fighting: player.stamina = maxf(0.0, player.stamina - delta * 17.0)
+	if not struggle_wolf.werewolf:
+		struggle_progress=clampf(struggle_wolf.health/struggle_wolf.max_health,0.0,1.0)
+	elif fighting:
 		var resistance: float = struggle_wolf.get_struggle_resistance()
 		struggle_progress = minf(1.0, struggle_progress + delta * 0.29 * rituals.factor("struggle") / ((1.0 + player.arm_injury * 0.25) * resistance))
-		player.stamina = maxf(0.0, player.stamina - delta * 17.0)
 	else:
 		struggle_progress = maxf(0.0, struggle_progress - delta * 0.06)
 	struggle_tick -= delta
@@ -1148,7 +1166,7 @@ func _update_struggle(delta: float) -> void:
 		struggle_tick += struggle_wolf.get_maul_interval()
 		receive_wolf_bite(5.5 * float(struggle_wolf.bite_damage) / 14.0, struggle_wolf.position,struggle_wolf.werewolf)
 
-	if is_struggling() and struggle_progress >= 1.0:
+	if is_struggling() and struggle_wolf.werewolf and struggle_progress >= 1.0:
 		end_wolf_struggle(true)
 		show_notice("You shook it loose. Move! [ B ] bandage bleeding.", 4)
 

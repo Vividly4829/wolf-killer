@@ -50,7 +50,7 @@ func run() -> void:
 	check(catalog.WEAPONS.size()==24,"24 weapons including six field weapons")
 	for i in range(18,24):
 		var weapon: Dictionary = catalog.weapon(i)
-		check(weapon.price<=110 and weapon.projectile_speed>0 and weapon.damage<=38 and weapon.vital_bonus>2,"Cheap arcing precision weapon: "+weapon.name)
+		check(weapon.price==[106,136,76,196,346,480][i-18] and weapon.projectile_speed>0 and weapon.damage<=38 and weapon.vital_bonus>2,"Cheap arcing precision weapon: "+weapon.name)
 		var model: Dictionary = preload("res://scripts/weapon_model_builder.gd").new().build(i)
 		check(model.triangles>20,"Dedicated model: "+weapon.name)
 		model.root.free()

@@ -75,7 +75,7 @@ func run_preview() -> void:
 	root.content_scale_size=Vector2i(1280,720)
 	var game:=PreviewGame.new()
 	root.add_child(game)
-	var save_path: String="user://armory_preview_%s.cfg"%OS.get_process_id()
+	var save_path: String=preload("res://scripts/progress_store.gd").profile_path("user://armory_preview_%s.cfg"%OS.get_process_id())
 	game.progress.save_path=save_path
 	game.start_run()
 	game.dialogue_left=0.0

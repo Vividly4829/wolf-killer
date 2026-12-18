@@ -13,7 +13,9 @@ var prior_vsync:=-1
 func _exit_tree() -> void:
 	if prior_vsync>0:
 		DisplayServer.window_set_vsync_mode(prior_vsync)
-var secondary_save_path := "user://progress_local_controller.cfg"
+const Profiles=preload("res://scripts/progress_store.gd")
+var secondary_save_path := Profiles.profile_path("user://progress_local_controller.cfg"):
+	set(value): secondary_save_path=Profiles.profile_path(value)
 const HUD_SIZE := Vector2i(1280,360)
 var player_count := 2
 var devices: Array[int] = []
@@ -86,8 +88,6 @@ func launch(original: Node,count: int = 2,resume: bool = false,host_online: bool
 		var canvas:=CanvasLayer.new(); game.add_child(canvas)
 		var compact=load("res://scripts/split_hud.gd").new(); compact.game=game; compact.tick=.05*index/player_count; canvas.add_child(compact)
 		game.shot_review.reparent(compact); game.shot_review.scale=Vector2.ONE*.65; game.shot_review.position=Vector2(1005,125)
-		if index>0:
-			for track in game.sounds.score: track.stop()
 	var peers: Array = games.map(func(game): return game.coop)
 	for index in player_count: games[index].coop.setup_local(peers,index+1)
 	for index in range(1,player_count):

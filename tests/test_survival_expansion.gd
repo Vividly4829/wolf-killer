@@ -117,16 +117,15 @@ func run() -> void:
 			await create_timer(.3).timeout
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png("res://qa/survival-expansion/curse_%d.png"%wave)
-		check(game.sounds.score.size()==2 and game.sounds.score[0].playing and game.sounds.score[1].playing,"Both original ambient music layers play")
-		game.level = 1
-		game._add_wolf_at(game.world.exterior_rally_point+Vector3(10,0,0))
-		game.wolves.back().set_physics_process(false)
-		game.wolves.back().alerted = true
-		for step in 80: game.sounds._process(.1)
-		check(game.sounds.tension>.9,"Pack alert smoothly raises the tension layer")
-		game.wolves.back().alerted = false
-		for step in 90: game.sounds._process(.1)
-		check(game.sounds.tension<.05,"Music settles again when the pack calms")
+		var music=game.sounds.score
+		var moods=preload("res://scripts/adaptive_score.gd").Mood
+		check(music.decks.size()==2 and music.decks[music._active].playing,"Orchestral score plays a cue")
+		music.update_mood(moods.BATTLE,.2)
+		music._process(.6)
+		check(music.mood==moods.BATTLE and music.decks[music._active].playing,"Combat brings in the battle cue")
+		music.update_mood(moods.HUNT,10.)
+		music._process(3.)
+		check(music.mood==moods.HUNT and music.decks.filter(func(d):return d.playing).size()==1,"Music settles to one exploration cue")
 	for suffix in ["",".bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(game.progress.save_path+suffix))
 	game.queue_free()
 	await process_frame

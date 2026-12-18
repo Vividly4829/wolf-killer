@@ -2,6 +2,7 @@ extends RefCounted
 ## Thirty authored jobs; only the director knows the rolled complication.
 ## hunt = hunter kills, kill = eliminate threats. Search fields remain zero
 ## for compatibility with shared mission snapshots; there are no finding objectives.
+const DEFENSE_WAVES := 3
 static var cache: Dictionary = {}
 static func wave(number: int, hunters: int = 1) -> Dictionary:
 	var cache_key:=number*5+clampi(hunters,1,4)
@@ -55,10 +56,21 @@ static func wave(number: int, hunters: int = 1) -> Dictionary:
 		if int(job.raiders)>0:
 			job.raiders += hunters-1
 			if job.kill.has("raider"): job.kill.raider += hunters-1
+	# Classify the actual quota for this party, excluding optional enemies.
+	if number==30 or total(job)>=5:
+		job["defense"]=true
+		job.title="The Headless Siege" if number==30 else "Island Defense"
+		job.hunt.clear()
+		job.kill.clear()
+		job.wolves=0
+		job.bosses=0
+		job.raiders=0
+		job.events=[]
 	cache[cache_key]=job.duplicate(true)
 	return job
 
 static func total(job: Dictionary) -> int:
+	if job.get("defense",false): return DEFENSE_WAVES
 	var count := int(job.sites)+int(job.search)
 	for n in job.hunt.values(): count+=int(n)
 	for n in job.kill.values(): count+=int(n)

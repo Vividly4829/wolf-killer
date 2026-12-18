@@ -19,13 +19,12 @@ func run() -> void:
 	check(host.progress.money==1750 and guest.progress.money==2500,"different saved wallets survive split-screen launch")
 	guest.progress.owned.assign([0,15,37]); guest.progress.stowed.assign([15]); guest.current_weapon=37
 	guest._apply_health_damage(10000)
-	check(host.coop.revive_seconds_left(2)>59,"Downed teammate starts a sixty-second rescue window")
-	host.coop.clock+=60
-	check(host.coop.revive_seconds_left(2)==0 and not host.coop.revive_teammate(1,2),"Free teammate rescue expires at sixty seconds")
+	check(host.coop.downed.has(2),"Host records downed teammate")
+	host.coop.clock+=3600
 	host.coop.receive_local("report_down",[host.coop.generation,guest.coop.revive_revision],2)
-	check(host.coop.revive_seconds_left(2)==0,"Repeated down report does not extend the rescue window")
+	check(host.coop.downed.has(2),"Repeated down report leaves rescue available")
 	host.coop._process(.2)
-	check(guest.coop.revive_seconds_left(2)==0,"Expired rescue window reaches the downed client")
+	check(guest.coop.downed.has(2),"Downed state persists on the guest after one hour")
 	guest.paid_revive()
 	check(guest.health==10 and guest.progress.money==1500 and host.coop.avatars[2].health==10,"guest pays own wallet and host confirms revive")
 	check(host.progress.money==1750,"guest revive never charges host")
@@ -55,8 +54,8 @@ func run() -> void:
 	second.load_progress(); check(second.money==500 and second.resume_level==8 and second.resume_players==2,"guest wallet and checkpoint persist independently")
 	host.coop.clock+=61
 	host.level=9; host.begin_rest(); host.coop._process(.2)
-	check(guest.health==0 and host.coop.avatars[2].health==0 and guest.mode=="waiting","Round recovery cannot bypass an expired rescue deadline")
-	check(not host.coop.revive_teammate(1,2),"Expired teammate still requires payment after the round changes")
+	check(guest.health==guest.maximum_health() and host.coop.avatars[2].health>0 and guest.mode=="resting","Round recovery heals a teammate down longer than a minute")
+	check(not host.coop.downed.has(2) and not guest.coop.downed.has(2) and guest.progress.money==funds,"Round recovery clears downed state without payment")
 	if "--capture" in OS.get_cmdline_user_args():
 		await process_frame; await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://qa/paid-revive-split.png")

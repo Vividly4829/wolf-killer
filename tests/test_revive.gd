@@ -21,8 +21,8 @@ func run() -> void:
  guest.player.bleeding_rate=1; guest.player.leg_injury=.5
  guest._apply_health_damage(10000,false)
  check(guest.mode=="waiting" and host.coop.avatars[2].health==0,"guest down reaches host without ending live teammate run")
- host.coop.clock+=59.5
- check(host.coop.revive_seconds_left(2)>0 and host.coop.revive_seconds_left(2)<1,"teammate remains rescuable just before sixty seconds")
+ host.coop.clock+=3600
+ check(host.coop.downed.has(2),"teammate remains rescuable after an hour")
  await physics_frame; await physics_frame
  check(host.coop.revive_target()==2 and "REVIVE" in host.interaction_prompt(),"nearby downed teammate has revive prompt")
  host.interact_shop()
@@ -36,6 +36,8 @@ func run() -> void:
  check(not host.coop.revive_teammate(1,2),"living teammate cannot be revived twice")
  host._apply_health_damage(10000,false); guest.coop.avatars[1].health=0
  check(host.mode=="waiting","host can wait while guest survives")
+ host.coop.clock+=3600
+ guest.coop.clock+=3600
  guest.interact_shop()
  check(host.health==10 and host.mode=="playing","P2 revives P1 through authority request")
  guest._apply_health_damage(10000,false)

@@ -9,7 +9,7 @@ func run() -> void:
 	for kind in ["sinterklaas","santa","zombies"]:
 		check(Director.encounter_choices(1).has(kind),kind+" can occur in opening hunt")
 	var finale: Dictionary=preload("res://scripts/campaign_catalog.gd").wave(30,4)
-	check(finale.kill.get("troll")==10 and not finale.kill.has("vampire"),"finale requires exactly ten trolls even for four players")
+	check(finale.get("defense",false) and finale.kill.is_empty(),"finale replaces fixed kill quota")
 	var game=preload("res://scripts/main.gd").new()
 	game.progress.transient=true; root.add_child(game); game.start_run()
 	game.set_process(false); game.player.set_physics_process(false); game.campaign.set_process(false)

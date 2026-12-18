@@ -16,6 +16,8 @@ var last_event := "none"
 var event_at := 90.0
 var warned := false
 var event_started := false
+var defense := preload("res://scripts/island_defense.gd").new()
+var approach := preload("res://scripts/wave_approach.gd").new()
 var event_origin := Vector3.ZERO
 var fever := false
 var weather_effect := ""
@@ -35,6 +37,9 @@ func _ready() -> void: rng.randomize()
 func reset() -> void:
 	clear_round(); last_event="none"; finished=false; rng.randomize()
 func clear_round() -> void:
+	defense.reset()
+	approach.reserved.clear()
+	approach.slots.clear()
 	running=false
 	for bolt in game.nodes_in_group("enemy_bolts"): bolt.queue_free()
 	for item in items:
@@ -62,6 +67,10 @@ func begin() -> void:
 	for key in job.kill: done["kill_"+key]=0
 	done.sites=0; done.search=0
 	game.wave_total=Catalog.total(job); game.wave_kills=0; game.pending_spawns=0
+	event="none"
+	if job.get("defense",false):
+		defense.prepare(self)
+		return
 	game._spawn_wildlife()
 	if game.level in [6,7,13,17,24,29]:
 		for animal in game.nodes_in_group("wildlife"):
@@ -82,26 +91,32 @@ func begin() -> void:
 	var pack_centers: Array[Vector3]=[]
 	for i in groups:
 		var count: int = int(job.wolves)/groups + (1 if i<int(job.wolves)%groups else 0)
-		var center:=random_point(35)
-		if game.level==4:
+		if count==0: continue
+		var center:=encounter_point()
+		if not pack_centers.is_empty():
 			# Several small groups offer a choice of hunting grounds, not one mob.
-			for attempt in 32:
+			for attempt in 8:
 				if pack_centers.all(func(p): return p.distance_to(center)>=40): break
-				center=random_point(35)
+				center=encounter_point()
 		pack_centers.append(center)
 		if count>0 and game.level>10 and game.level!=30: count=maxi(count,Catalog.pack_size(game.level,rng))
 		spawn_pack(count,center,job.kill.has("wolf"))
 	for i in int(job.bosses):
-		spawn_wolf(random_point(45),true,true,100+i)
+		spawn_wolf(approach.take(encounter_point()),true,true,100+i,true)
 	for i in int(job.kill.get("bear",0)):
-		var bear=spawn_threat("bear",site(0)+Vector3(4,0,4) if game.level==27 else random_point(40),true)
+		var center: Vector3=approach.choose(game,rng,site(0)) if game.level==27 else encounter_point()
+		var bear=spawn_threat("bear",center,true,true)
 		if game.level==16:
 			bear.health=210; bear.wounded=true
 			var route=preload("res://scripts/animal_route.gd").plan(game.world.wolf_nav,site(0),bear.position)
 			for p in route: game.gore.blood_pool(p,.12)
-	for i in int(job.kill.get("troll",0)): spawn_threat("troll",random_point(65),true)
-	for i in int(job.kill.get("headless_horseman",0)): spawn_threat("headless_horseman",random_point(65),true)
-	for i in int(job.raiders): spawn_threat("raider",site(0)+Vector3((i%3-1)*4,0,(i/3)*4),job.kill.has("raider"))
+	for i in int(job.kill.get("troll",0)): spawn_threat("troll",encounter_point(),true,true)
+	for i in int(job.kill.get("headless_horseman",0)):
+		advance(spawn_threat("headless_horseman",encounter_point(),true,true))
+	if int(job.raiders)>0:
+		var camp:=approach.choose(game,rng,site(0))
+		for i in int(job.raiders):
+			spawn_threat("raider",camp+Vector3((i%3-1)*4,0,(i/3)*4),job.kill.has("raider"),true)
 	if game.level==21:
 		for animal in game.nodes_in_group("wildlife"):
 			if animal.is_queued_for_deletion(): continue
@@ -145,18 +160,20 @@ static func polar_bear_patrol_size(level: int,players: int) -> int:
 	return mini(3,1+(1 if level>=24 else 0)+(1 if players>=3 else 0))
 
 func encounter_point() -> Vector3:
-	var nav=game.world.wolf_nav
-	var best:=random_point(35)
-	var score:=INF
-	for attempt in 90:
-		var p: Vector3=nav.point(nav.reachable[rng.randi_range(0,nav.reachable.size()-1)])
-		var distance:=p.distance_to(game.player.position)
-		if distance<30 or distance>85 or not distant_from_hunters(p,30) or game.world.is_safe_position(p): continue
-		var sight:=PhysicsRayQueryParameters3D.create(game.player.camera.global_position,p+Vector3.UP,1)
-		var visible: bool=game.get_world_3d().direct_space_state.intersect_ray(sight).is_empty() and -game.player.camera.global_basis.z.dot((p-game.player.camera.global_position).normalized())>.4
-		var cost:=absf(distance-48)+(100 if visible else 0)
-		if cost<score: best=p; score=cost
-	return best
+	return approach.choose(game,rng)
+
+func advance(actor) -> void:
+	var goal: Vector3=game.world.exterior_rally_point
+	var distance:=INF
+	for candidate in [game.player]+game.coop.avatars.values():
+		if not actor.combat_target_valid(candidate): continue
+		var d: float=actor.position.distance_squared_to(candidate.position)
+		if d<distance:
+			distance=d
+			goal=candidate.position
+	actor.hear(goal)
+	actor.memory_left=maxf(actor.memory_left,90.0)
+
 func site(index: int) -> Vector3:
 	return selected_houses[index%selected_houses.size()] if not selected_houses.is_empty() else random_point(30)
 func place_waterbird(animal: Node3D) -> void:
@@ -187,24 +204,26 @@ func random_point(minimum: float = 30) -> Vector3:
 		if distance>best: best=distance; fallback=p
 		if distance>=minimum: return p
 	return fallback
-func spawn_wolf(p: Vector3,boss: bool,mission: bool,pack_id: int) -> Node3D:
+func spawn_wolf(p: Vector3,boss: bool,mission: bool,pack_id: int,exact:=false) -> Node3D:
 	var wolf=game.WolfScript.new()
 	wolf.set_meta("campaign_pack",pack_id)
 	# Any ordinary wolf can satisfy the introductory cull, including a surprise
 	# arrival. Eligibility never increases the number of kills required.
 	wolf.set_meta("mission",mission or (not boss and job.kill.has("wolf")))
 	wolf.configure(game,game.world.wolf_nav,mini(game.level,12),rng.randi())
-	game.add_child(wolf); wolf.position=reachable(p)
+	game.add_child(wolf); wolf.position=p if exact else reachable(p)
 	if boss: wolf.make_werewolf()
 	game.wolves.append(wolf)
 	return wolf
 func spawn_pack(count: int,center: Vector3,mission: bool) -> void:
 	pack_serial+=1
 	var remaining:=maxi(0,Catalog.wolf_budget(game.level,1+game.coop.avatars.size())-round_wolves_spawned)
+	if approach.slots.size()<mini(count,remaining):
+		center=approach.choose(game,rng,center)
 	for i in mini(count,remaining):
-		spawn_wolf(center+Vector3(rng.randf_range(-6,6),0,rng.randf_range(-6,6)),false,mission,pack_serial)
+		spawn_wolf(approach.take(center+Vector3(rng.randf_range(-6,6),0,rng.randf_range(-6,6))),false,mission,pack_serial,true)
 		round_wolves_spawned+=1
-func spawn_threat(species: String,p: Vector3,mission: bool) -> Node3D:
+func spawn_threat(species: String,p: Vector3,mission: bool,wave:=false) -> Node3D:
 	var actor: Node3D
 	match species:
 		"unicorn": actor=preload("res://scripts/unicorn.gd").new()
@@ -219,7 +238,7 @@ func spawn_threat(species: String,p: Vector3,mission: bool) -> Node3D:
 			const Seasonal = preload("res://scripts/seasonal_enemy.gd")
 			actor=Seasonal.new() if species in Seasonal.SPECIES else Threat.new()
 	actor.game=game; actor.species=species; actor.set_meta("mission",mission)
-	game.add_child(actor); actor.position=reachable(p); actor.home=actor.position
+	game.add_child(actor); actor.position=approach.take(p) if wave else reachable(p); actor.home=actor.position
 	if species=="santa" and not actor.place_in_clear_air(actor.position+Vector3.UP*13.0):
 		actor.set_physics_process(false); actor.hide(); actor.queue_free()
 	if species=="crow" and not actor.place_in_clear_air(actor.position):
@@ -261,6 +280,8 @@ func job_ready() -> bool:
 	return running and game.wave_kills>=game.wave_total
 func objective_text() -> String:
 	var data: Dictionary=job if running else preview()
+	if data.get("defense",false):
+		return defense.status() if running else "Defend the island / %d waves"%Catalog.DEFENSE_WAVES
 	var parts: Array[String]=[]
 	for key in data.hunt: parts.append("Hunt %s %d/%d" %[key,int(done.get("hunt_"+key,0)),data.hunt[key]])
 	for key in data.kill:
@@ -321,6 +342,9 @@ func _process(delta: float) -> void:
 	if is_instance_valid(rain): rain.emitting=running and not game.is_player_safe()
 	if not running or game.coop.client() or not game.is_playing(): return
 	elapsed+=delta
+	if job.get("defense",false):
+		defense.tick(self,delta)
+		return
 	if event!="none" and not event_started:
 		var armed := elapsed>=event_at or (shots>=2 and elapsed>8)
 		if event in ["carcass_pack","bear_claim","scent_pack"]: armed=armed and (last_carcass!=Vector3.ZERO or elapsed>180)
@@ -329,13 +353,14 @@ func _process(delta: float) -> void:
 	repair_timer-=delta
 	if repair_timer<=0: repair_timer=12; ensure_huntable()
 func warn_event() -> void:
+	approach.reserved.clear()
 	warned=true; event_at=elapsed; event_origin=encounter_point()
 	var cues={"creepers":"Green shapes creep through the trees. When they hiss, run or find solid cover.","pumpkins":"Lantern faces glow between the trees. Two pumpkin men approach; sidestep their charge.","crows":"A chorus of caws! Red-eyed crows circle overhead. Watch their wings before each dive.","sinterklaas":"Bells and boots! Sinterklaas and his Piet helpers are approaching.","santa":"Ho ho ho! A flying sleigh approaches. Watch for slow falling presents.","zombies":"Groans drift through the trees. A wave of zombies is approaching.","confederates":"Four grey-coated soldiers are moving through the woods.","nazis":"An enemy patrol is approaching. Four soldiers; find cover.","wererabbit":"Something heavy bounds through the undergrowth. Those are not ordinary rabbits.","musketeers":"Boots march in time. A line of shakos and musket barrels emerges from the trees.","legionaries":"Metal rattles beyond the trees. A line of red shields approaches.","werewolf":"A harsh, unnatural roar echoes through the trees.","wolves":"A distant howl. Something is moving beyond the trees.","carcass_pack":"Wolves are calling near the hunting grounds.","scent_pack":"Howls drift along your trail. Wolves are following the hunt.","migration":"Answering howls: the packs are moving.","crossfire":"Gunfire has drawn distant howls.","patrol":"Bootsteps and voices carry from another shore.","scout":"A returning scout whistles in the distance.","pursuit":"Shouts behind you. The camp has noticed the theft.","bear":"Heavy tracks and disturbed brush near the cabins.","bear_claim":"A low bellow carries from the carcass trail.","fog":"Mist is rolling in from the water.","rain":"Dark clouds gather. Rain is coming.","wind":"The wind is rising across the water.","fever":"A chill and a cough. You may be developing a fever."}
 	cues["gringes"]="Crooked bells and marching boots! A Gringe army approaches with stolen gifts. Watch for raised arms, then dodge their swings."
 	cues["unicorns"]="Rainbow manes flash through the trees. A unicorn patrol is charging! Watch for a lowered horn, then dodge sideways."
 	cues["snowmen"]="Snowman army incoming! When they raise their mittens, sidestep the snowballs or duck behind cover."
 	cues["armoured_polar_bears"]="Heavy steel rattles in the trees. Armoured polar bears approach! Aim for their exposed heads, legs or rear; heavy penetrating rounds weaken the plates."
-	announce(cues.get(event,"Something moves in the distance."))
+	announce(approach.crossing+" / "+cues.get(event,"Something moves in the distance."))
 	if event in ["wolves","carcass_pack","scent_pack","migration","crossfire"]:
 		game.sounds.play_at("howl",event_origin,-8)
 		if game.coop.active: game.coop.broadcast_voice("howl",event_origin,-8,1.0)
@@ -349,64 +374,67 @@ func announce(text: String) -> void:
 func launch_event() -> void:
 	event_started=true
 	# Recheck distance after the warning in case a player approached the clue.
-	if not distant_from_hunters(event_origin,30): event_origin=encounter_point()
+	var previous: String=approach.crossing
+	event_origin=approach.choose(game,rng,event_origin)
+	if not event_origin.is_finite(): return
+	if previous!="" and previous!=approach.crossing: announce("Incoming / "+approach.crossing)
 	match event:
 		"unicorns":
 			if game.level<8 or game.level>=30: return
 			for i in (2 if game.level>=20 and game.coop.avatars.size()>=2 else 1):
-				var unicorn=spawn_threat("unicorn",event_origin+Vector3(i*5,0,i*3),false)
-				unicorn.cooldown=2.2+i*1.5; unicorn.hear(game.player.position)
+				var unicorn=spawn_threat("unicorn",event_origin+Vector3(i*5,0,i*3),false,true)
+				unicorn.cooldown=2.2+i*1.5; advance(unicorn)
 		"snowmen":
 			if game.level<2 or game.level>=30: return
 			for i in snowman_army_size(game.level,1+game.coop.avatars.size()):
 				var offset:=Vector3((i%3-1)*3.2,0,(i/3)*2.8)
-				var snowman=spawn_threat("snowman",event_origin+offset,false)
+				var snowman=spawn_threat("snowman",event_origin+offset,false,true)
 				snowman.army_slot=i
-				snowman.march()
+				advance(snowman)
 		"armoured_polar_bears":
 			if game.level<18 or game.level==30: return
 			for i in polar_bear_patrol_size(game.level,1+game.coop.avatars.size()):
-				var polar=spawn_threat("armoured_polar_bear",event_origin+Vector3(i*5,0,i*2),false)
+				var polar=spawn_threat("armoured_polar_bear",event_origin+Vector3(i*5,0,i*2),false,true)
 				polar.flank_rank=[0,1,-1][i%3]
-				polar.cooldown=3.0+i; polar.hear(game.player.position)
+				polar.cooldown=3.0+i; advance(polar)
 		"gringes":
 			if game.level<5: return
 			pack_serial+=1
 			for i in gringe_army_size(game.level,1+game.coop.avatars.size()):
-				var gringe=spawn_threat("gringe",event_origin+Vector3((i%3-1)*3,0,(i/3)*3),false)
+				var gringe=spawn_threat("gringe",event_origin+Vector3((i%3-1)*3,0,(i/3)*3),false,true)
 				gringe.army_id=pack_serial; gringe.army_slot=i; gringe.cooldown=3.5+i*.28
-				gringe.hear(game.player.position)
+				advance(gringe)
 		"creepers":
 			if game.level<4: return
 			for i in 2:
-				var creeper=spawn_threat("creeper",event_origin+Vector3(i*4,0,0),false)
+				var creeper=spawn_threat("creeper",event_origin+Vector3(i*4,0,0),false,true)
 				creeper.cooldown=3.5+i*1.5
-				creeper.hear(game.player.position)
+				advance(creeper)
 		"pumpkins":
 			if game.level<3: return
 			for i in 2:
-				var pumpkin=spawn_threat("pumpkin_man",event_origin+Vector3(i*4,0,0),false)
+				var pumpkin=spawn_threat("pumpkin_man",event_origin+Vector3(i*4,0,0),false,true)
 				pumpkin.cooldown=3.5+i*1.25
-				pumpkin.hear(game.player.position)
+				advance(pumpkin)
 		"crows":
 			pack_serial+=1
 			for i in mini(10,5+game.level/8+game.coop.avatars.size()):
-				var bird=spawn_threat("crow",event_origin+Vector3((i%3-1)*3,0,(i/3)*3),false)
+				var bird=spawn_threat("crow",event_origin+Vector3((i%3-1)*3,0,(i/3)*3),false,true)
 				bird.flock_id=pack_serial; bird.flock_slot=i; bird.flight_phase=i*1.15; bird.cooldown=3+i*.65
-				bird.hear(game.player.position)
+				advance(bird)
 		"sinterklaas":
-			spawn_threat("sinterklaas",event_origin,false).hear(game.player.position)
+			advance(spawn_threat("sinterklaas",event_origin,false,true))
 			for i in mini(5,2+game.level/10+game.coop.avatars.size()):
-				var member=spawn_threat("piet",event_origin+Vector3((i%3-1)*3,0,3+(i/3)*3),false)
+				var member=spawn_threat("piet",event_origin+Vector3((i%3-1)*3,0,3+(i/3)*3),false,true)
 				member.flank_rank=[0,-1,1][i%3]
-				member.hear(game.player.position)
+				advance(member)
 		"santa":
-			spawn_threat("santa",event_origin,false).hear(game.player.position)
+			advance(spawn_threat("santa",event_origin,false,true))
 		"zombies":
 			for i in mini(14,4+game.level/4+game.coop.avatars.size()*2):
-				var member=spawn_threat("zombie",event_origin+Vector3((i%4-1.5)*2.5,0,(i/4)*3),false)
+				var member=spawn_threat("zombie",event_origin+Vector3((i%4-1.5)*2.5,0,(i/4)*3),false,true)
 				member.flank_rank=[0,-1,1][i%3]
-				member.hear(game.player.position)
+				advance(member)
 		"confederates","nazis":
 			if game.level<20: return
 			pack_serial+=1
@@ -414,11 +442,11 @@ func launch_event() -> void:
 				var soldier=preload("res://scripts/period_soldier.gd").new()
 				soldier.game=game; soldier.species="confederate" if event=="confederates" else "nazi"
 				soldier.squad=pack_serial; soldier.rank_index=i
-				game.add_child(soldier); soldier.position=reachable(event_origin+Vector3((i%2)*2.2,0,(i/2)*2.5))
-				soldier.home=soldier.position; soldier.hear(game.player.position)
+				game.add_child(soldier); soldier.position=approach.take(event_origin+Vector3((i%2)*2.2,0,(i/2)*2.5))
+				soldier.home=soldier.position; advance(soldier)
 		"wererabbit":
 			var rabbit=preload("res://scripts/were_rabbit.gd").new()
-			rabbit.game=game; rabbit.species="wererabbit"; rabbit.position=reachable(event_origin)
+			rabbit.game=game; rabbit.species="wererabbit"; rabbit.position=approach.take(event_origin)
 			game.add_child(rabbit)
 		"musketeers":
 			if game.level<=10: return
@@ -426,36 +454,36 @@ func launch_event() -> void:
 			for i in mini(10,5+(game.level-11)/5+game.coop.avatars.size()):
 				var soldier=preload("res://scripts/musketeer.gd").new()
 				soldier.game=game; soldier.species="musketeer"; soldier.squad=pack_serial; soldier.rank_index=i
-				game.add_child(soldier); soldier.position=reachable(event_origin+Vector3((i%3)*2.2,0,(i/3)*2.5))
-				soldier.home=soldier.position; soldier.hear(game.player.position)
+				game.add_child(soldier); soldier.position=approach.take(event_origin+Vector3((i%3)*2.2,0,(i/3)*2.5))
+				soldier.home=soldier.position; advance(soldier)
 		"legionaries":
 			if game.level<=10: return
 			pack_serial+=1
 			for i in mini(12,6+(game.level-11)/5+game.coop.avatars.size()):
 				var soldier=preload("res://scripts/legionary.gd").new()
 				soldier.game=game; soldier.species="legionary"; soldier.squad=pack_serial; soldier.rank_index=i
-				game.add_child(soldier); soldier.position=reachable(event_origin+Vector3((i%3)*1.3,0,(i/3)*1.6))
-				soldier.home=soldier.position; soldier.hear(game.player.position)
+				game.add_child(soldier); soldier.position=approach.take(event_origin+Vector3((i%3)*1.3,0,(i/3)*1.6))
+				soldier.home=soldier.position; advance(soldier)
 		"werewolf":
-			var beast=spawn_wolf(event_origin,true,false,200+pack_serial)
-			beast.hear_gunshot(game.player.position)
+			var beast=spawn_wolf(approach.take(event_origin),true,false,200+pack_serial,true)
+			beast.join_wave(game.world.exterior_rally_point)
 		"migration":
 			for wolf in game.wolves: wolf.hear_pack_warning(last_shot if last_shot!=Vector3.ZERO else event_origin)
 		"wolves","carcass_pack","scent_pack","crossfire":
 			var before: int=game.wolves.size()
 			spawn_pack(Catalog.pack_size(game.level,rng),event_origin,false)
-			for wolf in game.wolves.slice(before): wolf.hear_gunshot(game.player.position)
+			for wolf in game.wolves.slice(before): wolf.join_wave(game.world.exterior_rally_point)
 		"patrol","scout","pursuit":
 			for i in mini(6,1+game.level/7+game.coop.avatars.size()):
-				var actor=spawn_threat("raider",event_origin+Vector3(i*3,0,0),false)
+				var actor=spawn_threat("raider",event_origin+Vector3(i*3,0,0),false,true)
 				actor.home=site(0) if event in ["scout","pursuit"] else random_point(45)
-				actor.hear(game.player.position)
+				advance(actor)
 		"bear","bear_claim":
-			var bear=spawn_threat("bear",event_origin,false)
-			bear.hear(game.player.position)
+			var bear=spawn_threat("bear",event_origin,false,true)
+			advance(bear)
 			if game.level>=18 and rng.randf()<.5:
 				for extra in (2 if game.level>=24 and rng.randf()<.5 else 1):
-					spawn_threat("bear",reachable(event_origin+Vector3(5+extra*4,0,3)),false).hear(game.player.position)
+					advance(spawn_threat("bear",event_origin+Vector3(5+extra*4,0,3),false,true))
 		"fog","rain","wind":
 			weather_effect=event
 			if event=="wind": wind=Vector3(rng.randf_range(-1,1),0,rng.randf_range(-1,1))*2
@@ -482,9 +510,10 @@ func ensure_huntable() -> void:
 func snapshot() -> Dictionary:
 	var records: Array=[]
 	for item in items: records.append({"id":item.item_id,"p":item.position,"kind":item.kind,"key":item.key,"caption":item.caption,"taken":item.taken})
-	return {"job":job,"done":done,"items":records,"running":running,"finished":finished,"fever":fever,"weather":weather_effect,"wind":wind,"wake_weather":game.world.weather.snapshot()}
+	return {"defense":defense.snapshot() if job.get("defense",false) else {},"job":job,"done":done,"items":records,"running":running,"finished":finished,"fever":fever,"weather":weather_effect,"wind":wind,"wake_weather":game.world.weather.snapshot()}
 func apply_snapshot(data: Dictionary) -> void:
 	if data.is_empty(): return
+	defense.apply_snapshot(data.get("defense",{}))
 	job=data.job; done=data.done; running=data.running; finished=data.finished; fever=data.fever
 	wind=data.wind
 	game.world.weather.apply_snapshot(data.get("wake_weather",{}))

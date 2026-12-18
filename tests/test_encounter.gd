@@ -51,7 +51,7 @@ func _initialize() -> void:
 func run_checks() -> void:
 	AudioServer.set_bus_mute(0, true)
 	seed(37127)
-	test_path = "user://test_encounter_%s.cfg" % OS.get_process_id()
+	test_path = preload("res://scripts/progress_store.gd").profile_path("user://test_encounter_%s.cfg" % OS.get_process_id())
 	game = EncounterGame.new()
 	game.progress = ProgressStore.new()
 	game.progress.save_path = test_path

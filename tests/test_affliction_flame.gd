@@ -40,7 +40,7 @@ func run() -> void:
 	game.player.position=Vector3(140,80,146); game.player.yaw=0; game.player.pitch=0; game.player._update_rotation()
 	game.current_slot=game.progress.owned.find(35); game.current_weapon=35; game.player.set_weapon(35)
 	var spec: Dictionary=game.WeaponCatalog.weapon(35)
-	check(spec.flame and spec.automatic and spec.range==10 and spec.price==1275 and spec.reload==5 and spec.magazine==8 and spec.reserve==25,"flamethrower retains ten-metre range, 1275-credit price and eight-pulse tank with 25 reserve")
+	check(spec.flame and spec.automatic and spec.range==10 and spec.price==2550 and spec.reload==5 and spec.magazine==8 and spec.reserve==25,"flamethrower retains ten-metre range, 2550-credit price and eight-pulse tank with 25 reserve")
 	await physics_frame; await physics_frame
 	var excluded: Array[RID] = []
 	var origin:=Vector3(140,80.6,146); var direction:=Vector3.FORWARD

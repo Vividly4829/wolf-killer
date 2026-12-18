@@ -248,7 +248,7 @@ func refresh_panel() -> void:
 	elif game.mode == "waiting":
 		_block(overlay,Rect2(320,220,640,260),Color(.03,.04,.06,.85))
 		_label(overlay,"WAITING FOR YOUR TEAM",Vector2(370,250),30)
-		_label(overlay,"A teammate can revive you within 60 seconds (E / Y).\nEvery death removes half your weapons and powers.\nA starter remains. Paid revival: outside, 10 HP / 1,000 CR.",Vector2(370,310),18,PAPER)
+		_label(overlay,"A teammate can revive you anytime (E / Y).\nEvery death removes half your weapons and powers.\nA starter remains. Paid revival: outside, 10 HP / 1,000 CR.",Vector2(370,310),18,PAPER)
 		_button(overlay,"LEAVE SESSION",Rect2(460,410,360,45),game.return_to_menu)
 		_paid_revive_button(Vector2(460,492))
 	elif game.mode == "victory":
@@ -762,7 +762,7 @@ func _process(_delta: float) -> void:
 	var injury: String = game.player.get_injury_summary()
 	injury_label.text="[ %s ] BANDAGES %d"%["D-pad up" if game.controller_device>=0 else "B",game.bandages]
 	injury_label.position.y=579
-	struggle_label.text = ("BREAK FREE: %d%%\n%s" % [roundi(game.struggle_progress*100),"HOLD RT TO FIGHT BACK" if game.controller_device>=0 else "HOLD F OR LEFT MOUSE TO FIGHT BACK"]) if game.is_struggling() else ""
+	struggle_label.text = game.struggle_prompt() if game.is_struggling() else ""
 	wolf_focus_label.text = game.get_focused_wolf_text()
 	weapon_controls.visible = not review_open
 	movement_controls.visible = not review_open
@@ -874,7 +874,7 @@ func _draw_map() -> void:
 func _victory() -> void:
 	_block(overlay,Rect2(0,0,1280,720),Color(.025,.055,.065,.95))
 	_label(overlay,"YOU MADE IT UNTIL MORNING",Vector2(245,195),40)
-	_label(overlay,"30 WAVES SURVIVED",Vector2(455,280),30,ACCENT)
+	_label(overlay,"30 LEVELS SURVIVED",Vector2(455,280),30,ACCENT)
 	_label(overlay,"Expedition complete. All wallets reset to 0 credits.\nYour records remain. A fresh expedition awaits.",Vector2(330,345),18)
 	_button(overlay,"NEW EXPEDITION",Rect2(440,440,400,55),game.start_run,true)
 	_button(overlay,"MAIN MENU",Rect2(440,515,400,48),game.return_to_menu)

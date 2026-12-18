@@ -17,6 +17,19 @@ func run() -> void:
 	root.add_child(game); game.set_process(false); game.player.set_physics_process(false)
 	game.start_run()
 	var c=game.campaign
+	var catalog=preload("res://scripts/campaign_catalog.gd")
+	check(not catalog.wave(17,1).get("defense",false) and catalog.wave(17,2).get("defense",false),"Mixed co-op hunt crosses threshold")
+	check(not catalog.wave(4,3).get("defense",false) and catalog.wave(4,4).get("defense",false),"Count required kills, exclude spare wolves")
+	c.rng.seed=1730
+	for hunters in range(1,5):
+		for stage in range(1,4):
+			var prev:=Vector2i.ZERO
+			for level in range(4,31):
+				var size: Vector2i=c.defense.formation(level,stage,hunters)
+				check(size.x>=prev.x and size.y>=prev.y and size.x<=15,"Formation scales with level")
+				prev=size
+	check(c.defense.formation(30,3,1)==Vector2i(12,5),"Final solo guard has five heavy attackers")
+	check(c.defense.formation(30,3,4)==Vector2i(15,7),"Full party gets seven heavy attackers")
 	c.set_process(false)
 	for number in range(1,31):
 		start(number)
@@ -29,11 +42,38 @@ func run() -> void:
 		check(c.items.is_empty(),"No pack or cabin search objectives")
 		for item in c.items:
 			check(game.world.wolf_nav.reachable.has(game.world.wolf_nav.at(item.position.x,item.position.z)),"Reachable mission item %d"%number)
+		check(bool(c.job.get("defense",false))==(number in [14,19,22,23,26,28,30]),"Correct defense schedule %d"%number)
+		if c.job.get("defense",false):
+			for index in range(1,4):
+				var defense=c.defense
+				check(defense.used_types.size()==index and defense.used_types.count(defense.roster[0])==1,"Different primary mob each attack")
+				check(defense.wave==index and defense.countdown==(6.0 if index==1 else 12.0),"Break before %d"%index)
+				c._process(defense.countdown-.1)
+				check(defense.attackers.is_empty(),"No early attack")
+				c._process(.2)
+				check(defense.attackers.size()>=3 and defense.attackers.size()<=13,"Bounded formation")
+				var bosses:=0
+				for actor in defense.attackers:
+					actor.set_physics_process(false)
+					if actor.get("species")=="headless_horseman": bosses+=1
+					check(c.approach.allows(game,actor.position),"Off-island attacker")
+				check(bosses==(1 if number==30 and index==3 else 0),"Only final wave includes Horseman")
+				var copy=preload("res://scripts/island_defense.gd").new()
+				copy.apply_snapshot(bytes_to_var(var_to_bytes(c.snapshot().defense)))
+				check(copy.status()==defense.status(),"Co-op wave status")
+				for i in defense.attackers.size():
+					if i==defense.attackers.size()-1:
+						c._process(.2)
+						check(defense.remaining==1 and not c.job_ready(),"Last attacker required")
+					defense.attackers[i].damage(100000)
+				c._process(.2)
+				check(game.wave_kills==index,"One wave cleared")
+				if index<3: await process_frame
 		# Complete the actual kill objectives (using vital hits for the new actors).
 		for wolf in game.wolves.duplicate():
 			if wolf.get_meta("mission",false): wolf.damage(100000)
 		for actor in game.nodes_in_group("campaign_threats"):
-			if actor.get_meta("mission",false):
+			if not actor.dead and actor.get_meta("mission",false):
 				if actor.species in ["troll","headless_horseman"]:
 					# The finale includes high-HP enemies that survive a single vital hit.
 					actor.damage(actor.health,true)
@@ -54,7 +94,7 @@ func run() -> void:
 				animals[i].damage(1000)
 				check(game.level==number,"Finish is deferred until damage resolves")
 		check(c.items.size()==int(c.job.sites)+int(c.job.search),"Hunts create no retrieval items")
-		if number==26: check(c.items.is_empty() and c.job.hunt.size()==2,"Wave 26 is hunting, no discovery sites")
+		if number==26: check(c.items.is_empty() and c.job.hunt.is_empty(),"Defense replaces provision hunt")
 		# Searches count onsite; no home or destination interaction is needed.
 		for item in c.items.duplicate():
 			game.player.position=item.position

@@ -18,7 +18,7 @@ var previous_position:=Vector3.INF
 var rendered_speed:=0.0
 var jump_height:=0.0
 var label_slot:=-1
-var label_seconds:=-2
+var label_downed:=false
 var fall: RefCounted
 var step_travel:=0.0
 func equip(index: int) -> void:
@@ -66,12 +66,11 @@ static func hitbox(parent: Node3D,id: int) -> Area3D:
 	return hit
 
 func _process(delta: float) -> void:
-	var remaining: float=get_parent().coop.revive_seconds_left(peer_id) if health<=0 else 0.0
-	var seconds:=ceili(remaining) if health<=0 else -1
-	if seconds!=label_seconds or label_slot!=player_slot:
-		label_seconds=seconds
+	var fallen:=health<=0
+	if fallen!=label_downed or label_slot!=player_slot:
+		label_downed=fallen
 		label_slot=player_slot
-		status_label.text="P%d / "%player_slot+(("DOWN / REVIVE %ds"%seconds if seconds>0 else "DOWN / PAID REVIVE") if health<=0 else "HUNTER")
+		status_label.text="P%d / "%player_slot+("DOWN / REVIVE" if fallen else "HUNTER")
 		status_label.modulate=Color("ffbb77") if health<=0 else preload("res://scripts/christmas_hat.gd").color_for(player_slot)
 	if is_instance_valid(weapon): weapon.visible=health>0 and not is_climbing
 	if not previous_position.is_finite(): previous_position=position

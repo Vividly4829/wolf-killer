@@ -21,7 +21,7 @@ func run() -> void:
 		check(game.world.nav.valid(game.world.nav.at(p.x,p.z)),"tower %d is on reachable terrain"%i)
 		game.player.position=travel.points[0]
 		check(travel.travel(1,i) and game.player.position.distance_to(p)<.1,"travel reaches tower %d"%i)
-		check(travel.travel(1,0) and game.world.is_safe_position(game.player.position),"travel returns to main cabin")
+		check(travel.travel(1,0) and game.player.position.is_equal_approx(game.world.exterior_rally_point),"travel returns to the main house station")
 	game.player.position=Vector3(140,80,150)
 	check(not travel.travel(1,1),"travel rejected away from a station")
 	var moose=animal("moose",Vector3(140,80,140)); moose.defensive_cooldown=10
@@ -37,7 +37,7 @@ func run() -> void:
 	game.player.position=Vector3(140,80,146)
 	var a=animal("moose",Vector3(138,80,140)); var b=animal("moose",Vector3(142,80,140)); var far=animal("moose",Vector3(140,80,130))
 	var spec: Dictionary=game.WeaponCatalog.weapon(35); var excluded: Array[RID]=[]
-	check(is_equal_approx(spec.magazine*spec.interval,5.0),"five seconds continuous flame fuel per magazine")
+	check(spec.magazine==8 and spec.reserve==25 and is_equal_approx(spec.magazine*spec.interval,1.6),"eight flame pulses per magazine and 25 in reserve")
 	await physics_frame; await physics_frame
 	game.shot_review.begin_shot(false)
 	game.fire_ballistic(Vector3(140,81.55,146),Vector3.FORWARD,spec,game.shot_review.serial,1,excluded)

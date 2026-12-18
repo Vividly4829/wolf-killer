@@ -339,7 +339,7 @@ func receive_hit(amount: float, world_hit: Vector3, shot_direction: Vector3, hit
 		_alert_to(world_hit - shot_direction.normalized() * 10.0)
 
 func _sever_leg(zone: String, point: Vector3, direction: Vector3) -> void:
-	if behavior == "maul" and game.has_method("end_wolf_struggle"):
+	if werewolf and behavior == "maul" and game.has_method("end_wolf_struggle"):
 		if is_instance_valid(hunted_hunter) and hunted_hunter!=game.player:
 			game.coop.release_remote_maul(hunted_hunter.peer_id)
 		else: game.call("end_wolf_struggle", true)
@@ -683,6 +683,12 @@ func _alert_to(point: Vector3) -> void:
 			if mate != self and mate.position.distance_to(position) < (23.0 if is_alpha else 18.0):
 				mate.call("hear_pack_warning", point)
 
+func join_wave(point: Vector3) -> void:
+	_alert_to(point)
+	_wave_destination = point
+
+var _wave_destination := Vector3.INF
+
 func hear_pack_warning(point: Vector3) -> void:
 	if dead:
 		return
@@ -757,6 +763,7 @@ func _enter_state(next_state: String, duration: float) -> void:
 		_velocity *= 0.3
 
 func _begin_warning() -> void:
+	if locked_bite(): return
 	if warned:
 		_growl()
 		return
@@ -787,6 +794,9 @@ func _tick_vocalizations(delta: float) -> void:
 	if _howl_left <= 0.0 and behavior not in ["maul", "charge"]:
 		_howl_left = rng.randf_range(18.0, 30.0)
 		_play_voice("howl", -17.0)
+
+func locked_bite() -> bool:
+	return not werewolf and not dead and behavior=="maul"
 
 func _struggle_active() -> bool:
 	if is_instance_valid(hunted_hunter) and hunted_hunter!=game.player:
@@ -1027,6 +1037,11 @@ func _update_perception(player: Node3D, delta: float) -> void:
 		_target_velocity = _target_velocity.move_toward(Vector3.ZERO, 2.0)
 		if _time - _last_cue_at > 2.0:
 			awareness = maxf(0.0, awareness - elapsed * 0.10)
+		if _wave_destination.is_finite():
+			if last_known_position != _wave_destination or position.distance_to(_wave_destination)<5.0:
+				_wave_destination = Vector3.INF
+			else:
+				_last_cue_at = _time
 		if _time - _last_cue_at > 8.0:
 			alerted = false
 	if alerted:

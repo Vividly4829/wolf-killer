@@ -39,6 +39,16 @@ func hear(origin: Vector3) -> void:
 	if dead: return
 	memory=origin; memory_left=10
 	if not alerted: alerted=true; warning=1.8
+func follow_memory(delta: float,speed: float) -> float:
+	memory_left=maxf(0,memory_left-delta)
+	if memory_left<=0 or not memory.is_finite() or game.world.is_mob_excluded(memory) or position.distance_to(memory)<1.5:
+		clear_ground_path()
+		return 0.0
+	update_ground_path(memory,delta)
+	if warning>0: return 0.0
+	move_ground_path(speed,delta)
+	return ground_motion_speed
+
 func choose_target() -> Node3D:
 	var nearest: Node3D
 	var distance:=INF

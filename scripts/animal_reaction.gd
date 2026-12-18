@@ -55,7 +55,7 @@ func hit(fraction: float) -> void:
 	if Time.get_ticks_msec()/1000.0>=next_voice:
 		next_voice=Time.get_ticks_msec()/1000.0+.7; pain_voice()
 	call_deferred("show_health")
-	if fraction>=.3:
+	if fraction>=.3 and not (animal is IslandWolf and animal.locked_bite()):
 		down = maxf(down,2.0+fraction)
 		side = -1.0 if randf()<.5 else 1.0
 		var animation = animal.get("animation")
@@ -153,6 +153,7 @@ func body_size() -> Vector2:
 	return Vector2(height,width)
 
 func incapacitated() -> bool:
+	if animal is IslandWolf and animal.locked_bite(): return false
 	return is_instance_valid(animal) and not animal.dead and animal.health > 0 and animal.health <= animal.max_health * .07 + .00001
 func hold_incapacitated() -> bool:
 	if not incapacitated(): return false

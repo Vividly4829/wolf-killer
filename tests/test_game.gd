@@ -12,7 +12,7 @@ func _initialize() -> void:
 	call_deferred("run_checks")
 
 func run_checks() -> void:
-	test_path = "user://test_game_%s_%s.cfg" % [OS.get_process_id(), Time.get_ticks_usec()]
+	test_path = preload("res://scripts/progress_store.gd").profile_path("user://test_game_%s_%s.cfg" % [OS.get_process_id(), Time.get_ticks_usec()])
 	var game = GameScript.new()
 	game.progress = ProgressStore.new()
 	game.progress.save_path = test_path

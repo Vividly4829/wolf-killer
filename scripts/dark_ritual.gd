@@ -23,7 +23,7 @@ const BOONS := {
 	"werewolf":{"name":"MOON BLOOD","effect":"health","factor":1.4,"description":"40% more maximum health per stack"},
 	"bear":{"name":"IRON HIDE","effect":"resistance","factor":.8,"description":"20% less incoming damage"},
 	"raider":{"name":"SLEIGHT OF HAND","effect":"reload","factor":.75,"description":"25% shorter reloads"},
-	"legionary":{"name":"UNBROKEN WILL","effect":"struggle","factor":1.35,"description":"35% faster struggle escape"},
+	"legionary":{"name":"UNBROKEN WILL","effect":"struggle","factor":1.35,"description":"35% stronger wolf stabs and faster werewolf escape"},
 	"musketeer":{"name":"DEAD EYE","effect":"accuracy","factor":.7,"description":"30% less weapon spread"}
 }
 const DURATION := 4.0
@@ -265,7 +265,7 @@ func status_entries() -> Array[Dictionary]:
 			"bandage":"%d%% shorter bandaging"%bonus,
 			"blast_resistance":"%d%% less explosion damage"%bonus,
 			"snow_resistance":"%d%% less snowball damage"%bonus,
-			"struggle":"+%d%% struggle escape speed"%bonus,
+			"struggle":"+%d%% wolf stab damage and werewolf escape speed"%bonus,
 			"accuracy":"%d%% less weapon spread"%bonus
 		}[effect]
 		entries.append({"name":BOONS[species].name,"count":stacks,"description":description})

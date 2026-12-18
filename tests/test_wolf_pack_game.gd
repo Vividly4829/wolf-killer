@@ -89,7 +89,7 @@ func run_checks() -> void:
 	check(heavy_results.repeat > light_results.repeat * 1.35, "Repeated maul bites also use individual damage")
 	check(is_equal_approx(float(light_results.initial), 8.0 * small.bite_damage / 14.0), "Initial damage is applied once at the configured strength")
 	check(is_equal_approx(float(heavy_results.repeat), 5.5 * large.bite_damage / 14.0), "Repeated damage is applied once at the configured strength")
-	check(heavy_results.escape < light_results.escape, "Holding the escape input makes less progress against the stronger wolf")
+	check(heavy_results.remaining > light_results.remaining, "One stab leaves a larger fraction of health on the stronger wolf")
 	game.set_mode("paused")
 	var paused_health: float = game.health
 	var paused_tick: float = game.struggle_tick
@@ -169,4 +169,4 @@ func measure_maul(wolf: Node3D) -> Dictionary:
 	key.pressed = false
 	Input.parse_input_event(key)
 	Input.flush_buffered_events()
-	return {"initial": initial, "repeat": repeated, "escape": progress}
+	return {"initial": initial, "repeat": repeated, "remaining": progress}

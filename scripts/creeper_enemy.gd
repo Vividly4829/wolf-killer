@@ -54,7 +54,9 @@ func _physics_process(delta: float) -> void:
 		update_visual(); return
 	target=choose_target()
 	if not is_instance_valid(target):
-		clear_ground_path(); creeper_state="idle"; update_visual(); return
+		current_motion_speed=follow_memory(delta,WALK_SPEED)
+		creeper_state="approach" if current_motion_speed>0 else "idle"
+		update_visual(); return
 	alerted=true; creeper_state="approach"
 	if cooldown<=0 and warning<=0 and position.distance_to(target.position)<=TRIGGER_RANGE and visible_to(target.position):
 		begin_fuse(target); return

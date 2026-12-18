@@ -54,7 +54,8 @@ func _physics_process(delta: float) -> void:
 		recovery_left=maxf(0,recovery_left-delta); update_motion(); return
 	target=choose_target()
 	if not is_instance_valid(target):
-		clear_ground_path(); update_motion(); return
+		current_motion_speed=follow_memory(delta,WALK_SPEED)
+		update_motion(); return
 	alerted=true
 	walk(delta)
 func walk(delta: float) -> void:

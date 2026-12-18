@@ -10,7 +10,25 @@ var owned: Array[int] = [0]
 var stowed: Array[int] = []
 var best_level: int = 1
 var total_kills: int = 0
-var save_path: String = "user://progress.cfg"
+# Resolve the default at construction, before the first load. Scripted
+# SceneTrees include direct --script launches that bypass the test runner.
+static var sandbox := ""
+static func profile_path(requested: String) -> String:
+	var tree:=Engine.get_main_loop()
+	var scripted:=tree!=null and tree.get_script()!=null
+	var args:=OS.get_cmdline_user_args()
+	if not (scripted or "--script" in OS.get_cmdline_args() or DisplayServer.get_name()=="headless" or "--qa" in args or "--capture" in args or "--benchmark-split" in args):
+		return requested
+	if sandbox.is_empty():
+		sandbox="user://test-runs/"+Crypto.new().generate_random_bytes(16).hex_encode()
+		# Failure must leave writes inside the unavailable sandbox, never
+		# fall back to the real save directory.
+		if DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(sandbox))!=OK:
+			push_error("Cannot create isolated test profile directory")
+	return sandbox.path_join(requested.replace("\\","/").get_file().validate_filename())
+
+var save_path: String = profile_path("user://progress.cfg"):
+	set(value): save_path=profile_path(value)
 var last_save_ok: bool = true
 var ritual_boons: Dictionary = {}
 var resume_level := 0
@@ -42,6 +60,7 @@ func load_progress() -> void:
 				starter_seen=true; owned.append(0); continue
 			if index >= 0 and index < WeaponCatalog.WEAPONS.size() and (not owned.has(index) or WeaponCatalog.is_gun(index)):
 				owned.append(index)
+	if not starter_seen: owned.push_front(0)
 	stowed.clear()
 	for value in config.get_value("progress","stowed",[]):
 		if value is int and owned.has(value) and not stowed.has(value): stowed.append(value)

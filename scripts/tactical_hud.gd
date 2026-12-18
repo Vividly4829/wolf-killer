@@ -85,17 +85,19 @@ func _draw() -> void:
 	var top_width:=minf(360,screen.x*.38)
 	panel(Rect2(margin,margin,top_width,57))
 	var slot: int=1 if game.coop.peer_id()==1 else int(game.coop.earning_slots.get(game.coop.peer_id(),game.coop.peer_id()))
-	text(Vector2(20,29),"P%d  ·  %s"%[slot,"FREE PLAY" if game.free_play else "WAVE %02d"%game.level],GOLD,14,top_width-20)
+	text(Vector2(20,29),"P%d  ·  %s"%[slot,"FREE PLAY" if game.free_play else "LEVEL %02d"%game.level],GOLD,14,top_width-20)
 	if game.free_play: text(Vector2(20,51),"Practice · all weapons",PAPER,13,top_width-20)
 	else:
 		var job: Dictionary=game.campaign.job if game.campaign.running else game.campaign.preview()
 		var x:=25.0
+		if job.get("defense",false):
+			text(Vector2(20,51),game.campaign.objective_text() if game.campaign.running else "Leave to defend / %d waves"%game.campaign.defense.WAVES,PAPER,13,top_width-20)
 		for kind in ["hunt","kill"]:
 			for species in job.get(kind,{}):
 				preload("res://scripts/radar_icons.gd").species_icon(self,species,Vector2(x,46),GOLD)
 				text(Vector2(x+13,51),"%d/%d"%[game.campaign.done.get(kind+"_"+species,0),job[kind][species]],PAPER,13,65)
 				x+=82
-		if game.intermission: text(Vector2(x,51),"Leave to begin",PAPER,11,maxf(70,top_width-x))
+		if game.intermission and not job.get("defense",false): text(Vector2(x,51),"Leave to begin",PAPER,11,maxf(70,top_width-x))
 	var y:=screen.y-63
 	panel(Rect2(10,y,300,53))
 	icon("health",Vector2(24,y+18),RED if game.health<30 else PAPER)
@@ -136,6 +138,6 @@ func _draw() -> void:
 	if game.dialogue_left>0: text(Vector2(screen.x*.5-220,screen.y-43),game.OPENING_LINE,PAPER,14,440)
 	if game.is_struggling():
 		var p:=Vector2(screen.x*.5-130,screen.y*.32)
-		panel(Rect2(p,Vector2(260,43))); text(p+Vector2(10,17),"HOLD RT / F · BREAK FREE %d%%"%roundi(game.struggle_progress*100),RED,12,245)
+		panel(Rect2(p,Vector2(260,43))); text(p+Vector2(10,17),game.struggle_prompt(true),RED,12,245)
 		draw_rect(Rect2(p+Vector2(10,28),Vector2(240*game.struggle_progress,5)),RED)
 	if game.damage_flash>0: draw_rect(Rect2(Vector2.ZERO,screen),Color(.7,.03,.015,game.damage_flash*.18))

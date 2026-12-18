@@ -35,7 +35,7 @@ func run() -> void:
 	check(game.progress.stowed.has(0),"starter musket can also be unequipped")
 	var restored=preload("res://scripts/progress_store.gd").new(); restored.save_path=game.progress.save_path; restored.load_progress()
 	check(restored.stowed.has(0) and restored.owned.has(0),"stowed weapon stays owned across save/load")
-	game.close_shop(); game.player.position=Vector3(0,80,0)
+	game.close_shop(); game.player.position=Vector3(140,80,140)
 	game.ammo[30]=2; game._sync_weapon_visual(); game.fire_cooldown=0
 	game.fire_weapon()
 	check(game.current_ammo()==1 and game.player.weapon._fired_hand==0 and game.player.weapon.dual_hand==1,"actual first shot fires right then selects left")
@@ -58,6 +58,7 @@ func run() -> void:
 		game.player.set_physics_process(true)
 		await capture("naval-first-person.png")
 	game.set_mode("menu")
+	check(game.unlock_start_options(game.START_OPTIONS_CODE),"unlock custom starting credits")
 	game.hud.overlay.get_node("StartingMoney").get_line_edit().text="4321"
 	game.hud.overlay.get_node("StartingMoney").get_line_edit().text_changed.emit("4321")
 	var split=preload("res://scripts/split_session.gd").new(); split.secondary_save_path="user://armory_guest_%d.cfg"%OS.get_process_id()
