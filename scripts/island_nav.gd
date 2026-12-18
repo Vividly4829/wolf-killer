@@ -20,8 +20,20 @@ var _offsets := PackedInt32Array()
 var excluded_region := Callable()
 var recovery_retry: Dictionary = {}
 
+# Optional conservative broad phase for the static cabin polygon. Arbitrary
+# predicates still take the full sample path, including after replacement.
+var exclusion_bounds:=Rect2()
+var bounded_predicate:=Callable()
+
+func crosses_exclusion_bounds(ax:float,az:float,bx:float,bz:float) -> bool:
+	if not excluded_region.is_valid():return false
+	if excluded_region!=bounded_predicate:return true
+	var lo:=exclusion_bounds.position
+	var hi:=exclusion_bounds.end
+	return maxf(ax,bx)>=lo.x and maxf(az,bz)>=lo.y and minf(ax,bx)<=hi.x and minf(az,bz)<=hi.y
+
 func region_clear(a: Vector3, b: Vector3) -> bool:
-	if not excluded_region.is_valid(): return true
+	if not crosses_exclusion_bounds(a.x,a.z,b.x,b.z): return true
 	var steps := maxi(1, ceili(Vector2(b.x-a.x,b.z-a.z).length() / maxf(.2,cell_size)))
 	if steps==1: return not excluded_region.call(a) and not excluded_region.call(b)
 	for step in range(steps+1):

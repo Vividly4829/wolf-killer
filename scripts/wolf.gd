@@ -28,6 +28,8 @@ var prey: Node3D
 var prey_timer := 0.0
 var hunted_hunter: Node3D
 var _hunter_selection_left := 0.0
+var _scan_staggered:=false
+var _first_scan_interval:=.16
 
 func make_werewolf() -> void:
 	if werewolf: return
@@ -941,6 +943,11 @@ func _select_hunter(delta: float) -> Node3D:
 	if _hunter_selection_left>0 and not is_instance_valid(hunted_hunter): return null
 	if _hunter_selection_left>0 and _hunter_available(hunted_hunter): return hunted_hunter
 	_hunter_selection_left=.16
+	# Preserve immediate first contact, spread the next synchronized pack scan.
+	if not _scan_staggered and game.get("split_session"):
+		_scan_staggered=true
+		_hunter_selection_left-=float(hash(get_instance_id())%8)/60.
+		_first_scan_interval=_hunter_selection_left
 	var current_sense: Dictionary={}
 	if _hunter_available(hunted_hunter):
 		current_sense=_sense_hunter(hunted_hunter)
@@ -981,7 +988,8 @@ func _select_hunter(delta: float) -> Node3D:
 func _update_perception(player: Node3D, delta: float) -> void:
 	_sight_timer -= delta
 	if _sight_timer > 0.0: return
-	_sight_timer = 0.16
+	_sight_timer = _first_scan_interval
+	_first_scan_interval=.16
 	var elapsed: float = maxf(0.016, _time - _last_awareness_update)
 	_last_awareness_update = _time
 	var target: Vector3 = player.position
@@ -1436,13 +1444,14 @@ func _physics_process(delta: float) -> void:
 	_animate(_velocity.length(), _attack_pose > 0.0 or behavior == "warn")
 
 func _pose(bone_name: String, angle: float) -> void:
-	if _skeleton == null or not _joints.has(bone_name):
-		return
-	var joint: Array = _joints[bone_name]
+	if _skeleton == null:return
+	var joint=_joints.get(bone_name)
+	if joint==null:return
 	var rest: Quaternion = joint[1]
 	_skeleton.set_bone_pose_rotation(int(joint[0]), rest * Quaternion(Vector3.RIGHT, angle))
 
 var _last_pose_time:=-1.0
+var _last_eyelid:=-1.
 var _snarl:=0.
 var _stride_angle:=0.0
 var replica_speed:=0.0
@@ -1470,7 +1479,10 @@ func _animate(velocity: float, attacking: bool) -> void:
 	var phase: float = _stride_angle + _phase
 	if _coat_material:
 		var blink:=pow(maxf(0.,cos(_time*1.96+_phase+.41*sin(_time))),185.)
-		_coat_material.set_shader_parameter("eyelid",blink+(.15 if attacking else 0.))
+		var eyelid:=blink+(.15 if attacking else 0.)
+		if eyelid!=_last_eyelid:
+			_coat_material.set_shader_parameter("eyelid",eyelid)
+			_last_eyelid=eyelid
 	for side: String in ["L", "R"]:
 		var offset: float = 0.0 if side == "L" else PI
 		var lead:=phase+offset*(1.0-run*.73)

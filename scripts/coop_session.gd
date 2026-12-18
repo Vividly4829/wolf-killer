@@ -27,6 +27,7 @@ var bolt_replicas: Dictionary = {}
 var local_area: Area3D
 var clock := 0.0
 var last_snapshot := 0.0
+var last_draw_tick: int = -1
 const SnapshotStream = preload("res://scripts/snapshot_stream.gd")
 var snapshot_stream := SnapshotStream.new()
 var received_snapshot := -1
@@ -73,7 +74,18 @@ func client() -> bool: return active and not server()
 func send_to(id: int,method: String,args: Array = []) -> void:
 	var partner = local_partners.get(id)
 	if local_partners.has(id):
-		if is_instance_valid(partner) and partner.active: partner.receive_local(method,args.duplicate(true),peer_id())
+		if not is_instance_valid(partner) or not partner.active:return
+		if method=="state":
+			# Local state consumers read the animal records synchronously.
+			# They copy retained injuries and severed limbs in apply_animal_life.
+			# Isolate other mutable payloads (mission, loot, boats) per seat.
+			var local:=args.duplicate()
+			for i in local.size():
+				if i!=1 and (local[i] is Array or local[i] is Dictionary):
+					local[i]=local[i].duplicate(true)
+			partner.receive_local(method,local,peer_id())
+		else:
+			partner.receive_local(method,args.duplicate(true),peer_id())
 		return
 	if multiplayer.multiplayer_peer is OfflineMultiplayerPeer: return
 	callv("rpc_id",[id,method]+args)
@@ -499,7 +511,15 @@ func _process(delta: float) -> void:
 		local_area.scale.y=.75 if game.player.is_crouching else 1.0
 	clock += delta
 	# Small movement inputs travel independently of the full roster rate.
-	if clock-last_snapshot<(.032 if client() else .08): return
+	# At high refresh, place the full roster on a draw between physics
+	# ticks when possible. Never defer a due update or slow remote clients.
+	var tick:=Engine.get_physics_frames()
+	var spare_draw:=tick==last_draw_tick
+	last_draw_tick=tick
+	var interval:=.032 if client() else .08
+	if interval==.08 and spare_draw and not local_partners.is_empty():
+		interval-=minf(.009,delta)
+	if clock-last_snapshot<interval: return
 	last_snapshot = clock
 	if client():
 		if not awaiting_spawn and (local_peer_id>0 or multiplayer.multiplayer_peer.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED):
@@ -739,7 +759,7 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			if animal.type=="wolf" and animal.boss: node.make_werewolf()
 			replicas[id] = node
 		var node: Node3D = replicas[id]
-		node.set_meta("mission",animal.get("mission",false))
+		if not node.has_meta("mission") or node.get_meta("mission")!=animal.get("mission",false):node.set_meta("mission",animal.get("mission",false))
 		if node.has_method("set_network_pose"): node.set_network_pose(animal.p,animal.yaw)
 		else:
 			node.position = animal.p
@@ -1128,7 +1148,7 @@ func apply_animal_life(node: Node3D, data: Dictionary) -> void:
 	if node.get("limbs")!=null: node.limbs.apply_snapshot(data.get("limbs",{}))
 	if node is IslandWolf:
 		if node.leg_injuries!=data.get("injuries",{}):node.leg_injuries=data.get("injuries",{}).duplicate()
-		node.severed_legs.assign(data.get("severed",[]))
+		if node.severed_legs!=data.get("severed",[]):node.severed_legs.assign(data.get("severed",[]))
 		for zone in node.severed_legs:
 			var bone_name: String=node.LEG_BONES[zone]
 			if node._skeleton and node._joints.has(bone_name): node._skeleton.set_bone_pose_scale(int(node._joints[bone_name][0]),Vector3.ONE*.008)

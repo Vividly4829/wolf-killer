@@ -2,7 +2,7 @@ extends SceneTree
 
 const WolfScript = preload("res://scripts/wolf.gd")
 const PlayerScript = preload("res://scripts/player.gd")
-const NavScript = preload("res://scripts/island_nav.gd")
+const NavScript = preload("res://scripts/coastal_nav.gd")
 
 class SoundSpy extends Node:
 	var growls := 0
@@ -11,12 +11,27 @@ class SoundSpy extends Node:
 			growls += 1
 
 class Ground extends Node3D:
+	class Weather:
+		func visibility_multiplier() -> float:return 1.
+	var weather:=Weather.new()
+	func is_mob_excluded(_at:Vector3) -> bool:return get_parent().safe
 	var nav: RefCounted
 	var exterior_rally_point := Vector3(0, 0, 7)
 	func is_safe_position(_at: Vector3) -> bool:
 		return false
 
 class PackGame extends Node3D:
+	class Offline:
+		var active:=false
+		var avatars:Dictionary={}
+		func broadcast_voice(_kind:String,_p:Vector3,_volume:float,_pitch:float) -> void:pass
+		func client() -> bool:return false
+		func factor(_key:String) -> float:return 1.
+	var coop:=Offline.new()
+	var rituals:=coop
+	var split_session:Node
+	func nodes_in_group(group:StringName) -> Array[Node]:
+		return get_tree().get_nodes_in_group(group)
 	var player: Node3D
 	var world: Node3D
 	var sounds: Node

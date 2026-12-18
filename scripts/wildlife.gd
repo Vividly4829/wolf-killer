@@ -224,14 +224,18 @@ func water_segment_clear(from: Vector3,to: Vector3) -> bool:
 		var ray:=PhysicsRayQueryParameters3D.create(from+Vector3.UP*.30+offset,to+Vector3.UP*.30+offset,1)
 		if not get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): return false
 	return true
+static var _room_offsets:=PackedVector3Array()
 func land_room(p: Vector3) -> float:
 	# Prefer open ground over the last walkable sample on a beach or cliff.
 	var nav=game.world.wolf_nav
+	if _room_offsets.is_empty():
+		for i in 8:_room_offsets.append(Vector3.RIGHT.rotated(Vector3.UP,i*TAU/8)*2.5)
 	var room:=0.0
-	for i in 8:
-		var d:=Vector3.RIGHT.rotated(Vector3.UP,i*TAU/8)*2.5
+	for d in _room_offsets:
 		var cell: int=nav.at(p.x+d.x,p.z+d.z)
-		if nav.valid(cell) and nav.point(cell).y>.1 and absf(nav.point(cell).y-p.y)<1.8: room+=.125
+		if nav.valid(cell):
+			var height:float=nav.point(cell).y
+			if height>.1 and absf(height-p.y)<1.8: room+=.125
 	return room
 
 func crowd_cost(p: Vector3,nearby: PackedVector3Array,goals: PackedVector3Array) -> float:

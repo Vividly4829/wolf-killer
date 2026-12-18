@@ -84,6 +84,8 @@ func _navigation_layout(allow_cache: bool=true) -> void:
 		wolf_nav.block_zone(is_mob_excluded)
 		nav.load_edge_validation("player")
 		wolf_nav.load_edge_validation("enemy",[mob_exclusion_outline,WOLF_CABIN_BUFFER])
+	wolf_nav.exclusion_bounds=mob_exclusion_bounds.grow(.001)
+	wolf_nav.bounded_predicate=is_mob_excluded
 	var rally_cell := wolf_nav.nearest(4.0, 7.5, 15.0)
 	if rally_cell >= 0: exterior_rally_point = wolf_nav.point(rally_cell)
 	if not restored:
@@ -227,10 +229,25 @@ func is_safe_position(pos: Vector3) -> bool:
 	if tower_access and tower_access.is_upper_interior(pos): return true
 	return pos.y >= cabin_floor - .35 and pos.y <= cabin_floor + 2.55 and Geometry2D.is_point_in_polygon(Vector2(pos.x, pos.z), cabin_outline)
 
+# Many enemies check the exact same hunter coordinates during one tick.
+# Keep exact positions so the buffer boundary stays identical.
+var _exclusion_cache:Dictionary={}
+var _exclusion_tick:=-1
+
 func is_mob_excluded(pos: Vector3) -> bool:
 	# Ground enemies stay outside the house and terraces at every height.
 	var p := Vector2(pos.x, pos.z)
 	if not mob_exclusion_bounds.has_point(p): return false
+	var tick:=Engine.get_physics_frames()
+	if tick!=_exclusion_tick or _exclusion_cache.size()>=256:
+		_exclusion_cache.clear()
+		_exclusion_tick=tick
+	if _exclusion_cache.has(p):return _exclusion_cache[p]
+	var result:=_inside_mob_buffer(p)
+	_exclusion_cache[p]=result
+	return result
+
+func _inside_mob_buffer(p:Vector2) -> bool:
 	if Geometry2D.is_point_in_polygon(p, mob_exclusion_outline):
 		return true
 	for i in mob_exclusion_outline.size():

@@ -65,79 +65,35 @@ def cuff(s,x,y,z,r,w,col,band,ry=None):
         for i in range(len(a)):s.faces.append((a[i-1],b[i-1],b[i],a[i]))
 
 def furniture(obj,s,index,grip):
-    gold,ink,wood,points=styles[index]
-    # Ray-project a scalloped cheek rest or palm plate, including the inset
-    # border and carved star. The two faces follow the wood independently.
-    for sign in (-1,1):
-        def at(u,v,d):
+    # Project the diamond cuts onto each cheek separately. Leave service
+    # stocks and plain Navy grips uncheckered.
+    if index in [0,7,13,29,36]:return
+    for side in (-1,1):
+        def surface(u,v):
             if grip:
-                z=.032+.027*u-.024*v
-                y=-.091+.058*v
+                rake=.019 if index in [7,11,32] else -.012 if index in [8,12,28] else 0
+                z=.04+.023*u-.022*v+rake*(.8-.36*v)
+                y=-.103+.04*v
             else:
-                z=.241+.082*u
-                y=-.046+.052*v-.017*u
-            ok,p,_,_=obj.ray_cast(Vector((sign*.22,-z,y)),Vector((-sign,0,0)))
-            if not ok:return None
-            return (p.x+d*sign,y,z)
-        if any(at(cos(i*tau/24),sin(i*tau/24),0) is None for i in range(24)):continue
-        loops=[]
-        for r,h,col in [(1,-.002,ink),(.99,.0008,gold),(.93,.002,gold),(.87,.0022,ink),(.78,.0028,wood),(.61,.0037,wood),(.52,.004,gold),(.48,.0045,ink),(.28,.005,ink),(.015,.005,gold)]:
-            ring=[]
-            for j in range(32):
-                a=j*tau/32
-                q=r*(1-.067*cos(4*a))
-                pos=at(q*cos(a),q*sin(a),h)
-                if pos is None:return
-                ring.append(s.point(pos,tint(col,.88+.12*sin(j*3+index)),0))
-            loops.append(ring)
-        s.skin(loops)
-        for j in range(points):
-            a=j*tau/points
-            ray=[at(r*cos(a),r*sin(a),.0057) for r in [.045,.175,.39]]
-            s.pipe(ray,[.0007,.002 if grip else .0035,.0002],gold,n=5)
-        for i in range(12):
-            a=i*tau/12
-            q=at(.68*cos(a),.68*sin(a),.0036)
-            s.ball(q,(.0018,)*3,gold,n=6,m=4)
-        if not grip:
-            for k in [-1,1]:
-                s.pipe([at(.82*cos(a),k*.82*sin(a),.003) for a in [j*pi/24 for j in range(25)]],.0009,gold,n=5)
-
-def chasing(s,index,y,r,length,gold,ink):
-    # Faceted raised breech jacket with contrasting edges, a central rib,
-    # small inlaid lozenges and recessed longitudinal fields.
-    start={0:.025,1:0,2:.21,4:.025,5:.025,6:.0,10:0,26:.025,27:.0,29:.21,
-           30:.015,31:.025,33:.12,34:.0,35:.18,36:.07,37:.025}.get(index,.12 if index in (7,8,9,11,12,28,32) else .21)
-    span=(length-start)*(.28 if index not in (26,37) else .17)
-    for x in ([-.034,.034] if index==1 else [0.]):
-        rad=.032 if index==5 else .027 if index==31 else .024 if index==10 else r
-        radius_y=.038 if index==10 else rad
-        loops=[]
-        for t,h,c in [(0,-.001,ink),(0,.003,'485a68'),(.04,.005,gold),(.09,.005,gold),(.115,.003,ink),(.15,.004,'506472'),(.57,.003,'2e4252'),(.83,.002,'445361'),(.88,.003,gold),(.92,.003,gold),(1,-.001,ink)]:
-            row=[]
-            for j in range(24):
-                a=tau*j/24
-                flat=.0015*(cos(8*a)+1)
-                h2=h+flat+(t*.011 if index in [5,31] else 0)
-                row.append(s.point((x+(rad+h2)*sin(a),y+(radius_y+h2)*cos(a),-start-span*t),tint(c,.87+.12*cos(4*a)),0))
-            loops.append(row)
-        for a,b in zip(loops,loops[1:]+loops[:1]):
-            for i in range(len(a)):s.faces.append((a[i-1],b[i-1],b[i],a[i]))
-        for side in [-1,1]:
-            for j in range(5):
-                t=.23+j*.121
-                at=Vector((x+side*(rad+.006+(t*.011 if index in [5,31] else 0)),y,-start-t*span))
-                s.ball(at,(.0016,.0046,min(.007,span*.053)),gold if j%2==0 else ink,n=6,m=4)
-            if span>.08:
-                s.pipe([(x+side*rad*.51,y+radius_y*.87+.004,-start-span*t) for t in [.12,.27,.81,.89]],[.001,.0021,.0019,.001],gold,n=6)
-    if index in (0,4,5,26,30,31,37):
-        # Fine relief across the rear face.
-        for k in range(3):
-            s.pipe([(0,y-.006+.006*k,-start),(.011,y-.006+.006*k,-start),(.019,y-.006+.006*k,-start)],.0014,gold,n=5)
+                z=.087+.047*u
+                y=-.015+.016*v-.012*u
+            hit,p,_,_=obj.ray_cast(Vector((side*.14,-z,y)),Vector((-side,0,0)))
+            if hit:return (p.x+.00017*side,y,z)
+        for slope in [-1,1]:
+            for k in range(-12,13):
+                d=k/13
+                w=(1-d*d)**.5
+                row=[]
+                for j in range(7):
+                    t=w*(j/3-1)
+                    pt=surface((t+d)*.707,slope*(t-d)*.707)
+                    if pt:row.append(pt)
+                if len(row)>1:s.pipe(row,.00032,'392518' if slope==1 else '583724',n=4)
 
 def rebuild(index,paths):
     if index not in GUNS:return
     gold,ink,wood,points=styles[index]
+    gold='797875';ink='25272b'
     y,r,length=tubes[index]
     objects=sorted([o for o in bpy.context.scene.objects if o.type=='MESH'],key=lambda o:o.name)
     done=set()
@@ -151,14 +107,14 @@ def rebuild(index,paths):
             mat=obj.data.materials[0]
             if not mat.get('northern'):
                 mat['northern']=True
-                col={'wood':wood,'steel':'334555','silver':'acbabf','edge':'8295a1','brass':'c28c48','black':'16242c'}[role]
+                col={'wood':wood,'steel':'292c30','silver':'83817d','edge':'686b6b','brass':'947148','black':'141519'}[role]
                 mat.node_tree.nodes.get('Principled BSDF').inputs['Base Color'].default_value=tuple(a**2.2 for a in tint(col)[:3])+(1,)
         if stock or (grip and role in ('ivory','wood','black') and obj.dimensions.z>.14):
             # Round the wrist and thumb swell. Do not move action contacts.
             for v in obj.data.vertices:
                 p=v.co
                 if grip:
-                    p.x*=1+.102*exp(-((p.z+.117)/.044)**2)
+                    p.x*=1+.034*exp(-((p.z+.117)/.044)**2)
                 elif p.y<-.065:
                     p.z+=.009*exp(-((p.y+.245)/.064)**2)*max(0,min(1,(p.z+.056)/.085))
                     p.x*=1+.048*exp(-((p.y+.237)/.068)**2)
@@ -166,30 +122,16 @@ def rebuild(index,paths):
             furniture(obj,s,index,grip)
         if role=='bore' and parent not in done and (not parent.endswith('cylinder') or index==6):
             done.add(parent)
-            chasing(s,index,y,r,length,gold,ink)
-            for x in ([-.034,.034] if index==1 else [0.]):
-                for k,t in enumerate([.072,.208,.618] if index not in [6,10,27,34,36,37] else [.132,.50]):
-                    z=-length*(1-t)
-                    rad=r
-                    if index in [5,31]:
-                        rad=r-(r-(.03 if index==5 else .025))*length*t/(length-.025)
-                    if index==10:rad=.019
-                    if index==27:rad=.051
-                    if index==37 and k==1:continue
-                    cuff(s,x,y,z,rad,min(.012,length*.028),gold if k!=1 else 'bac7c4',ink if k!=1 else '47352b',.036 if index==10 else None)
-                if index not in [5,6,10,27,31,34,36,37]:
-                    for side in [-1,1]:
-                        for j in range(2):
-                            # Two fine twisted wires echo the pattern on the grip.
-                            row=[]
-                            for l in range(28):
-                                t=l/27
-                                a=side*1.02+.14*sin(t*points*pi+j*pi)
-                                row.append((x+(r+.0005)*sin(a),y+(r+.0005)*cos(a),-length*(.79-.37*t)))
-                            s.pipe(row,.00081,gold if j else 'a7b6bc',n=4)
-        if parent.endswith('cylinder') and role=='steel' and index!=6:
-            rad=.061 if index==9 else .044
-            for z in [-1,1]:cuff(s,0,0,z*(.041 if index==9 else .034),rad,.0034,gold,ink)
+            # Narrow ferrules on the old muzzle loaders. Most service
+            # barrels are plain blued steel all the way to the crown.
+            if index in [0,4,5,30,31]:
+                cuff(s,0,y,-length+.009,r,.003,'827260','54483f')
+            if index in [7,8,9,11,12,28,32]:
+                # Slot and retaining pin on the barrel lug.
+                for sign in [-1,1]:
+                    x=sign*.026
+                    s.pipe([(x,y-.036,-.146),(x+sign*.0015,y-.036,-.146)],.005,'686560',n=16)
+                    s.pipe([(x+sign*.0017,y-.039,-.144),(x+sign*.0017,y-.033,-.148)],.00069,'191c20',n=5)
         if index==35 and role=='fuel':
             for z in [-.195,-.365]:cuff(s,0,-.105,z,.063,.013,gold,ink)
         if parent.endswith('breech') and role in ['edge','black']:

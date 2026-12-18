@@ -198,6 +198,14 @@ func _mesh(parent: Node3D, geometry: Mesh, point: Vector3, material: String, rot
 func _loft(parent: Node3D, sections: Array, material: String, point: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	# z, centre height, half width, half height; chamfered corners carry highlights.
 	var ring := [Vector2(-.76,-1), Vector2(.76,-1), Vector2(1,-.76), Vector2(1,.76), Vector2(.76,1), Vector2(-.76,1), Vector2(-1,.76), Vector2(-1,-.76)]
+	# Rounded sections for carved furniture, flat facets on machined parts.
+	if sections.size()>=5 and material in ["wood","ivory","steel","black"] and preload("res://scripts/weapon_catalog.gd").is_gun(index):
+		ring.clear()
+		for j in 24:
+			var angle:=TAU*j/24.
+			var power:=.68 if material=="wood" else .74
+			ring.append(Vector2(signf(cos(angle))*pow(absf(cos(angle)),power),signf(sin(angle))*pow(absf(sin(angle)),power)))
+	var n:=ring.size()
 	var vertices: Array[Vector3] = []
 	for section: Vector4 in sections:
 		for corner: Vector2 in ring:
@@ -205,13 +213,13 @@ func _loft(parent: Node3D, sections: Array, material: String, point: Vector3 = V
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for row: int in range(sections.size() - 1):
-		for side: int in 8:
-			var a := row * 8 + side
-			var b := row * 8 + (side + 1) % 8
-			for vertex: int in [a,b,b+8,a,b+8,a+8]:
+		for side: int in n:
+			var a := row * n + side
+			var b := row * n + (side + 1) % n
+			for vertex: int in [a,b,b+n,a,b+n,a+n]:
 				surface.add_vertex(vertices[vertex])
-	var last := (sections.size() - 1) * 8
-	for side: int in range(1,7):
+	var last := (sections.size() - 1) * n
+	for side: int in range(1,n-1):
 		for vertex: int in [0,side+1,side,last,last+side,last+side+1]:
 			surface.add_vertex(vertices[vertex])
 	surface.generate_normals()
@@ -257,6 +265,8 @@ func _barrel(parent: Node3D, start: float, end: float, y: float, radius: float, 
 	for segment: int in sides:
 		var a:=TAU*float(segment)/sides
 		var b:=TAU*float(segment+1)/sides
+		if sides==8:
+			a+=PI/8.; b+=PI/8.
 		var radial_a:=Vector3(sin(a),cos(a),0)
 		var radial_b:=Vector3(sin(b),cos(b),0)
 		var back_a:=radial_a*radius+Vector3(0,0,start)
@@ -291,38 +301,49 @@ func _sights(parent: Node3D, end: float, y: float, rear: float = -.12) -> void:
 		ancestor = ancestor.get_parent() as Node3D
 	_box(parent, Vector3(0,y+.017,end+.05), Vector3(.015,.027,.023), "black")
 	_box(parent, Vector3(0,y+.031,end+.05), Vector3(.006,.008,.017), "brass")
+	if index in [2,13,14,15,16,17,29,33]:
+		_loft(parent,[Vector4(.033,.004,.014,.011),Vector4(.023,.005,.016,.012),Vector4(-.033,.002,.014,.009),Vector4(-.049,0,.013,.006)],"steel",Vector3(0,y,rear))
+		_cylinder(parent,Vector3(0,y+.005,rear-.026),.036,.004,"edge",Vector3.RIGHT)
 	_box(parent, Vector3(0,y+.017,rear), Vector3(.040,.012,.028), "steel")
 	for x: float in [-.016,.016]:
 		_box(parent, Vector3(x,y+.026,rear), Vector3(.008,.018,.013), "edge")
 
 func _stock(end: float, full: bool = false) -> void:
-	var sections := [Vector4(.35,-.063,.047,.102), Vector4(.32,-.061,.057,.107), Vector4(.22,-.041,.052,.092), Vector4(.11,-.013,.030,.044), Vector4(.015,.002,.033,.032), Vector4(-.15,.004,.039,.040)]
+	var drop:=.018 if index in [1,5,17] else -.008 if index in [13,29] else 0.
+	var sections := [
+		Vector4(.35,-.058-drop,.042,.087),Vector4(.334,-.057-drop,.044,.088),
+		Vector4(.28,-.047-drop,.046,.081),Vector4(.211,-.035-drop,.043,.071),
+		Vector4(.174,-.029-drop,.038,.062),Vector4(.151,-.025-drop,.034,.054),
+		Vector4(.135,-.029-drop*.8,.031,.039),Vector4(.11,-.022-drop*.6,.028,.032),
+		Vector4(.08,-.014-drop*.4,.027,.031),Vector4(.045,-.003,.029,.034),
+		Vector4(.015,.002,.033,.035),Vector4(-.15,.004,.035,.037)]
 	if full:
 		sections.append(Vector4(end*.65,.005,.028,.029))
 		sections.append(Vector4(end+.08,.012,.023,.023))
 	_loft(root, sections, "wood")
-	_box(root, Vector3(0,-.062,.350), Vector3(.099,.207,.013), "brass" if index in [0,2,5,16] else "edge")
-	for x: float in [-.056,.056]:
-		_screw(root, Vector3(x,-.067,.26), .005, Vector3.RIGHT if x>0 else Vector3.LEFT)
-	# Raised cheekpiece and a slender inlaid stock line follow the walnut contour.
-	_box(root, Vector3(-.047,-.022,.245), Vector3(.013,.065,.155), "wood", .13)
-	for x: float in [-.035,.035]:
-		_rod(root, Vector3(x,-.016,.19), Vector3(x,.004,.045), .0016, "brass", 8)
+	var plate:="brass" if index in [0,2,5,16] else "steel"
+	_loft(root,[Vector4(.36,-.058-drop,.039,.083),Vector4(.358,-.058-drop,.042,.087),Vector4(.355,-.058-drop,.043,.088),Vector4(.35,-.058-drop,.043,.088),Vector4(.347,-.058-drop,.042,.086)],plate)
+	for h in [-.054,.054]:_screw(root,Vector3(0,-.058-drop+h,.36),.005,Vector3.BACK)
+	if index in [1,14,15,17]:
+		_oval(root,Vector3(-.036,-.031-drop,.245),Vector3(.015,.043,.079),"wood")
+	# Tapered tang let into the wrist.
+	_rod(root,Vector3(0,.036,.016),Vector3(0,.012,.109),.006,"steel",12)
+	_screw(root,Vector3(0,.024,.08),.004,Vector3.UP)
 
 func _grip(parent: Node3D, short: bool = false, material: String = "wood") -> void:
 	# Rounded palm swell, flared heel and continuous backstrap, rather than a bent stick.
 	var grip:=Node3D.new(); parent.add_child(grip); grip.name="SculptedGrip"
 	if short: grip.scale=Vector3(.86,.78,.88)
-	var contour: Array=[Vector4(.177,.064,.033,.028),Vector4(.166,.062,.039,.038),Vector4(.138,.052,.036,.044),Vector4(.094,.032,.032,.044),Vector4(.042,.013,.027,.037),Vector4(-.010,.0,.023,.030)]
+	var rake:=.019 if index in [7,11,32] else -.012 if index in [8,12,28] else 0.
+	var contour: Array=[Vector4(.164,.064+rake,.026,.041),Vector4(.159,.064+rake,.03,.044),
+		Vector4(.148,.061+rake,.031,.043),Vector4(.131,.054+rake*.95,.032,.039),
+		Vector4(.105,.04+rake*.8,.031,.037),Vector4(.078,.025+rake*.5,.029,.035),
+		Vector4(.052,.01+rake*.2,.025,.032),Vector4(.031,.004,.024,.031),
+		Vector4(.016,.003,.024,.035),Vector4(-.010,.0,.023,.03)]
 	var strap:=_loft(grip,contour,"steel"); strap.rotation.x=PI/2
-	var panel:=_loft(grip,contour,material); panel.rotation.x=PI/2; panel.scale=Vector3(1.055,.90,.94); panel.position.y=-.004
+	var panel:=_loft(grip,contour,material); panel.rotation.x=PI/2; panel.scale=Vector3(1.115,.97,.974); panel.position.y=-.002
 	for side: float in [-1.,1.]:
-		_screw(grip,Vector3(side*.036,-.105,.035),.005,Vector3.RIGHT*side)
-		for row in 9:
-			var y: float=-.064-row*.008
-			var z: float=.018+row*.004
-			_rod(grip,Vector3(side*.035,y,z-.017),Vector3(side*.035,y-.008,z+.017),.00065,"black",5)
-			_rod(grip,Vector3(side*.035,y,z+.017),Vector3(side*.035,y-.008,z-.017),.00065,"black",5)
+		_screw(grip,Vector3(side*.032,-.105,.04+rake*.8),.004,Vector3.RIGHT*side)
 
 func _oval(parent: Node3D,point: Vector3,radii: Vector3,material: String) -> MeshInstance3D:
 	var sphere:=SphereMesh.new(); sphere.radius=1; sphere.height=2; sphere.radial_segments=24; sphere.rings=12
@@ -354,7 +375,15 @@ func _guard(parent: Node3D, point: Vector3 = Vector3(0,-.054,-.060), width: floa
 		if i > 0:
 			_rod(parent,last,p,.0045,material,8)
 		last = p
-	_rod(parent, Vector3(0,-.022,point.z-.005), Vector3(0,-.062,point.z+.012), .004,"black")
+	# Curved trigger shoe within the bow.
+	var toe:=point+Vector3(0,-width*.46,width*.27)
+	var start:=point+Vector3(0,width*.72,-width*.21)
+	for j in 8:
+		var t:float=(j+1)/8.
+		var next:= (point+Vector3(0,width*.72,-width*.21)).lerp(toe,t)
+		next.z-=width*.26*sin(t*PI)
+		_rod(parent,start,next,.0042-.0017*t,"black",10)
+		start=next
 
 func _hammer(parent: Node3D, point: Vector3, flint: bool = false, name: String = "hammer") -> Node3D:
 	var hammer := _node(name,point,parent)
@@ -418,7 +447,11 @@ func _flintlock() -> void:
 func _coach_gun() -> void:
 	action="break"
 	_stock(-.67)
-	_box(root,Vector3(0,.026,-.105),Vector3(.100,.096,.21),"silver")
+	_loft(root,[Vector4(.032,.009,.029,.025),Vector4(.004,.021,.037,.036),Vector4(-.034,.025,.045,.041),Vector4(-.094,.021,.049,.041),Vector4(-.148,.019,.05,.039),Vector4(-.19,.016,.052,.036),Vector4(-.206,.012,.046,.031)],"silver")
+	_cylinder(root,Vector3(0,.018,-.19),.11,.018,"edge",Vector3.RIGHT)
+	for side in [-1.,1.]:
+		_oval(root,Vector3(side*.045,.021,-.087),Vector3(.009,.029,.071),"silver")
+		_screw(root,Vector3(side*.054,.019,-.05),.006,Vector3.RIGHT*side)
 	for side: float in [-1.,1.]:
 		_engrave(root,side*.052,.025,-.10,.12)
 		_hammer(root,Vector3(side*.054,.050,-.010),false,"hammer" if side>0 else "hammer_left")
@@ -428,7 +461,7 @@ func _coach_gun() -> void:
 		_barrel(hinge,.025,-.54,.044,.032,x)
 		_cylinder(hinge,Vector3(x,.044,.022),.01,.025,"brass")
 	_box(hinge,Vector3(0,.078,-.26),Vector3(.014,.008,.51),"steel")
-	_loft(hinge,[Vector4(-.06,-.012,.050,.029),Vector4(-.25,-.015,.042,.032),Vector4(-.39,-.006,.034,.023)],"wood")
+	_loft(hinge,[Vector4(-.044,-.009,.046,.023),Vector4(-.084,-.009,.048,.027),Vector4(-.224,-.012,.042,.029),Vector4(-.305,-.008,.039,.026),Vector4(-.35,-.002,.035,.021),Vector4(-.368,.004,.024,.015)],"wood")
 	_sights(hinge,-.54,.077,-.02)
 	_guard(root,Vector3(0,-.051,-.050),.053,"steel")
 	var latch := _node("latch",Vector3(0,.080,-.055))
@@ -478,18 +511,26 @@ func _revolver() -> void:
 	_cylinder(assembly,Vector3(0,.048,-.075),.129,.009,"edge")
 	_cylinder(root,Vector3(0,.048,-.027),.012,radius*.94,"steel",Vector3.FORWARD,40)
 	var y := .048+radius*.64
-	_barrel(assembly,-.12,-length-.12,y,.020 if not lemat else .023,0,8 if index in [7,8] else 40)
+	_barrel(assembly,-.12,-length-.12,y,.020 if not lemat else .023,0,8 if index==7 else 40)
 	if index in [8,11,12]:
 		_box(assembly,Vector3(0,.106,-.065),Vector3(.033,.017,.142),"steel")
+	_oval(root,Vector3(0,.048,-.024),Vector3(radius*.97,radius*.97,.017),"steel")
 	_box(assembly,Vector3(0,.044,-.139),Vector3(.052,.100,.037),"steel")
+	if capball:
+		_loft(assembly,[Vector4(-.139,.043,.024,.036),Vector4(-.176,.045,.022,.031),Vector4(-.201,.05,.018,.02),Vector4(-.22,.058,.014,.011)],"steel")
+		_cylinder(assembly,Vector3(0,.047,-.143),.06,.006,"edge",Vector3.RIGHT)
+		_cylinder(assembly,Vector3(0,.014,-.15),.052,.007,"black",Vector3.RIGHT)
 	_sights(assembly,-length-.12,y+.017,-.016)
 	_hammer(root,Vector3(0,.070,.008))
 	_guard(root,Vector3(0,-.040,-.052),.032,"brass" if index in [7,9,11] else "steel")
 	for side: float in [-1.,1.]:
 		_screw(root,Vector3(side*.028,.025,-.003),.007,Vector3.RIGHT*side)
 		_screw(root,Vector3(side*.028,-.013,-.035),.005,Vector3.RIGHT*side)
-		_engrave(root,side*.029,.008,-.023,.045)
+		_screw(root,Vector3(side*.029,.002,-.062),.004,Vector3.RIGHT*side)
 	if capball:
+		var catch_z:float=-.139-length*.67
+		_loft(assembly,[Vector4(.014,.037,.011,.024),Vector4(.009,.039,.013,.026),Vector4(-.013,.039,.012,.026),Vector4(-.021,.042,.009,.02)],"steel",Vector3(0,0,catch_z))
+		_cylinder(assembly,Vector3(0,.019,catch_z),.028,.004,"edge",Vector3.RIGHT)
 		var rammer := _node("rammer",Vector3(0,.006,-.139))
 		_cylinder(rammer,Vector3(0,0,-length*.35),length*.69,.008,"edge")
 		_box(rammer,Vector3(0,0,-length*.67),Vector3(.024,.017,.04),"steel")
@@ -551,13 +592,21 @@ func _rifle() -> void:
 	_stock(end,index==13)
 	var receiver_material := "brass" if index==2 else "steel"
 	_box(root,Vector3(0,.030,-.095),Vector3(.076,.105,.244 if index!=17 else .27),receiver_material)
+	if index in [2,16,17]:
+		for side in [-1.,1.]:
+			_loft(root,[Vector4(.022,.008,.004,.018),Vector4(-.012,.023,.006,.036),Vector4(-.048,.035,.006,.045),Vector4(-.156,.035,.006,.045),Vector4(-.19,.034,.004,.03)],receiver_material,Vector3(side*.037,0,0))
+		_cylinder(root,Vector3(0,.025,-.179),.092,.008,"black",Vector3.RIGHT)
+	elif index in [14,15]:
+		_cylinder(root,Vector3(0,.009,-.119),.09,.012,"edge",Vector3.RIGHT)
+		_loft(root,[Vector4(.046,.003,.026,.023),Vector4(.018,.024,.038,.041),Vector4(-.034,.032,.041,.052),Vector4(-.119,.03,.042,.055)],"steel")
 	var radius := .033 if index==17 else (.029 if index==15 else .023)
 	_barrel(root,-.19,end,.073,radius,0,8 if index in [2,15] else 40)
 	if index!=13:
-		_loft(root,[Vector4(-.22,.005,.035,.035),Vector4(-.39,.004,.037,.039),Vector4(-.62,.014,.029,.028)],"wood")
+		_loft(root,[Vector4(-.217,.009,.033,.034),Vector4(-.247,.008,.036,.037),Vector4(-.39,.006,.036,.038),Vector4(-.537,.012,.033,.033),Vector4(-.603,.016,.031,.03),Vector4(-.62,.019,.028,.027)],"wood")
 	if index in [2,16,17]:
 		_barrel(root,-.21,end+.05,.009,.018 if index!=17 else .025)
 	for z: float in [-.35,end+.14]:
+		if z<-.63 and index in [14,15]:continue
 		_ring(root,Vector3(0,.039,z),.044,.0035,"steel",Vector3.FORWARD,1.34)
 		_screw(root,Vector3(.046,.03,z),.004)
 	for side: float in [-1.,1.]:
@@ -816,7 +865,17 @@ func _mauser_rifle() -> void:
 	var bolt:=_node("bolt",Vector3(0,.075,-.055))
 	_cylinder(bolt,Vector3.ZERO,.20,.022,"silver")
 	_rod(bolt,Vector3(0,0,.025),Vector3(.09,-.008,.025),.009,"steel")
-	_cylinder(bolt,Vector3(.096,-.008,.025),.026,.018,"edge",Vector3.RIGHT)
+	_oval(bolt,Vector3(.096,-.008,.025),Vector3(.018,.018,.018),"edge")
+	_cylinder(bolt,Vector3(0,0,.102),.019,.025,"steel")
+	_cylinder(bolt,Vector3(0,0,.115),.012,.016,"edge")
+	for z in [-.217,-.054]:
+		_cylinder(root,Vector3(0,.07,z),.034,.035,"steel")
+	for side in [-1.,1.]:
+		_box(root,Vector3(.029*side,.061,-.132),Vector3(.009,.029,.145),"edge")
+	_box(root,Vector3(0,.102,-.343),Vector3(.032,.012,.113),"steel")
+	for side in [-1.,1.]:
+		_box(root,Vector3(side*.012,.113,-.346),Vector3(.005,.011,.091),"edge")
+	_cylinder(root,Vector3(0,.113,-.37),.043,.006,"black",Vector3.RIGHT)
 	_box(bolt,Vector3(0,.035,.085),Vector3(.009,.046,.04),"black")
 	_guard(root,Vector3(0,-.045,-.04),.044,"steel")
 	for z: float in [-.40,-.80,-1.06]:
@@ -906,7 +965,11 @@ func _luger() -> void:
 	_rod(drum,crank_start,crank_start+Vector3(.052,0,0),.005,"steel")
 	_cylinder(drum,crank_start+Vector3(.052,0,0),.010,.009,"edge",axis)
 	# The feed tower leaves the rear rim tangentially and moves with the drum.
-	_rod(drum,Vector3(0,.040,.065),Vector3(0,.130,.037),.021,"black",8)
+	_box(drum,Vector3(0,.098,.062),Vector3(.041,.116,.046),"black",-.19)
+	for side in [-1.,1.]:
+		_rod(drum,Vector3(.02*side,.048,.068),Vector3(.02*side,.139,.05),.002,"edge",8)
+	_cylinder(drum,axis*.032,.007,.056,"black",axis,40)
+	_ring(drum,axis*.038,.054,.002,"edge",axis)
 	_box(drum,Vector3(0,.075,.053),Vector3(.046,.025,.032),"edge")
 
 	_sights(root,-.4,.096,-.14); muzzle=Vector3(0,.078,-.415)

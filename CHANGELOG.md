@@ -1,5 +1,10 @@
 # Wolf Island release notes
 
+## 0.5.6 — Field armory
+
+- Revised the firearm silhouettes, stock contours, metal finishes, grips and checkering. Kept existing sight lines and action pivots.
+- Reduced split-screen snapshot copying, combined limb hitbox updates, cached cabin exclusion checks and staggered pack perception. Native render scale and shadow settings are unchanged.
+
 ## 0.5.5 — Northern armory
 
 - Reworked all 29 firearm models in Blender with carved stocks, inlaid metalwork and new store portraits.

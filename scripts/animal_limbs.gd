@@ -29,6 +29,7 @@ func _ready() -> void:
 				parts[zone].nodes.append(node)
 		for zone in parts.keys(): register(zone,parts[zone])
 	_process(0)
+	if areas.is_empty():set_process(false)
 func register(zone: String,data: Dictionary) -> void:
 	parts[zone]=data
 	# Replica shots resolve on the host. Keep visual limb state, but avoid
@@ -77,12 +78,14 @@ func _process(_delta: float) -> void:
 		if not areas.has(zone): continue
 		if animal.dead: areas[zone].collision_layer=0; continue
 		var endpoints:=points(data); var a: Vector3=endpoints[0]; var b: Vector3=endpoints[1]
-		var area: Area3D=areas[zone]; area.global_position=(a+b)*.5
+		var area: Area3D=areas[zone]
 		var capsule: CapsuleShape3D=area.get_child(0).shape
 		var length:=a.distance_to(b)
 		var height:=length+capsule.radius*2
 		if absf(capsule.height-height)>.003: capsule.height=height
-		if length>.001: area.global_basis=Basis(Quaternion(Vector3.UP,(b-a)/length))
+		var orientation:=Basis(Quaternion(Vector3.UP,(b-a)/length)) if length>.001 else area.global_basis
+		var pose:=Transform3D(orientation,(a+b)*.5)
+		if area.global_transform!=pose:area.global_transform=pose
 	if animal.dead: set_process(false)
 func speed_factor() -> float:
 	return maxf(.12,1.0-severed.size()*.34-float(injuries.size())*.04)
@@ -109,7 +112,8 @@ func show_loss(zone: String,point: Vector3,direction: Vector3) -> void:
 	animal.game.gore.animal_limb(data.nodes,point,direction,radius,.55 if animal.get("species")=="deer" else .12)
 	_process(0)
 func apply_snapshot(data: Dictionary) -> void:
-	injuries=data.get("injuries",{}).duplicate()
+	if injuries!=data.get("injuries",{}):injuries=data.get("injuries",{}).duplicate()
+	if severed.is_empty() and data.get("severed",[]).is_empty():return
 	for zone in data.get("severed",[]):
 		if parts.has(zone) and not severed.has(zone):
 			severed.append(zone); show_loss(zone,points(parts[zone])[0],Vector3.UP)

@@ -244,7 +244,7 @@ func line_clear(ax: float,az: float,bx: float,bz: float) -> bool:
 	# Each half-cell is shorter than the exclusion sampling interval. Reuse
 	# the shared endpoints, preserving the exact samples and deck transitions.
 	var steps:=maxi(1,ceili(Vector2(bx-ax,bz-az).length()/(cell_size*.5)))
-	var check_zone:=excluded_region.is_valid()
+	var check_zone:=crosses_exclusion_bounds(ax,az,bx,bz)
 	if check_zone and excluded_region.call(Vector3(ax,0,az)):return false
 	var x:=ax; var z:=az
 	var deck:=_deck_at(x,z); var cell:=at(x,z)

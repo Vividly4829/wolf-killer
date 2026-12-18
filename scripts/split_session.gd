@@ -99,12 +99,26 @@ func _process(_delta: float) -> void:
 	# Canvas coordinates stay at the UI design size. The camera textures must
 	# use real framebuffer pixels, otherwise 4K just enlarges two 1280x360 views.
 	var pixels:=Vector2i((get_viewport().get_stretch_transform()*Rect2(Vector2.ZERO,area)).size)
+	if pixels!=_previous_pixels or area!=_previous_area or screens.size()!=_previous_count:
+		_previous_pixels=pixels
+		_previous_area=area
+		_previous_count=screens.size()
+		_resize_views(area,pixels)
+	_update_controls()
+
+var _previous_pixels:=Vector2i.ZERO
+var _previous_area:=Vector2.ZERO
+var _previous_count:=-1
+
+func _resize_views(area:Vector2,pixels:Vector2i) -> void:
 	for i in screens.size():
 		var rect := view_rect(i)
 		screens[i].position=rect.position*area
 		screens[i].size=rect.size*area
 		var render_size:=Vector2i(Vector2(pixels)*rect.size)
 		if views[i].size!=render_size: views[i].size=render_size
+
+func _update_controls() -> void:
 	for game in games:
 		if is_instance_valid(game.hud): game.hud.visible=game.mode!="playing"
 	var connected := Input.get_connected_joypads()
