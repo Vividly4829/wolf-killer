@@ -6,7 +6,7 @@ uniform float aurora_strength : hint_range(0.0,1.0) = 0.0;
 // Host-synchronized phase rather than TIME keeps online and split views aligned.
 uniform float aurora_phase = 0.0;
 uniform vec3 sun_direction = vec3(-.50,.40,-.77);
-uniform sampler2D photographed_sky : source_color,filter_linear_mipmap,repeat_enable;
+uniform float twilight = 0.0;
 float cloud_brush(vec2 p) {
 	vec2 cell = floor(p);
 	vec2 f = fract(p);
@@ -38,60 +38,75 @@ vec3 northern_lights(vec3 direction) {
 	}
 	return glow * northern_sky;
 }
-// Continuous cloud density: broad volumes, smaller wisps and soft edges.
-float cloud_density(vec3 direction, float clock) {
-	vec2 uv = direction.xz / max(.16, direction.y + .20);
-	uv += vec2(clock * .0014, clock * .0007);
-	float broad = cloud_brush(uv * .58);
-	float detail = cloud_brush(uv * 1.53 + vec2(17.3,-8.2));
-	float wisps = cloud_brush(uv * 4.10 + vec2(-11.4,21.8));
-	float mass = broad * .57 + detail * .29 + wisps * .14;
-	return smoothstep(.66 - cloud_cover * .47, .87 - cloud_cover * .43, mass);
+// Wind-stretched gouache strokes. Project onto the cloud deck so the
+// same formations continue across the panoramic seam in both seats.
+float cloud_density(vec3 d, float clock) {
+    vec2 p=d.xz*vec2(2.85,3.3)+vec2(clock*.0028,clock*.0008);
+    float h=d.y*(1.46-.48*d.y);
+    float broad=cloud_brush(p+vec2(h*2.2,8.3*h));
+    float cut=cloud_brush(p*1.82+vec2(11.2+14.*h,broad*.53-9.*h));
+    float streak=cloud_brush(p*4.5+vec2(24.+h*37.,h*52.+cut*.52));
+    return .49*broad+.31*cut+.20*streak+.47*cloud_cover-.091;
 }
-vec3 atmosphere(vec3 direction, float clouds) {
-	float height = max(direction.y,0.0);
-	float gradient = pow(height,.52);
-	vec3 day = mix(vec3(.37,.49,.59),vec3(.055,.19,.36),gradient);
-	vec3 night = mix(vec3(.042,.058,.087),vec3(.009,.019,.043),gradient);
-	vec3 sky_color = mix(night,day,daylight);
-	vec2 panorama_uv=vec2(atan(direction.x,-direction.z)/6.2831853+.5,acos(clamp(direction.y,-1.0,1.0))/3.14159265);
-	vec3 photograph=texture(photographed_sky,panorama_uv).rgb;
-	photograph=photograph/(vec3(1.0)+photograph);
-	sky_color=mix(sky_color,photograph,daylight*(.87-cloud_cover*.38));
-	float sun_facing = max(dot(direction,normalize(sun_direction)),0.0);
-	float haze = pow(sun_facing,8.0) * pow(1.0-height,2.0) * daylight;
-	sky_color += vec3(.12,.095,.056) * haze * (1.0-cloud_cover*.65);
-	if(blood_moon) sky_color = mix(vec3(.14,.046,.046),vec3(.026,.017,.038),gradient);
-	float lit_edge = .08*(1.0-clouds);
-	vec3 cloud_shade = mix(vec3(.028,.038,.057),vec3(.27,.32,.38),daylight);
-	vec3 cloud_light = mix(vec3(.064,.079,.105),vec3(.57,.61,.64),daylight);
-	vec3 cloud_color = mix(cloud_light,cloud_shade,smoothstep(.08,.85,clouds));
-	cloud_color += vec3(.18,.16,.12) * max(lit_edge,0.0) * daylight;
-	sky_color = mix(sky_color,cloud_color,clouds * mix(.55,.97,cloud_cover));
-	float aurora = aurora_strength * (1.0-smoothstep(0.0,.12,daylight));
-	if(aurora>.001 && !blood_moon) sky_color += northern_lights(direction)*aurora*(1.0-clouds*.90)*.68;
-	return sky_color;
+vec3 atmosphere(vec3 d,float mass) {
+    float h=max(d.y,0.);
+    float facing=max(dot(d,normalize(sun_direction)),0.);
+    float rim=pow(facing,5.);
+    vec3 horizon=mix(vec3(.748,.787,.718),vec3(1.,.412,.226),twilight);
+    vec3 high=mix(vec3(.063,.294,.409),vec3(.151,.18,.34),twilight);
+    vec3 air=mix(vec3(.371,.643,.70),vec3(.882,.462,.423),twilight);
+    vec3 day=mix(mix(horizon,air,smoothstep(-.025,.235,h)),high,smoothstep(.10,.69,h));
+    vec3 night=mix(vec3(.128,.231,.31),vec3(.015,.037,.103),smoothstep(-.035,.52,h));
+    vec3 sky_color=mix(night,day,daylight);
+    if(blood_moon) sky_color=mix(vec3(.36,.113,.101),vec3(.053,.025,.087),smoothstep(.0,.59,h));
+    vec3 storm=mix(vec3(.075,.142,.21),vec3(.38,.495,.552),daylight);
+    sky_color=mix(sky_color,storm,cloud_cover*cloud_cover*.74);
+    // Broad flat banks, narrow sunlit edge, broken wisps below.
+    float shade=smoothstep(.64,.67,mass)*.44+smoothstep(.77,.81,mass)*.56;
+    vec3 shadow=mix(vec3(.266,.402,.505),vec3(.35,.197,.32),twilight);
+    vec3 light=mix(vec3(.839,.817,.694),vec3(1.,.69,.421),twilight);
+    vec3 clouds=mix(mix(vec3(.078,.137,.218),vec3(.029,.058,.136),shade),mix(light,shadow,shade),daylight);
+    clouds=mix(clouds,storm*.9,cloud_cover*.53);
+    float opacity=smoothstep(.559,.58,mass)*.84+smoothstep(.475,.56,mass)*.16;
+    sky_color=mix(sky_color,clouds,opacity*smoothstep(.018,.122,h)*.88);
+    sky_color+=vec3(.255,.131,.043)*rim*daylight*(1.-cloud_cover);
+    sky_color+=vec3(.23,.084,.035)*twilight*(1.-smoothstep(.0,.31,h));
+    if(aurora_strength>.001 && !blood_moon)
+        sky_color+=northern_lights(d)*aurora_strength*(1.-opacity*.83)*.82;
+    // Distant ridgelines sit behind all playable geometry and fade in storms.
+    vec2 bearing=normalize(d.xz+vec2(.00001));
+    if (h<.18) {
+        float ridge=.012+.077*cloud_brush(bearing*6.2)+.032*cloud_brush(bearing*19.)+.009*cloud_brush(bearing*61.);
+        vec3 distance_color=mix(vec3(.035,.087,.16),vec3(.294,.443,.53),daylight);
+        distance_color=mix(distance_color,vec3(.369,.24,.32),twilight);
+        float crest=1.-smoothstep(ridge-.002,ridge+.001,h);
+        float snow=crest*smoothstep(.057,.079,ridge)*smoothstep(ridge-.02,ridge,h);
+        sky_color=mix(sky_color,distance_color+snow*vec3(.26,.22,.17)*daylight,crest*.61*(1.-cloud_cover*.8));
+        float near_ridge=.006+.053*cloud_brush(bearing*9.+17.)+.019*cloud_brush(bearing*36.);
+        sky_color=mix(sky_color,distance_color*.75,(1.-smoothstep(near_ridge-.001,near_ridge+.002,h))*.67*(1.-cloud_cover*.72));
+    }
+    return sky_color;
 }
 void sky() {
 	// A single pass also supports the shipped OpenGL compatibility renderer;
 	// it avoids an extra screen buffer or a separate volumetric cloud pass.
 	float clouds=cloud_density(EYEDIR,TIME);
 	COLOR=atmosphere(EYEDIR,clouds);
-		float clear=1.0-clouds*.94;
+		float clear=1.-smoothstep(.57,.81,clouds)*.96;
 		float angle=dot(normalize(sun_direction),EYEDIR);
-		float disk=smoothstep(.99994,.99997,angle);
+		float disk=smoothstep(.9986,.99886,angle);
 		float halo=pow(max(angle,0.0),180.0);
 		if(daylight>.12) {
 			COLOR+=vec3(.24,.19,.12)*halo*clear*daylight;
 			COLOR=mix(COLOR,vec3(1.0,.91,.72),disk*clear*daylight);
 		} else {
-			float moon=smoothstep(.99968,.99978,angle);
+			float moon=smoothstep(.9977,.998,angle);
 			if(!blood_moon) {
-				float shadow=smoothstep(.99969,.99979,dot(normalize(sun_direction+vec3(.013,.004,0)),EYEDIR));
+				float shadow=smoothstep(.9977,.998,dot(normalize(sun_direction+vec3(.033,.011,0)),EYEDIR));
 				moon*=1.0-shadow;
 			}
-			COLOR+=vec3(.035,.050,.080)*halo*clear;
-			COLOR=mix(COLOR,blood_moon ? vec3(.74,.24,.12) : vec3(.72,.76,.74),moon*clear);
+			COLOR+=vec3(.115,.184,.215)*halo*clear;
+			COLOR=mix(COLOR,blood_moon ? vec3(.74,.24,.12) : vec3(.94,.92,.74),moon*clear);
 			vec2 star_uv=vec2(atan(EYEDIR.x,-EYEDIR.z),asin(clamp(EYEDIR.y,-1.0,1.0)))*vec2(125.0,115.0);
 			vec2 cell=floor(star_uv);
 			float star=fract(sin(dot(cell,vec2(127.1,311.7)))*43758.5453);

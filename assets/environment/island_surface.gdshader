@@ -45,7 +45,7 @@ void fragment() {
 	else if(abs(n.z)>abs(n.y)) uv=world_position.xy;
 	float wash=brush(uv*.65);
 	float fine=brush(uv*5.2+vec2(31.7,-14.8));
-	float grain=.88+wash*.12+fine*.06;
+	float grain=.82+.09*smoothstep(.26,.31,wash)+.09*smoothstep(.58,.63,wash)+fine*.039;
 	bool grass=base.g>base.r*1.06 && base.g>base.b*1.22;
 	bool red_paint=base.r>base.g*1.65 && base.r>base.b*1.75;
 	bool timber=base.r>base.b*1.38 && base.g>base.b*1.1 && !grass;
@@ -60,9 +60,9 @@ void fragment() {
 	} else if(terrain) {
 		float earth=smoothstep(.035,.15,base.r-base.b);
 		result=mix(vec3(.17,.195,.205),vec3(.26,.215,.155),earth)*(.82+wash*.23+fine*.08);
-	} else if(red_paint) result=vec3(.28,.085,.062)*grain;
-	else if(pale) result=vec3(.57,.60,.56)*grain;
-	else if(timber) result=vec3(.28,.185,.105)*(.78+min(base.r*1.6,.5))*grain;
+	} else if(red_paint) result=vec3(.419,.089,.049)*grain;
+	else if(pale) result=vec3(.635,.627,.531)*grain;
+	else if(timber) result=vec3(.329,.173,.081)*(.78+min(base.r*1.6,.5))*grain;
 	else if(grass) result=mix(vec3(.13,.18,.065),vec3(.30,.215,.09),wash)*grain;
 	else {
 		float value=dot(base,vec3(.25,.5,.25));
@@ -75,7 +75,7 @@ void fragment() {
 	if(season==3 && !sheltered) {
 		float drift=brush(world_position.xz*.44+vec2(23.1,7.4));
 		snow=smoothstep(.28+drift*.12,.78,n.y)*.96;
-		vec3 snow_color=mix(vec3(.43,.51,.58),vec3(.61,.66,.69),wash*.58+fine*.42);
+		vec3 snow_color=mix(vec3(.297,.443,.613),vec3(.674,.761,.839),wash*.58+fine*.42);
 		result=mix(result,snow_color,snow);
 	}
 	// Small surface variation affects light, without displacing collision/mesh
@@ -85,6 +85,6 @@ void fragment() {
 	NORMAL=normalize((VIEW_MATRIX*vec4(normalize(n+ripple*detail),0)).xyz);
 	ALBEDO=result;
 	ROUGHNESS=mix(terrain ? .94 : (pale ? .82 : .88),.88,snow);
-	SPECULAR=.20;
+	SPECULAR=.11;
 	EMISSION=sheltered ? vec3(.012,.006,.002) : vec3(0.0);
 }

@@ -258,7 +258,6 @@ func _create_environment() -> void:
 	sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
 	var sky_material := ShaderMaterial.new()
 	sky_material.shader = preload("res://assets/environment/autumn_sky.gdshader")
-	sky_material.set_shader_parameter("photographed_sky",load("res://assets/environment/nature/coastal_sky.hdr"))
 	sky.sky_material = sky_material
 	environment.sky = sky
 	environment.sky_rotation = Vector3.ZERO
@@ -266,7 +265,7 @@ func _create_environment() -> void:
 	environment.ambient_light_color = Color("78949d")
 	environment.ambient_light_energy = .30
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	environment.tonemap_exposure = .92
+	environment.tonemap_exposure = 1.0
 	environment.fog_enabled = true
 	environment.fog_light_color = Color("727d8e")
 	environment.fog_light_energy = .45
@@ -334,7 +333,7 @@ func _prepare_model(node: Node, terrain: ShaderMaterial, buildings: ShaderMateri
 			glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 			glass.emission_enabled = true
 			glass.emission = Color("dd9752")
-			glass.emission_energy_multiplier = .26
+			glass.emission_energy_multiplier = .52
 			glass.roughness = .14
 			glass.metallic = .12
 			glass.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -502,16 +501,16 @@ func _create_shelter_lighting() -> void:
 	var porch_lamp := OmniLight3D.new()
 	porch_lamp.name = "WelcomingPorchLight"
 	porch_lamp.position = Vector3(-.55, 5.8, 4.45)
-	porch_lamp.light_color = Color("ffc584")
-	porch_lamp.light_energy = .84
+	porch_lamp.light_color = Color("ff9a50")
+	porch_lamp.light_energy = 1.47
 	porch_lamp.omni_range = 4.2
 	porch_lamp.omni_attenuation = 1.7
 	shelter.add_child(porch_lamp)
 	for lamp_position in [Vector3(-1.85, 5.55, 1.45), Vector3(-4.1, 5.5, 1.5), Vector3(-6.3, 5.4, .3)]:
 		var lamp := OmniLight3D.new()
 		lamp.position = lamp_position
-		lamp.light_color = Color("ffd298")
-		lamp.light_energy = .82
+		lamp.light_color = Color("ffb062")
+		lamp.light_energy = 1.18
 		lamp.omni_range = 4.8
 		lamp.omni_attenuation = 1.4
 		lamp.shadow_enabled = false

@@ -11,7 +11,7 @@ var aurora_phase := 0.0
 var precipitation: Node3D
 const SEASONS := ["SPRING","SUMMER","AUTUMN","WINTER"]
 const CONDITIONS := ["clear","overcast","rain","snow","fog","aurora"]
-const FOG_DENSITY := {"clear":.0035,"overcast":.006,"rain":.010,"snow":.012,"fog":.024,"aurora":.0025}
+const FOG_DENSITY := {"clear":.0055,"overcast":.009,"rain":.013,"snow":.017,"fog":.032,"aurora":.0045}
 const CLOUD_COVER := {"clear":.15,"overcast":.8,"rain":.95,"snow":.85,"fog":.75,"aurora":.08}
 const AURORA_SPEED := .06
 
@@ -97,23 +97,31 @@ func apply() -> void:
 	env.sky.sky_material.set_shader_parameter("cloud_cover",cloud)
 	env.sky.sky_material.set_shader_parameter("aurora_strength",1.0 if aurora_visible() else 0.0)
 	_update_aurora_phase()
-	env.ambient_light_color=Color("afc2cc") if daylight>.2 else Color("6c8198")
-	env.ambient_light_energy=lerpf(.28,.43,daylight)*lerpf(1.0,.88,cloud)
+	# Use the replicated clock for the peach band at dawn and dusk. Sight,
+	# weather odds and gameplay still use the original daylight curve.
+	var twilight:=smoothstep(.0,.4,daylight)*(1.-smoothstep(.39,1.,daylight))*(1.-cloud*.6)
+	env.sky.sky_material.set_shader_parameter("twilight",twilight)
+	env.ambient_light_color=Color("84a7cf").lerp(Color("94bddf"),daylight)
+	env.ambient_light_energy=lerpf(.395,.54,daylight)*lerpf(1.,.9,cloud)
 	if aurora_visible():
-		env.ambient_light_color=Color("8cbcae")
-		env.ambient_light_energy=.29
+		env.ambient_light_color=Color("78c7d8")
+		env.ambient_light_energy=.4
 	env.fog_enabled=true
 	env.fog_density=float(FOG_DENSITY[current])
-	env.fog_sky_affect=lerpf(.08,.34,cloud)
-	var fog_color:=Color("9fafb9") if current=="snow" else Color("879da9")
-	env.fog_light_color=Color("713332") if blood_moon else fog_color.lerp(Color("263b52"),1-daylight)
-	world.sun.light_color=Color("e89682") if blood_moon else Color("91b4d2").lerp(Color("fff0d6"),daylight)
-	world.sun.light_energy=lerpf(.12,.88,daylight)*lerpf(1.0,.50,cloud)
-	world.sun.rotation_degrees.x=-lerpf(22,65,daylight)
+	env.fog_sky_affect=lerpf(.035,.25,cloud)
+	var fog_color:=Color("b5d5e7") if current=="snow" else Color("89bacc")
+	fog_color=fog_color.lerp(Color("f1ae92"),twilight*.78)
+	env.fog_light_color=Color("a5454c") if blood_moon else Color("3b5673").lerp(fog_color,daylight)
+	env.fog_light_energy=.74
+	var beam:=Color("ffdfad").lerp(Color("ff9c5c"),twilight)
+	world.sun.light_color=Color("fb8667") if blood_moon else Color("96caff").lerp(beam,minf(daylight*2.4,1.))
+	world.sun.light_energy=lerpf(.144,.91,daylight)*lerpf(1.0,.43,cloud)
+	world.sun.rotation_degrees=Vector3(-lerpf(18.,39.,daylight)+twilight*14.,-49.+float(hour-12)*3.5 if daylight>0. else -46.,0.)
 	env.sky.sky_material.set_shader_parameter("sun_direction",world.sun.global_basis.z.normalized())
 	var sea:=world.get_node_or_null("CoastalSea")
 	if sea and sea.material_override is ShaderMaterial:
 		sea.material_override.set_shader_parameter("daylight",daylight)
+		sea.material_override.set_shader_parameter("twilight",twilight)
 		sea.material_override.set_shader_parameter("cloud_cover",cloud)
 	var cover=world.get_node_or_null("GroundCover")
 	if cover: cover.material.set_shader_parameter("season",season)

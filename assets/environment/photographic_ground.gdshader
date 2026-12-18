@@ -53,7 +53,17 @@ void fragment() {
  float slope=smoothstep(.48,.84,n.y);
  float meadow_weight=green*slope;
  float macro=.83+.20*noise(p.xz*.035)+.07*noise(p.xz*.23);
- vec3 result=mix(rock*.42,meadow*.79,meadow_weight)*macro;
+ // Broken fields of pigment anchor the texture to the slope. Leave the
+ // scanned grain in the foreground and lose it progressively in the mist.
+ vec2 stroke=mat2(vec2(.85,.52),vec2(-.52,.85))*p.xz;
+ float dab=noise(stroke*vec2(.34,1.12)+litter*.7);
+ float wash=noise(stroke*vec2(.13,.29)+dab*.31);
+ float tone=.54*smoothstep(.29,.34,wash)+.28*smoothstep(.58,.64,wash)+.18*dab;
+ vec3 slate=mix(vec3(.079,.133,.18),vec3(.258,.312,.348),tone);
+ vec3 heath=mix(vec3(.047,.126,.099),vec3(.252,.34,.129),tone);
+ if(season==2) heath=mix(vec3(.119,.097,.079),vec3(.447,.234,.077),tone);
+ float detail=1.-smoothstep(6.,34.,length(VERTEX));
+ vec3 result=mix(mix(slate,rock*.4,.22*detail),mix(heath,meadow*.66,.24*detail),meadow_weight)*macro;
  vec2 rock_uv=p.xz*.55; vec3 tangent=vec3(1,0,0), bitangent=vec3(0,0,1);
  if(abs(n.x)>abs(n.y) && abs(n.x)>abs(n.z)) {rock_uv=p.zy*.55;tangent=vec3(0,0,1);bitangent=vec3(0,1,0);}
  else if(abs(n.z)>abs(n.y)) {rock_uv=p.xy*.55;tangent=vec3(1,0,0);bitangent=vec3(0,1,0);}
@@ -65,9 +75,10 @@ void fragment() {
  if(season==3 && !sheltered) {
   float snow=smoothstep(.36+noise(p.xz*.42)*.14,.79,n.y);
   vec3 snow_c=texture(snow_albedo,p.xz*.48).rgb;
-  snow_c=mix(vec3(.30,.37,.43),vec3(.51,.57,.61),dot(snow_c,vec3(.3,.59,.11)));
+  snow_c=mix(vec3(.31,.465,.68),vec3(.63,.733,.824),dot(snow_c,vec3(.3,.59,.11)));
   vec3 snow_n=normal_sample(snow_normal,p.xz*.48);
-  result=mix(result,snow_c*macro,snow);
+  vec3 drifts=mix(vec3(.287,.433,.65),vec3(.674,.768,.845),.19+.69*tone);
+  result=mix(result,mix(drifts,snow_c,.18+.11*detail)*macro,snow);
   bumped=normalize(mix(bumped,normalize(n*snow_n.z+vec3(snow_n.x,0,snow_n.y)*.42),snow));
   rough=mix(rough,max(.72,texture(snow_roughness,p.xz*.48).r),snow);
  }
@@ -75,6 +86,7 @@ void fragment() {
  // architecture so photographic stone is never painted over roof panels.
  if(photo_architecture && COLOR.a<.9) {result=COLOR.rgb;bumped=n;rough=.83;}
  if(sheltered) {result=COLOR.rgb*.65;bumped=n;}
+ bumped=normalize(mix(n,bumped,.38*detail));
  NORMAL=normalize((VIEW_MATRIX*vec4(bumped,0)).xyz);
- ALBEDO=result; ROUGHNESS=clamp(rough,.46,.98); SPECULAR=.24;
+ ALBEDO=result; ROUGHNESS=clamp(rough,.46,.98); SPECULAR=.12;
 }

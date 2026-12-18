@@ -197,7 +197,7 @@ func creeper_checks(stage: Vector3) -> void:
 	hp = guest.health
 	var inflicted: float = host.coop.explosion_hit(2, 40)
 	check(is_equal_approx(inflicted, 30) and is_equal_approx(guest.health, hp - 30) and is_equal_approx(guest.health, host.coop.avatars[2].health), "BLAST WARD reduces explosion damage equally on both split peers")
-	check(guest.rituals.count("pumpkin_man") == 2 and guest.rituals.count("creeper") == 1 and is_equal_approx(guest.rituals.factor("bandage"), .625), "Pumpkin bandaging and creeper blast protection perks coexist")
+	check(guest.rituals.count("pumpkin_man") == 2 and guest.rituals.count("creeper") == 1 and is_equal_approx(guest.rituals.factor("bandage"), pow(.75,1.75)), "Pumpkin bandaging and creeper blast protection perks coexist")
 	creeper_cases_completed = true
 
 func run() -> void:

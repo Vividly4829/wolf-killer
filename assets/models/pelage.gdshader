@@ -10,11 +10,11 @@ void fragment() {
 	float grazing=pow(1.-abs(dot(n,VIEW)),3.);
 	vec3 base=OUTPUT_IS_SRGB?pow(max(COLOR.rgb,vec3(.00001)),vec3(.45455)):COLOR.rgb;
 	float hair=smoothstep(.086,.208,dot(base,vec3(.3,.6,.1)));
-	base*=.76+hair*(fibre.x*.54+fibre.y*.49+value*.36);
-	NORMAL=normalize(n+hair*fibre.z*.28*vec3(.37,.87,.22));
+	base*=.76+hair*(fibre.x*.31+fibre.y*.37+value*.29+.086*(smoothstep(-.04,.04,tuft.y)-.5));
+	NORMAL=normalize(n+hair*fibre.z*.16*vec3(.37,.87,.22));
 	ALBEDO=base;
 	ROUGHNESS=mix(.28,.81+fibre.x*.19,hair);
-	RIM=(.125+.12*grazing)*hair;
+	RIM=(.155+.18*grazing)*hair;
 	RIM_TINT=.84;
 	SPECULAR=mix(.49,.145,hair);
 }

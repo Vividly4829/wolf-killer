@@ -19,7 +19,11 @@ void fragment() {
 	vec3 autumn=mix(vec3(pigment),COLOR.rgb,.72);
 	ALBEDO=autumn*shade*.58;
 	if(season<2) ALBEDO=mix(vec3(.10,.22,.035),vec3(.24,.37,.09),pigment)*shade;
-	if(use_photograph) ALBEDO=photo.rgb*(season==2 ? vec3(1.1,.68,.28) : vec3(.82));
+	if(use_photograph) {
+		float value=smoothstep(.16,.43,dot(photo.rgb,vec3(.25,.6,.15)));
+		vec3 paint=season==2 ? mix(vec3(.28,.076,.025),vec3(.77,.341,.047),value) : mix(vec3(.038,.131,.087),vec3(.211,.322,.116),value);
+		ALBEDO=mix(paint,photo.rgb,.14)*shade;
+	}
 	ROUGHNESS=.95;
 	SPECULAR=0.0;
 	BACKLIGHT=ALBEDO*.18;

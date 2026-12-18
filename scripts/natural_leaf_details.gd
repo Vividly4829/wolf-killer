@@ -22,9 +22,12 @@ static func attach(instance: MeshInstance3D,key: String) -> void:
 		for index in result.shrubs.size():
 			var shrub: Dictionary=result.shrubs[index]
 			var scale:=Vector3(clampf(shrub.height*.65,.65,1.2),clampf(shrub.height*.55,.7,1.25),clampf(shrub.height*.65,.65,1.2))
-			var pose:=Transform3D(Basis(Vector3.UP,index*2.39996).scaled(scale),shrub.base+Vector3.UP*.2*scale.y)
+			scale*=Vector3(.89,.53,.89)
+			var pose:=Transform3D(Basis(Vector3.UP,index*2.39996).scaled(scale),shrub.base+Vector3.UP*.18*scale.y)
 			bushes.multimesh.set_instance_transform(index,pose)
-		bushes.material_override=preload("res://scripts/natural_forest.gd").make_material()
+		var brush:=preload("res://scripts/natural_forest.gd").make_material()
+		brush.set_shader_parameter("low_brush",true)
+		bushes.material_override=brush
 		bushes.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		instance.add_child(bushes)
 	if result.leaves==null: return
@@ -123,7 +126,9 @@ static func rebuild(source: ArrayMesh) -> Dictionary:
 			var sample: int=indices[int(group[0])*3]
 			var color: Color=colors[sample] if sample<colors.size() else Color.WHITE
 			var leaf_color:=color.g>color.r*.78 and color.g>color.b*1.16 and color.b<.5
-			var red_stem:=color.r>.10 and color.g<color.r*.32 and color.b<color.r*.40
+			# The second dogwood batch uses a separate ochre bark swatch.
+			var dogwood:=absf(color.r-48./255.)<.003 and absf(color.g-27./255.)<.003 and absf(color.b-14./255.)<.003
+			var red_stem:=dogwood or (color.r>.10 and color.g<color.r*.32 and color.b<color.r*.40)
 			var vertices: Dictionary={}
 			if (group.size()<=4 and leaf_color) or red_stem:
 				for triangle: int in group:

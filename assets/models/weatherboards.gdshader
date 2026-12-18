@@ -38,27 +38,27 @@ void fragment(){
 	float rough;
 	if(roof) {
 		uv/=3.0;
-		albedo=texture(slate,uv).rgb*.84;
+		albedo=mix(vec3(.115,.161,.203),texture(slate,uv).rgb,.34);
 		bump=texture(slate_n,uv).rgb;
 		rough=texture(slate_r,uv).r;
 	} else if(white) {
 		uv=uv.yx*vec2(.31,.34);
-		albedo=texture(chalk,uv).rgb*vec3(1.,1.04,1.089)*(.78+.22*base);
+		albedo=mix(vec3(.805,.788,.706),texture(chalk,uv).rgb,.38)*(.78+.22*base);
 		bump=texture(chalk_n,uv).grb;
 		rough=texture(chalk_r,uv).r;
 	} else {
 		uv*=vec2(.69,.66);
 		vec3 wood=texture(deck,uv).rgb;
 		vec3 paint=OUTPUT_IS_SRGB?pow(max(base,vec3(.002)),vec3(.52)):base;
-		albedo=mix(paint,paint*wood*2.17,.8);
+		albedo=mix(paint,paint*wood*1.87,.39);
 		bump=texture(deck_n,uv).rgb;
 		rough=texture(deck_r,uv).r;
 	}
 	float damp=1.-smoothstep(-.13,.285,p.y);
-	vec2 relief=(bump.rg*2.-1.)*(roof?.68:.46);
+	vec2 relief=(bump.rg*2.-1.)*(roof?.29:.23);
 	vec3 detail_normal=normalize(normal+u*relief.x+v*relief.y);
 	NORMAL=normalize(mat3(VIEW_MATRIX)*transpose(mat3(cabin_inverse))*detail_normal)*(FRONT_FACING?1.:-1.);
 	ALBEDO=albedo*(1.-damp*.19);
 	ROUGHNESS=clamp(rough-.14*damp,.3,.9);
-	SPECULAR=.34;
+	SPECULAR=.17;
 }

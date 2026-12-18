@@ -1,5 +1,11 @@
 # Wolf Island release notes
 
+## 0.5.4 — Northern light
+
+- Reworked sky, sea, ground, tree colors, timber and shelter lighting. Dawn and dusk follow the shared clock. Night visibility for enemies is unchanged.
+- Softened the surface detail on cloth and fur while retaining the Blender models and animations.
+- Added dawn and dusk views to the atmosphere review. Use `--predators` to stage the wolf and bear near the cabin.
+
 ## 0.5.3 — Split-screen performance
 
 - Kept native resolution and shadows. Reduced navigation, limb collision and distant animation work. Split sessions disable V-Sync and restore the previous setting on exit.

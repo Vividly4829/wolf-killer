@@ -2,12 +2,14 @@ extends SceneTree
 ## Native static-world atmosphere review. No game, soundscape or save profile.
 const World = preload("res://scripts/island_world.gd")
 const CASES := [
+	{"name":"11_winter_dusk","season":3,"hour":17,"weather":"clear","eye":Vector3(9,5.5,11),"target":Vector3(-6,5.8,2)},
+	{"name":"12_autumn_inlet","season":2,"hour":7,"weather":"clear","eye":Vector3(0,4,17),"target":Vector3(-60,11,23)},
 	{"name":"01_autumn_day","season":2,"hour":12,"weather":"clear","eye":Vector3(0,4,17),"target":Vector3(-64,8,24)},
 	{"name":"02_winter_day","season":3,"hour":12,"weather":"clear","eye":Vector3(9,5.5,11),"target":Vector3(-6,5.8,2)},
 	{"name":"03_winter_night","season":3,"hour":0,"weather":"clear","eye":Vector3(9,5.5,11),"target":Vector3(-6,5.8,2)},
 	{"name":"04_northern_lights","season":3,"hour":0,"weather":"aurora","eye":Vector3(6,5,-25),"target":Vector3(6,25,-160)},
-	{"name":"05_summer_coast","season":1,"hour":12,"weather":"clear","eye":Vector3(12,4,-46),"target":Vector3(11,9,-174)},
-	{"name":"06_overcast_coast","season":2,"hour":14,"weather":"overcast","eye":Vector3(12,4,-46),"target":Vector3(11,9,-174)},
+	{"name":"05_summer_coast","season":1,"hour":12,"weather":"clear","eye":Vector3(12,14,-56),"target":Vector3(11,14,-174)},
+	{"name":"06_overcast_coast","season":2,"hour":14,"weather":"overcast","eye":Vector3(12,14,-56),"target":Vector3(11,14,-174)},
 ]
 class PreviewGame extends Node3D:
 	var player: Node3D
@@ -54,7 +56,25 @@ func run() -> void:
 	if rally_only:
 		var eye: Vector3=world.exterior_rally_point+Vector3.UP*1.65
 		scenes=[{"name":"08_rally_autumn","season":2,"hour":12,"weather":"clear","eye":eye,"target":eye+Vector3(10,0,-5)}, {"name":"09_rally_summer","season":1,"hour":12,"weather":"clear","eye":eye,"target":eye+Vector3(10,0,-5)}, {"name":"10_rally_winter","season":3,"hour":12,"weather":"clear","eye":eye,"target":eye+Vector3(10,0,-5)}]
+	var subjects: Array[Node3D]=[]
+	if "--predators" in OS.get_cmdline_user_args():
+		var origin: Vector3=world.exterior_rally_point
+		var eye:=origin+Vector3.UP*1.22+Vector3(3.27,0,2.18)
+		var target:=origin+Vector3.UP*1.03
+		scenes=[{"name":"13_wolf","season":3,"hour":17,"weather":"clear","eye":eye,"target":target},{"name":"14_bear","season":3,"hour":12,"weather":"clear","eye":eye,"target":target}]
+		var wolf:=preload("res://scripts/wolf.gd").new()
+		wolf.process_mode=Node.PROCESS_MODE_DISABLED
+		game.add_child(wolf);wolf.configure(game,world.wolf_nav,1,451)
+		wolf._time=.4;wolf._animate(0.,false)
+		var bear:=preload("res://scripts/animal_visual.gd").new()
+		game.add_child(bear);bear.build(null,"armoured_polar_bear")
+		for frame in 12:bear.update_motion(0.,frame/30.,false,true)
+		subjects.assign([wolf,bear])
+		for actor in subjects:
+			actor.position=origin;actor.rotation.y=.44
+		camera.fov=43.
 	for scene: Dictionary in scenes:
+		for index in subjects.size():subjects[index].visible=scene==scenes[index]
 		camera.position=scene.eye; camera.look_at(scene.target); game.player.position=camera.position
 		world.weather.season=scene.season; world.weather.hour=scene.hour; world.weather.condition=scene.weather
 		world.weather.encounter_weather=""; world.weather.blood_moon=false; world.weather.aurora_phase=1.25; world.weather.apply()

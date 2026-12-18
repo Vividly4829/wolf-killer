@@ -34,8 +34,8 @@ void fragment(){
 		vec3 tex=kind==1?texture(oak,uv).rgb:texture(siding,uv).rgb;
 		bump=2.*(kind==1?texture(oak_n,uv).rgb:texture(siding_n,uv).rgb)-1.;
 		rough=kind==1?texture(oak_r,uv).r:texture(siding_r,uv).r;
-		base*=kind==1?tex*1.39:mix(vec3(1.),vec3(dot(tex,vec3(.48,.85,.29))),.88);
-		relief=.74;
+		base*=kind==1?mix(vec3(.78,.655,.56),tex*1.35,.4):mix(vec3(.87),vec3(dot(tex,vec3(.48,.85,.29))),.43);
+		relief=.36;
 	} else if (kind==3 || kind==4) {
 		vec2 uv=coord*1.66;
 		vec3 corrosion=texture(patina,uv).rgb;

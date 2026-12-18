@@ -32,6 +32,13 @@ func run() -> void:
 	var clear_fog: float=host.env.fog_density; var day_energy: float=host.world.sun.light_energy
 	check(weather.visibility_multiplier()==1.0,"Clear midday grants normal sight")
 	var emitter_id: int=weather.precipitation.emitter.get_instance_id()
+	var sky: ShaderMaterial=host.env.sky.sky_material
+	check(is_zero_approx(sky.get_shader_parameter("twilight")),"No sunset tint at midday")
+	weather.hour=17;weather.apply()
+	guest.weather.apply_snapshot(weather.snapshot())
+	check(float(sky.get_shader_parameter("twilight"))>.7 and guest.world.sun.global_basis.is_equal_approx(host.world.sun.global_basis),"Dusk uses the same low sun on both seats")
+	check(guest.env.fog_light_color.is_equal_approx(host.env.fog_light_color),"Dusk atmospheric colors match on both seats")
+	weather.hour=12
 	weather.condition="fog"; weather.apply()
 	check(host.env.fog_density>clear_fog*5 and weather.visibility_multiplier()<.5,"Fog reduces rendered visibility and enemy sight")
 	weather.condition="snow"; weather.apply()

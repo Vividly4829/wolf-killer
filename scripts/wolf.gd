@@ -581,10 +581,10 @@ void fragment() {
     // Mantle, cheek, bib and sock pigments are attached to rest-space roots.
     vec3 pigment=COLOR.rgb;
     coat*=mix(vec3(1.),clamp(.17+pigment*1.53,vec3(.22),vec3(1.72)),mask);
-    coat*=1.+mask*(fibre.r*.55+fibre.g*.27);
+    coat*=1.+mask*(fibre.r*.35+fibre.g*.26+.097*(smoothstep(-.05,.04,clump.g)-.5));
     coat=mix(coat,source,.32*(1.-mask));
     NORMAL=normalize(NORMAL+vec3(fibre.b*.17,0.,0.));
-    RIM=.165*mask; RIM_TINT=.76;
+    RIM=.235*mask; RIM_TINT=.8;
     SPECULAR=mix(.52,.18,mask);
     // Preserve the source facial markings and fine coat texture.
     coat = mix(vec3(0.055, 0.069, 0.069), coat, smoothstep(0.07, 0.22, value));

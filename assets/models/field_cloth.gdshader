@@ -48,7 +48,9 @@ void fragment() {
 		NORMAL=normalize(NORMAL+grain*vec3((finish.r-.5)*.72,(finish.g-.5)*.72,0.0));
 	}
 	ALBEDO = dyed;
+	RIM = kind == 3 ? .045 : .12;
+	RIM_TINT = .77;
 	ROUGHNESS = kind == 3 ? .47+(finish.b-.5)*.06 : ((kind == 4 || kind == 5) ? finish.a : (kind == 2 ? .68 : .88)) - .025 * weave;
 	METALLIC = kind == 3 ? .62 : .0;
-	SPECULAR = kind == 2 ? .32 : .45;
+	SPECULAR = kind == 3 ? .45 : .215;
 }
