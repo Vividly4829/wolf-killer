@@ -37,6 +37,37 @@ func run() -> void:
 		if search.finished: break
 		await process_frame
 	check(search.finished and not search.result.is_empty(),"enemy finds an outdoor detour around house")
+	# Check the asynchronous split scheduling against the immediate route.
+	var jobs:Array=[]
+	nav.set_meta("planning_queue",jobs)
+	nav.set_meta("split_budget",true)
+	var queued=preload("res://scripts/route_search.gd").new()
+	queued.start(nav,Vector3(2,0,4),Vector3(7,0,4))
+	await physics_frame
+	queued.advance()
+	queued.advance()
+	check(jobs.size()==1,"physics can only queue a route once")
+	for frame in 80:
+		await process_frame
+		preload("res://scripts/route_search.gd").pump(jobs,1000)
+		if queued.finished:break
+		await physics_frame
+		queued.advance()
+	check(queued.finished and queued.result==search.result,"scheduled and immediate searches agree")
+	var cancelled=preload("res://scripts/route_search.gd").new()
+	cancelled.start(nav,Vector3(2,0,4),Vector3(7,0,4))
+	await physics_frame
+	cancelled.advance()
+	cancelled=null
+	preload("res://scripts/route_search.gd").pump(jobs,1000)
+	check(jobs.is_empty(),"retired route does not keep its owner alive")
+	nav.remove_meta("planning_queue")
+	nav.remove_meta("split_budget")
+	var sample:=Vector2(1.25,1.5)
+	var h:float=nav.height_at(sample.x,sample.y)
+	var neighbors=nav.adjacent(nav.at(sample.x,sample.y))
+	neighbors.clear()
+	check(is_equal_approx(h,nav.height_at(sample.x,sample.y)) and not nav.adjacent(nav.at(sample.x,sample.y)).is_empty(),"cached terrain and links are isolated from callers")
 	var walking:=Vector3(2,0,4)
 	var points: PackedVector3Array=search.result.duplicate()
 	var crossed:=false

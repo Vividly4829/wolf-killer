@@ -1,4 +1,5 @@
 extends RefCounted
+const CoastGraph=preload("res://scripts/coastal_nav.gd")
 ## Incremental A*: per-render budget of 3 ms solo or 1.2 ms in split-screen. Searches retain state
 ## across frames instead of repeatedly blocking a render with thousands of cells.
 ## A modest heuristic weight favors prompt valid detours over exact shortest paths.
@@ -47,14 +48,37 @@ func pop() -> Array:
 		if queue[i][0]<=queue[child][0]: break
 		var swap=queue[i]; queue[i]=queue[child]; queue[child]=swap; i=child
 	return top
+var _waiting:=false
+
 func advance() -> void:
-	if finished: return
+	if finished or _waiting:return
+	if Engine.is_in_physics_frame() and nav.has_meta("planning_queue"):
+		var jobs:Array=nav.get_meta("planning_queue")
+		jobs.append(weakref(self))
+		_waiting=true
+		return
+	_expand()
+
+# Keep the same search state and collision graph. Weak references allow
+# a dead animal or a changed goal to cancel a queued search immediately.
+static func pump(jobs:Array,limit_us:int) -> void:
+	var until:=Time.get_ticks_usec()+limit_us
+	var count:=jobs.size()
+	while count>0 and Time.get_ticks_usec()<until:
+		count-=1
+		var job=jobs.pop_front().get_ref()
+		if job==null:continue
+		job._waiting=false
+		if not job.finished:job._expand(until)
+
+func _expand(limit:int=0) -> void:
 	var current:=Engine.get_process_frames()
 	if current!=frame: frame=current; spent=0
 	var budget:=1200 if nav.get_meta("split_budget",false) else 3000
 	if spent>=budget: return
 	var start_time:=Time.get_ticks_usec()
 	var deadline:=start_time+mini(350 if budget==1200 else 550,budget-spent)
+	if limit>0:deadline=mini(limit,deadline)
 	while Time.get_ticks_usec()<deadline:
 		if reversing>=0:
 			if reversing==source:
@@ -66,10 +90,11 @@ func advance() -> void:
 		if id==target: reversing=id; continue
 		closed[id]=true
 		var here: Vector3=nav.point(id)
-		for next in nav.adjacent(id):
+		var verified:=nav is CoastGraph
+		for next in (nav._connections(id) if verified else nav.adjacent(id)):
 			if closed.has(next): continue
 			var point: Vector3=nav.point(next)
-			if not nav.edge_clear(id,next): continue
+			if not verified and not nav.edge_clear(id,next): continue
 			var cost: float=costs[id]+here.distance_to(point)
 			if cost>=float(costs.get(next,INF)): continue
 			costs[next]=cost; parents[next]=id

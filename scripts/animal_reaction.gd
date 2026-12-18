@@ -1,7 +1,13 @@
 extends Node
 var animal: Node3D
-var down := 0.0
-var flinch := 0.0
+var down:=0.0:
+	set(value):
+		down=value
+		if value>0. and not is_processing():set_process(true)
+var flinch:=0.0:
+	set(value):
+		flinch=value
+		if value>0. and not is_processing():set_process(true)
 var falling := false
 var fall: RefCounted
 var heads: Array = []
@@ -16,7 +22,10 @@ var head_skeleton: Skeleton3D
 var head_bone:=-1
 var head_rest:=Quaternion.IDENTITY
 var health_label: Label3D
-var label_left := 0.0
+var label_left:=0.0:
+	set(value):
+		label_left=value
+		if value>0. and not is_processing():set_process(true)
 func anatomy_transform() -> Transform3D:
 	return animal.global_transform*pose
 func species_name() -> String:
@@ -72,7 +81,11 @@ func _process(delta: float) -> void:
 		if fall.sleeping: set_process(false)
 		return
 	if animal.dead: return
-	if initialized and down<=0 and flinch<=0 and label_left<=0 and not incapacitated() and pose==Transform3D.IDENTITY and float(animal.get_meta("hop_height",0))==0: return
+	if initialized and down<=0 and flinch<=0 and label_left<=0 and not incapacitated() and pose==Transform3D.IDENTITY and float(animal.get_meta("hop_height",0))==0:
+		# Hopping uses this same transform. Other rigs wake from local hits,
+		# replicated reactions, a health label or the start of a fall.
+		if species_name() not in ["rabbit","wererabbit"]:set_process(false)
+		return
 	hold_incapacitated()
 	flinch = maxf(0,flinch-delta)
 	down = 2.0 if incapacitated() else maxf(0,down-delta)

@@ -4,6 +4,10 @@ var games: Array[Node] = []
 var views: Array[SubViewport] = []
 var screens: Array[TextureRect] = []
 var closing := false
+var _planning_jobs:Array=[]
+var _herd_jobs:Array[WeakRef]=[]
+var _last_tick:=-1
+var _last_planning_tick:=-1
 var prior_vsync:=-1
 
 func _exit_tree() -> void:
@@ -73,12 +77,14 @@ func launch(original: Node,count: int = 2,resume: bool = false,host_online: bool
 		viewport.add_child(game); games.append(game)
 		# Native pixels for every seat; reduce repeated shadow passes instead.
 		game.world.wolf_nav.set_meta("split_budget",true)
+		game.world.wolf_nav.set_meta("planning_queue",_planning_jobs)
+		game.world.wolf_nav.set_meta("herd_queue",_herd_jobs)
 		game.world.sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
 		game.world.sun.directional_shadow_max_distance=27.0
 		var menu_scale := float(logical_size(index).y)/720.0
 		game.hud.scale=Vector2.ONE*menu_scale; game.hud.position=Vector2((1280-1280*menu_scale)*.5,0)
 		var canvas:=CanvasLayer.new(); game.add_child(canvas)
-		var compact=load("res://scripts/split_hud.gd").new(); compact.game=game; canvas.add_child(compact)
+		var compact=load("res://scripts/split_hud.gd").new(); compact.game=game; compact.tick=.05*index/player_count; canvas.add_child(compact)
 		game.shot_review.reparent(compact); game.shot_review.scale=Vector2.ONE*.65; game.shot_review.position=Vector2(1005,125)
 		if index>0:
 			for track in game.sounds.score: track.stop()
@@ -105,6 +111,21 @@ func _process(_delta: float) -> void:
 		_previous_count=screens.size()
 		_resize_views(area,pixels)
 	_update_controls()
+	# Prefer the draw between simulation ticks, but keep pathfinding moving
+	# at 60 Hz and below. Bound work independently of the number of animals.
+	var tick:=Engine.get_physics_frames()
+	if (not _planning_jobs.is_empty() or not _herd_jobs.is_empty()) and games[0].is_playing():
+		var spare:=tick==_last_tick
+		if spare or tick-_last_planning_tick>=2 or _delta>=.011 or _planning_jobs.size()>20:
+			_last_planning_tick=tick
+			var started:=Time.get_ticks_usec()
+			if not _herd_jobs.is_empty():
+				var animal=_herd_jobs.pop_front().get_ref()
+				if is_instance_valid(animal):animal.finish_land_plan()
+			var remaining:=(1000 if spare else 420)-(Time.get_ticks_usec()-started)
+			if not _planning_jobs.is_empty():
+				preload("res://scripts/route_search.gd").pump(_planning_jobs,maxi(remaining,100))
+	_last_tick=tick
 
 var _previous_pixels:=Vector2i.ZERO
 var _previous_area:=Vector2.ZERO

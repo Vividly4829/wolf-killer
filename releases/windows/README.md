@@ -1,8 +1,16 @@
-# Windows build — 0.5.6
+# Windows build — 0.5.7
 
-For high-refresh displays, try **Play-4K-Split.cmd** after extracting the ZIP. Choose your split mode in the usual menu. The launcher disables V-Sync and enables Godot’s experimental separate render thread. Use **WolfIsland.exe** if you see crashes or visual glitches. Both modes use the desktop resolution.
+For high-refresh displays, try **Play-4K-Split.cmd** after extracting the ZIP. Choose your split mode in the usual menu. The launcher selects Vulkan with Godot’s Mobile renderer at full resolution, disables V-Sync, caps rendering at 150 FPS and enables Godot’s experimental separate render thread. Use **WolfIsland.exe** if you see crashes or visual glitches. Both modes use the desktop resolution.
 
-Run `WolfIsland.exe --log-file split.log -- --benchmark-split --finale --4k` from the extracted folder for a short two-seat level 30 benchmark. Add `--render-thread separate --disable-vsync` before `--log-file` to test the launcher settings. The SPLIT_BENCHMARK line reports frame time percentiles, maximum milliseconds and frames above 11.11 ms. The run uses temporary profiles and fixed cameras.
+Run `WolfIsland.exe --log-file split.log -- --benchmark-split --finale --4k` from the extracted folder for a short two-seat level 30 benchmark. Add `--rendering-method mobile --rendering-driver vulkan --render-thread separate --disable-vsync --max-fps 150` before `--log-file` to test the launcher settings. The SPLIT_BENCHMARK line reports frame time percentiles, maximum milliseconds and frames above 11.11 ms. The run uses temporary profiles and fixed cameras.
+
+To record both guns firing and reloading in the level 30 stress test, run the following command in PowerShell from the extracted directory.
+
+```powershell
+.\WolfIsland.exe --rendering-method mobile --rendering-driver vulkan --render-thread separate --disable-vsync --max-fps 150 --log-file split.log -- --benchmark-split --finale --4k --guns --trace --seconds=30
+```
+
+The first 2.7 seconds are counted separately under `warmup_*`. The other statistics cover every main-loop interval from then to the end of the run. Add `--strict90` to return a failing exit code on even one miss in either period. The default run lasts 9 seconds including warm-up. The log reports the maximum interval and the count over 11.11 ms. The optional post-warm-up trace writes to `%APPDATA%\Wolf Island\split-trace.csv` after sampling. Each row includes elapsed time, interval, process callback time, the remaining engine and wait time, physics tick count and time inside physics callbacks. Timings are in microseconds. The remainder includes synchronization and engine work outside the callbacks. It does not measure GPU time directly. Add `--follow-boss` to keep both cameras aimed at the Horseman as he moves. The default fixed-camera test exercises replicated enemies and view models without shooting down the targets.
 
 [WolfIsland-Windows-x64.zip](WolfIsland-Windows-x64.zip)
 

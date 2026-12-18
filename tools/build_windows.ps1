@@ -31,7 +31,7 @@ Get-ChildItem -LiteralPath (Join-Path $projectRoot 'assets') -Recurse -Filter '*
 WOLF ISLAND - WINDOWS X64
 
 Extract this entire ZIP, then double-click WolfIsland.exe.
-Play-4K-Split.cmd uses an experimental render thread with V-Sync off.
+Play-4K-Split.cmd uses Vulkan and an experimental render thread with V-Sync off and a 150 FPS cap.
 Use WolfIsland.exe if you encounter instability.
 Godot is not required. Game data is embedded in the executable.
 INTERNET CO-OP: choose HOST INTERNET. First hosting downloads a
@@ -55,7 +55,7 @@ $archivePath = Join-Path $releaseRoot 'WolfIsland-Windows-x64.zip'
 Compress-Archive -Path (Join-Path $buildRoot '*') -DestinationPath $archivePath -CompressionLevel Optimal -Force
 $sourceCommit = (& git -C $projectRoot rev-parse HEAD).Trim()
 $manifest = [ordered]@{
-    name = 'Wolf Island'; version = '0.5.6'; platform = 'Windows x86_64'
+    name = 'Wolf Island'; version = '0.5.7'; platform = 'Windows x86_64'
     engine = 'Godot 4.8 stable'; source_commit = $sourceCommit
     built_utc = [DateTime]::UtcNow.ToString('o')
     archive = 'WolfIsland-Windows-x64.zip'

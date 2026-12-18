@@ -14,7 +14,7 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.5.6"
+VERSION = "0.5.7"
 
 
 def sha256(path):
@@ -61,8 +61,8 @@ def main():
         f"WOLF ISLAND {VERSION} - WINDOWS X64\n\n"
         "Extract this ZIP and run WolfIsland.exe. Godot is not required.\n"
         "Keep asset-credits and GODOT-LICENSE.txt with the game.\n"
-        "For high refresh split screen, try Play-4K-Split.cmd. This uses Godot's experimental\n"
-        "render thread and disables V-Sync. Use WolfIsland.exe if you see instability.\n"
+        "For high refresh split screen, try Play-4K-Split.cmd. This uses Vulkan and Godot's experimental\n"
+        "render thread with V-Sync off and a 150 FPS cap. Use WolfIsland.exe if you see instability.\n"
         "Local split screen supports 2-4 players (P1 keyboard/mouse; others controllers).\n"
         "Internet co-op: HOST INTERNET, then share the invite with JOIN.\n"
         "Split screen + online: choose 2 LOCAL + ONLINE FRIENDS; share P1 pause invite.\n"
@@ -75,7 +75,7 @@ def main():
         "Progress is in %APPDATA%\\Wolf Island, outside this folder.\n"
         "New runs reset money and powers. Death removes half of total power stacks.\n"
         "Death also removes half your weapon copies. The starter is protected.\n"
-        "Install version 0.5.6 on every PC for compatible multiplayer updates.\n"
+        "Install version 0.5.7 on every PC for compatible multiplayer updates.\n"
         "This build is unsigned. Source: https://github.com/Vividly4829/wolf-killer\n",
         encoding="utf-8",
     )

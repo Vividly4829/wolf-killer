@@ -29,6 +29,14 @@ func run() -> void:
 		var point: Vector3=animal.limbs.points(animal.limbs.parts[zone])[0]
 		animal.limbs._process(0)
 		await physics_frame; await physics_frame
+		if species=="deer":
+			await process_frame
+			await process_frame
+			await process_frame
+			check(not animal.reaction.is_processing(),"idle deer suspends its reaction callback")
+			animal.reaction.flinch=.1
+			check(animal.reaction.is_processing(),"replicated flinch wakes a sleeping reaction")
+			animal.reaction.flinch=0.
 		var endpoints: Array=animal.limbs.points(animal.limbs.parts[zone])
 		var probe: Vector3=endpoints[0].lerp(endpoints[1],.82)
 		var query:=PhysicsRayQueryParameters3D.create(probe+Vector3.RIGHT*.5,probe-Vector3.RIGHT*.5,2); query.collide_with_areas=true

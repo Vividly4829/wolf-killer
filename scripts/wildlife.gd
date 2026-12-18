@@ -1,4 +1,5 @@
 extends Node3D
+const CoastGraph=preload("res://scripts/coastal_nav.gd")
 var appearance_seed: int = 0
 var game: Node
 var species := "deer"
@@ -47,6 +48,7 @@ var separation_cached:=Vector3.ZERO
 var shortcut_at:=-1.0
 func _ready() -> void:
 	add_to_group("wildlife")
+	set_process(network_replica)
 	if appearance_seed==0: appearance_seed=randi_range(1,2147483646)
 	if species in ["bear","moose"]:
 		var visual_rng:=RandomNumberGenerator.new(); visual_rng.seed=appearance_seed
@@ -274,7 +276,11 @@ func choose_land_goal(fleeing: bool) -> void:
 		candidate=nav.point(cell)
 		var displacement:=candidate-position; displacement.y=0
 		if displacement.length()<.7 or candidate.y<.1: continue
-		var room:=land_room(candidate)
+		var room:float
+		if nav is CoastGraph:
+			if not nav._room_scores.has(cell):nav._room_scores[cell]=land_room(candidate)
+			room=nav._room_scores[cell]
+		else:room=land_room(candidate)
 		var value:=room*14+displacement.length()*.3-crowd_cost(candidate,nearby,goals)
 		if movement_heading.length_squared()>.1: value+=displacement.normalized().dot(movement_heading)*3
 		if fleeing: value+=displacement.dot(away)*.48
@@ -307,6 +313,22 @@ func choose_land_goal(fleeing: bool) -> void:
 				if displacement.length()<.5: continue
 				var value:=land_room(candidate)*14+displacement.length()+displacement.dot(away)*.3
 				if value>direct_best: direct_best=value; goal=candidate
+
+# Land scoring reads the navigation grid only. Water checks use physics
+# rays and must remain in the fixed tick. Recheck state after queuing.
+var _land_pending:=false
+func finish_land_plan() -> void:
+	_land_pending=false
+	if dead or is_queued_for_deletion() or network_replica or not is_inside_tree():return
+	if search or not route.is_empty() or defensive_left>0 or reaction.down>0:return
+	var fleeing:=fear_left>0
+	timer=1.8 if fleeing else randf_range(4,7)
+	choose_land_goal(fleeing)
+	if game.world.wolf_nav.line_clear(position.x,position.z,goal.x,goal.z):
+		route=PackedVector3Array([goal])
+	else:
+		search=preload("res://scripts/route_search.gd").new()
+		search.start(game.world.wolf_nav,position,goal)
 
 func choose_escape() -> void:
 	if not aquatic:
@@ -397,20 +419,18 @@ func _physics_process(delta: float) -> void:
 			route=search.result; search=null
 			if route.is_empty(): abandon_route()
 
-	if timer<=0 and (aquatic or (not search and route.is_empty())) and preload("res://scripts/animal_route.gd").permit():
-		timer = 1.8 if fleeing else randf_range(4,7)
-		if fleeing: choose_escape()
-		elif aquatic:
-			var candidate := water_home+Vector3(randf_range(-5,5),0,randf_range(-5,5))
-			goal = candidate if water_segment_clear(position,candidate) else position
-		else:
-			choose_land_goal(false)
-		if not aquatic:
-			if game.world.wolf_nav.line_clear(position.x,position.z,goal.x,goal.z):
-				route=PackedVector3Array([goal])
+	if timer<=0 and not _land_pending and (aquatic or (not search and route.is_empty())) and preload("res://scripts/animal_route.gd").permit():
+		if aquatic:
+			timer=1.8 if fleeing else randf_range(4,7)
+			if fleeing:choose_escape()
 			else:
-				search=preload("res://scripts/route_search.gd").new()
-				search.start(game.world.wolf_nav,position,goal)
+				var candidate := water_home+Vector3(randf_range(-5,5),0,randf_range(-5,5))
+				goal = candidate if water_segment_clear(position,candidate) else position
+		elif Engine.is_in_physics_frame() and game.world.wolf_nav.has_meta("herd_queue"):
+			_land_pending=true
+			game.world.wolf_nav.get_meta("herd_queue").append(weakref(self))
+		else:
+			finish_land_plan()
 
 	while not route.is_empty() and Vector2(route[0].x-position.x,route[0].z-position.z).length()<.045: route.remove_at(0)
 	for shortcut in (2 if phase>=shortcut_at else 0):
@@ -500,7 +520,9 @@ func update_animation(speed: float) -> void:
 		animation.speed_scale=clampf(speed/(2.3 if species=="mink" else 4.5),.28,1.6) if clip=="Run" else .94+.115*sin(phase*.47)
 
 func set_network_pose(p: Vector3,yaw: float) -> void:
-	if not network_replica: position=p; rotation.y=yaw
+	if not network_replica:
+		set_process(true)
+		position=p; rotation.y=yaw
 	network_replica=true; network_position=p; network_yaw=yaw
 
 func _process(delta: float) -> void:

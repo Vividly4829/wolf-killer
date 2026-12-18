@@ -1,5 +1,12 @@
 # Wolf Island release notes
 
+## 0.5.7 — Split-screen frame timing
+
+- The optional high-refresh launcher selects Vulkan with a 150 FPS cap. The normal executable keeps the Compatibility renderer. Cache the static radar map and stagger HUD refreshes across seats.
+- Schedule split-screen route searches between physics ticks when possible. Reuse connected terrain samples and clearance scores for herd movement.
+- Suspend idle animal reaction updates until local damage, network updates or a fall wakes them. Keep hopping animals animated.
+- Added optional per-frame CPU timing and extended runs for the split-screen benchmark. Render scale, shadows, mesh detail and physics tick rate are unchanged.
+
 ## 0.5.6 — Field armory
 
 - Revised the firearm silhouettes, stock contours, metal finishes, grips and checkering. Kept existing sight lines and action pivots.

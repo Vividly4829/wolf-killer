@@ -6,10 +6,24 @@ const RED=Color("ff7665")
 var game: Node
 var font=ThemeDB.fallback_font
 var tick:=0.0
-func _ready() -> void: mouse_filter=Control.MOUSE_FILTER_IGNORE
+var _chart:=Node2D.new()
+var _map_rect:=Rect2()
+var _last_tick:=-1
+func _ready() -> void:
+	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	_chart.show_behind_parent=true
+	add_child(_chart)
+	_chart.draw.connect(_draw_chart)
 func _process(delta: float) -> void:
+	if not is_visible_in_tree():return
+	_chart.visible=game!=null and game.mode in ["playing","waiting"]
+	var frame:=Engine.get_physics_frames()
+	var spare:=_last_tick==frame
+	_last_tick=frame
 	tick-=delta
-	if tick<=0: tick=.05; queue_redraw()
+	if tick<=0 or (spare and tick<minf(delta,.008)):
+		tick=.05
+		queue_redraw()
 func text(at: Vector2,value: String,color: Color=PAPER,size: int=14,width: float=300) -> void:
 	draw_string(font,at,value,HORIZONTAL_ALIGNMENT_LEFT,width,size,color)
 func panel(rect: Rect2) -> void:
@@ -27,17 +41,28 @@ func icon(kind: String,p: Vector2,color: Color=PAPER) -> void:
 		"power": draw_colored_polygon(PackedVector2Array([p+Vector2(0,-6),p+Vector2(5,0),p+Vector2(0,6),p+Vector2(-5,0)]),color)
 func map_point(p: Vector3,rect: Rect2) -> Vector2:
 	return (rect.position+Vector2((p.x+230)/460,(p.z+210)/440)*rect.size).clamp(rect.position+Vector2.ONE*5,rect.end-Vector2.ONE*5)
-func map_draw(rect: Rect2) -> void:
-	panel(rect)
+# Coastline polygons are expensive to triangulate. Let the canvas retain
+# their draw commands until the viewport changes. Blips stay live.
+func _draw_chart() -> void:
+	var rect:=_map_rect
+	if not rect.has_area() or not game:return
+	_chart.draw_rect(rect,Color(.025,.04,.05,.82))
+	_chart.draw_line(rect.position,rect.position+Vector2(rect.size.x,0),Color(.4,.55,.56,.5),1)
 	for coast in game.world.exploration_data.outlines:
 		var poly:=PackedVector2Array()
 		for v in coast: poly.append(map_point(Vector3(v[0],0,-v[1]),rect))
-		if poly.size()>2: draw_colored_polygon(poly,Color("3e5152"))
+		if poly.size()>2: _chart.draw_colored_polygon(poly,Color("3e5152"))
 	for bridge in game.world.exploration_data.bridges:
-		draw_line(map_point(Vector3(bridge.a[0],0,bridge.a[2]),rect),map_point(Vector3(bridge.b[0],0,bridge.b[2]),rect),GOLD,1)
-	for point in game.world.services.store_positions: draw_rect(Rect2(map_point(point,rect)-Vector2.ONE*2,Vector2.ONE*4),GOLD)
+		_chart.draw_line(map_point(Vector3(bridge.a[0],0,bridge.a[2]),rect),map_point(Vector3(bridge.b[0],0,bridge.b[2]),rect),GOLD,1)
+	for point in game.world.services.store_positions: _chart.draw_rect(Rect2(map_point(point,rect)-Vector2.ONE*2,Vector2.ONE*4),GOLD)
+
+func map_draw(rect:Rect2) -> void:
+	if rect!=_map_rect:
+		_map_rect=rect
+		_chart.queue_redraw()
+	var all_radar:bool=game.rituals.all_radar()
 	for animal in game.radar_animals():
-		if game.rituals.all_radar() and game.radar_dangerous(animal): preload("res://scripts/radar_icons.gd").skull(self,map_point(animal.position,rect),game.radar_color(animal))
+		if all_radar and game.radar_dangerous(animal): preload("res://scripts/radar_icons.gd").skull(self,map_point(animal.position,rect),game.radar_color(animal))
 		else: draw_circle(map_point(animal.position,rect),2.5,game.radar_color(animal))
 	for animal in game.objective_targets(): draw_arc(map_point(animal.position,rect),5,0,TAU,12,GOLD,1)
 	for avatar in game.coop.avatars.values():

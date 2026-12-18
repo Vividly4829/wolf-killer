@@ -14,6 +14,9 @@ var deck_index:Dictionary={}
 var deck_planes:Array=[]
 var _edge_cache: Dictionary={}
 var _adjacent_cache: Dictionary={}
+var _height_stencils: Dictionary={}
+var _projected_goals: Dictionary={}
+var _room_scores: Dictionary={}
 var _baked_verified := false
 var _baked_invalid: Dictionary={}
 
@@ -21,6 +24,7 @@ var _baked_invalid: Dictionary={}
 # viewports. Copy the finished graph before play, never a live hunter's field.
 # Each seat owns its search buffers, collision masks and exclusion callable.
 func copy_initial_graph(from: IslandNav, exclusion := Callable()) -> void:
+	_invalidate_graph()
 	width=from.width; depth=from.depth; size=from.size
 	cell_size=from.cell_size; origin=from.origin
 	heights=from.heights.duplicate(); blocked=from.blocked.duplicate()
@@ -39,7 +43,7 @@ func copy_initial_graph(from: IslandNav, exclusion := Callable()) -> void:
 	_baked_invalid=from._baked_invalid.duplicate()
 
 func _invalidate_graph() -> void:
-	_edge_cache.clear();_adjacent_cache.clear()
+	_edge_cache.clear();_adjacent_cache.clear();_height_stencils.clear();_room_scores.clear();_projected_goals.clear()
 	_baked_verified=false;_baked_invalid.clear()
 
 func use_edge_validation(record: Dictionary,exclusion_identity: Variant=null) -> bool:
@@ -122,12 +126,13 @@ func pump_field() -> void:
 	while work_head < work_tail:
 		var i := work_queue[work_head]
 		work_head += 1
-		for j in adjacent(i):
+		for j in _connections(i):
 			if working[j] < 0:
 				working[j] = working[i]+1
 				work_queue[work_tail] = j
 				work_tail += 1
 		if work_head % 64 == 0 and Time.get_ticks_usec() >= deadline: return
+	_projected_goals.clear()
 	distances = working
 	reachable = work_queue.slice(0,work_tail)
 	working = PackedInt32Array()
@@ -181,19 +186,36 @@ func height_at(x: float,z: float) -> float:
 	var cell := at(x,z)
 	if not valid(cell): return NAN
 	# Interpolate only connected samples: walls and inaccessible water stay blocked.
-	var origin := point(cell)
+	# Only interpolation weights change as an animal crosses a cell.
+	var samples:PackedVector3Array
+	if _height_stencils.has(cell):
+		samples=_height_stencils[cell]
+	else:
+		var center:=point(cell)
+		for neighbor in _connections(cell):
+			var sample:=point(neighbor)
+			if absf(sample.y-center.y)<=1.1:samples.append(sample)
+		samples.append(center)
+		if _height_stencils.size()<32768:_height_stencils[cell]=samples
 	var spacing := 1.0 if cell>=base_size and base_size>0 else cell_size
 	var weighted := 0.0
 	var weight_sum := 0.0
-	var samples := adjacent(cell)
-	samples.append(cell)
-	for sample in samples:
-		var p := point(sample)
-		if absf(p.y-origin.y)>1.1: continue
+	for p in samples:
 		var weight := maxf(0,1.0-absf(p.x-x)/spacing)*maxf(0,1.0-absf(p.z-z)/spacing)
 		weighted += p.y*weight
 		weight_sum += weight
-	return weighted/weight_sum if weight_sum>.001 else origin.y
+	return weighted/weight_sum if weight_sum>.001 else samples[-1].y
+
+# Patrol offsets and path endpoints stay fixed for many ticks. Cache the
+# exact query, including misses, only for the current connectivity field.
+func nearest_reachable(x:float,z:float,radius:float=8.) -> int:
+	if not has_meta("split_budget"):return super.nearest_reachable(x,z,radius)
+	var key:=[x,z,radius]
+	if _projected_goals.has(key):return _projected_goals[key]
+	var cell:=super.nearest_reachable(x,z,radius)
+	if _projected_goals.size()>=4096:_projected_goals.clear()
+	_projected_goals[key]=cell
+	return cell
 
 func nearest(x: float,z: float,radius: float = 8.0) -> int:
 	if radius<0 or not is_finite(x) or not is_finite(z):return -1
@@ -279,7 +301,11 @@ func movement_spacing(x: float,z: float) -> float:
 	return 1.0 if base_size>0 and at(x,z)>=base_size else cell_size
 
 func adjacent(i: int) -> PackedInt32Array:
-	if _adjacent_cache.has(i):return _adjacent_cache[i].duplicate()
+	return _connections(i).duplicate()
+
+# Read-only within navigation. Public callers can still mutate adjacent().
+func _connections(i:int) -> PackedInt32Array:
+	if _adjacent_cache.has(i):return _adjacent_cache[i]
 	var result:=PackedInt32Array()
 	if not valid(i):return result
 	for other: int in neighbors.get(i,PackedInt32Array()):
@@ -290,9 +316,10 @@ func adjacent(i: int) -> PackedInt32Array:
 		for k in 8:
 			if links[i] & (1 << k) and not result.has(i+_offsets[k]):result.append(i+_offsets[k])
 	_adjacent_cache[i]=result
-	return result.duplicate()
+	return result
 
 func field(x: float,z: float) -> void:
+	_projected_goals.clear()
 	if base_size == 0: super.field(x,z); return
 	var start := nearest(x,z,2)
 	distances.fill(-1)
@@ -305,7 +332,7 @@ func field(x: float,z: float) -> void:
 	while head < tail:
 		var i := _queue[head]
 		head += 1
-		for j in adjacent(i):
+		for j in _connections(i):
 			if distances[j] < 0:
 				distances[j] = distances[i]+1
 				_queue[tail] = j
@@ -316,7 +343,7 @@ func next_point(x: float,z: float) -> Vector3:
 	var i := at(x,z)
 	if not valid(i) or distances[i] < 0: return Vector3.INF
 	var best := i
-	for j in adjacent(i):
+	for j in _connections(i):
 		if distances[j] >= 0 and distances[j] < distances[best]: best = j
 	var destination := point(best)
 	# Coarse deck samples can overlap a fine island cell. Skip such virtual

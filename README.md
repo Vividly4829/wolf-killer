@@ -2,7 +2,7 @@
 
 **[Download the Windows game](https://github.com/Vividly4829/wolf-killer/raw/refs/heads/main/releases/windows/WolfIsland-Windows-x64.zip)** — extract the ZIP and run **WolfIsland.exe**. No Godot installation is needed for this build. [Build details and checksums](releases/windows/README.md).
 
-## Northern armory — version 0.5.6
+## Split-screen performance — version 0.5.7
 
 [Watch all 29 firearms in motion](docs/media/Armory-0.5.6.mp4). The studio reel compresses reload times for comparison. In game, watch the coach gun hinge open, the revolver cylinder index and the lever cycle as the sights settle.
 
@@ -10,7 +10,7 @@ Watch the morning sun rise over the inlet, or follow the warm porch light back t
 
 ### Native 4K split screen
 
-For high-refresh split screen, extract the archive and try **Play-4K-Split.cmd**. This optional launcher uses Godot’s experimental separate rendering thread. Use **WolfIsland.exe** if you experience instability. [Benchmark instructions](releases/windows/README.md).
+For high-refresh split screen, extract the archive and try **Play-4K-Split.cmd**. This optional launcher uses Vulkan and Godot’s experimental separate rendering thread with a 150 FPS cap. Use **WolfIsland.exe** if you experience instability. [Benchmark instructions](releases/windows/README.md).
 
 ### Wolves and bears
 
@@ -20,7 +20,7 @@ For high-refresh split screen, extract the archive and try **Play-4K-Split.cmd**
 
 The Horseman rides a seal bay with fitted tack. Both mounts now use rebuilt anatomy and foot placement that follows travel speed. [Watch both gaits](docs/media/Equines-0.4.1.mp4).
 
-**Install 0.5.6 on every PC before joining.** A rainbow unicorn can appear on levels 8–29. When it lowers its horn, move sideways. You have just under a second before it commits to an 18-metre charge. Groups of three or four hunters can encounter a pair from level 20 onward.
+**Install 0.5.7 on every PC before joining.** A rainbow unicorn can appear on levels 8–29. When it lowers its horn, move sideways. You have just under a second before it commits to an 18-metre charge. Groups of three or four hunters can encounter a pair from level 20 onward.
 
 [Watch the mobs in motion](docs/media/Wolf-Island-0.4.0-mobs.mp4) · [Blender sources](tools/blender/README.md) · [Performance and multiplayer checks](qa/realism/README.md)
 

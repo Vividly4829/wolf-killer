@@ -1516,11 +1516,15 @@ func _spawn_free_animals() -> void:
 
 func radar_animals() -> Array[Node3D]:
 	var found: Array[Node3D]=[]
+	var seen:Dictionary={}
+	var extended:bool=rituals.all_radar()
+	var radius:float=75.+rituals.radar_bonus()
 	var candidates: Array=wolves+nodes_in_group("wildlife")+nodes_in_group("campaign_threats")
 	if coop.client(): candidates.append_array(coop.replicas.values())
 	for animal in candidates:
-		if not is_instance_valid(animal) or animal.is_queued_for_deletion() or animal.dead or found.has(animal): continue
-		if (rituals.all_radar() and radar_dangerous(animal)) or animal.position.distance_to(player.position)<=75+rituals.radar_bonus(): found.append(animal)
+		if not is_instance_valid(animal) or animal.is_queued_for_deletion() or animal.dead or seen.has(animal): continue
+		seen[animal]=true
+		if (extended and radar_dangerous(animal)) or animal.position.distance_squared_to(player.position)<=radius*radius:found.append(animal)
 	return found
 
 func radar_color(animal: Node3D) -> Color:

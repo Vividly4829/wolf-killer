@@ -1,6 +1,31 @@
 extends Node
 ## A repeatable two-seat game plus replicated mob workload. Disposable profiles.
+# The engine's Performance monitors are sampled periodically. For a slow
+# frame we need actual boundaries on the main thread, in microseconds.
+var _tracing:=false
+var _process_end:=0
+var _physics_begin:=0
+var _physics_us:=0
+var _ticks:=0
+
+func _process(_delta:float) -> void:
+	_process_end=Time.get_ticks_usec()
+
+func _physics_process(_delta:float) -> void:
+	_physics_us+=Time.get_ticks_usec()-_physics_begin
+	_ticks+=1
+
+func _begin_tick() -> void:
+	_physics_begin=Time.get_ticks_usec()
+
 func run(game: Node) -> void:
+	_tracing="--trace" in OS.get_cmdline_user_args()
+	set_process(_tracing)
+	set_physics_process(_tracing)
+	if _tracing:
+		process_priority=10000
+		process_physics_priority=10000
+		get_tree().physics_frame.connect(_begin_tick)
 	var root:=get_tree().root
 	OS.low_processor_usage_mode=false
 	root.mode=Window.MODE_WINDOWED
@@ -8,7 +33,7 @@ func run(game: Node) -> void:
 	await get_tree().process_frame
 	seed(88888)
 	if DisplayServer.window_get_vsync_mode()!=DisplayServer.VSYNC_DISABLED:DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps=0
+	# Respect the same explicit frame cap as a launched game. The project defaults to uncapped.
 	root.size=Vector2i(3840,2160) if "--4k" in OS.get_cmdline_user_args() else Vector2i(1920,1080)
 	var session:=preload("res://scripts/split_session.gd").new()
 	session.secondary_save_path="user://benchmark_seat_%d.cfg"%OS.get_process_id()
@@ -50,6 +75,8 @@ func run(game: Node) -> void:
 		seat.player._update_rotation()
 	host.campaign.event="none"
 	var count:=0
+	var boss:Node3D
+	var follow:=finale and "--follow-boss" in OS.get_cmdline_user_args()
 	if finale:
 		host.level=30
 		host.campaign.rng.seed=88888
@@ -67,6 +94,7 @@ func run(game: Node) -> void:
 		var target: Vector3=nav.point(cell)
 		for mob in host.nodes_in_group("campaign_threats"):
 			if mob.species=="headless_horseman":
+				boss=mob
 				mob.position=target
 				mob.hear(center)
 		for seat in session.games:
@@ -118,12 +146,19 @@ func run(game: Node) -> void:
 				mob.rotation.y=atan2(center.x-mob.position.x,center.z-mob.position.z)
 	await RenderingServer.frame_post_draw
 	await RenderingServer.frame_post_draw
+	var warmup_frames:=0
+	var warmup_misses:=0
+	var warmup_max:=0
+	var trace:Array=[]
 	var frames: Array[float]=[]
 	var physics: Array[float]=[]
+	var duration_us:=9000000
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--seconds="):duration_us=clampi(int(arg.trim_prefix("--seconds=")),9,300)*1000000
 	var start:=Time.get_ticks_usec()
 	var previous:=start
 	var shot:=-1
-	while Time.get_ticks_usec()-start<9000000:
+	while Time.get_ticks_usec()-start<duration_us:
 		await get_tree().process_frame
 		# Render-only lineup on a plane at eye-level terrain height, independent
 		# of navigation, combat or the descent from the cabin to the shoreline.
@@ -135,9 +170,19 @@ func run(game: Node) -> void:
 			else:
 				actor.model.get_meta("detailed_rig").update_motion(2.8,elapsed,false,fmod(elapsed,2.)<.5)
 		for seat in session.games:
+			if follow and is_instance_valid(boss):
+				var toward:Vector3=boss.global_position+Vector3.UP*1.35-seat.player.camera.global_position
+				seat.player.yaw=atan2(-toward.x,-toward.z)
+				seat.player.pitch=atan2(toward.y,Vector2(toward.x,toward.z).length())
+				seat.player._update_rotation()
 			seat.health=seat.maximum_health()
 			if seat.mode=="paused": seat.set_mode("playing")
 		var now:=Time.get_ticks_usec()
+		if _tracing:
+			if now-start>2700000:
+				trace.append([now-start,now-previous,_process_end-previous,now-_process_end-_physics_us,_ticks,_physics_us])
+			_physics_us=0
+			_ticks=0
 		if guns:
 			# Exercise the view models without killing the benchmark targets.
 			var cycle:=int((now-start)/2000000)
@@ -156,20 +201,38 @@ func run(game: Node) -> void:
 		if now-start>2700000:
 			frames.append((now-previous)*.001)
 			physics.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.0)
+		else:
+			warmup_frames+=1
+			warmup_max=maxi(warmup_max,now-previous)
+			if (now-previous)*90>1000000:warmup_misses+=1
 		previous=now
 	frames.sort()
 	var result:={"views":session.views.size(),"pixels_per_view":str(session.views[0].size),"spawned":count,"replicas":session.games[1].coop.replicas.size(),"renderer":RenderingServer.get_video_adapter_name(),"frames":frames.size(),"fps":1000*frames.size()/frames.reduce(func(a,b):return a+b,0.),"p95_ms":frames[floori(frames.size()*.95)]}
 	result.p99_ms=frames[floori(frames.size()*.99)]
 	result.max_ms=frames.back()
 	result.over_budget=frames.filter(func(ms):return ms>1000./90.).size()
+	result.warmup_frames=warmup_frames
+	result.warmup_over_budget=warmup_misses
+	result.warmup_max_ms=warmup_max*.001
 	result.scale=session.views[0].scaling_3d_scale
+	result.frame_cap=Engine.max_fps
 	result.shadows=host.world.sun.shadow_enabled
 	result.wave=host.level
+	result.follow_boss=follow
+	result.boss_present=is_instance_valid(boss)
+	result.renderer_method=RenderingServer.get_current_rendering_method()
 	result.guns=guns
 	result.predators=predators
 	physics.sort()
 	result.physics_p95_ms=physics[floori(physics.size()*.95)]
 	result.draw_calls=Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+	if _tracing:
+		var file:=FileAccess.open("user://split-trace.csv",FileAccess.WRITE)
+		if file:
+			file.store_line("elapsed_us,frame_us,process_us,engine_and_wait_us,ticks,physics_us")
+			for row in trace:file.store_line(",".join(PackedStringArray(row)))
+			file.close()
+			print("SPLIT_TRACE ",ProjectSettings.globalize_path("user://split-trace.csv"))
 	print("SPLIT_BENCHMARK ",JSON.stringify(result))
 	await RenderingServer.frame_post_draw
 	var dir:="res://qa/overhaul" if OS.has_feature("editor") else "user://benchmarks"
@@ -184,4 +247,7 @@ func run(game: Node) -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	get_tree().quit(0 if result.views==2 and result.replicas>0 else 1)
+	var valid:bool=result.views==2 and result.replicas>0 and (not finale or result.boss_present)
+	if "--strict90" in OS.get_cmdline_user_args():
+		valid=valid and result.over_budget==0 and warmup_misses==0
+	get_tree().quit(0 if valid else 1)

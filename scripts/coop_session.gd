@@ -3,6 +3,7 @@ extends Node
 const PORT := 27896
 var port := PORT
 var internet: Node
+const WildlifeActor=preload("res://scripts/wildlife.gd")
 const Avatar = preload("res://scripts/coop_avatar.gd")
 var game: Node3D
 var slots: Dictionary = {}
@@ -765,6 +766,22 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			node.position = animal.p
 			node.rotation.y = animal.yaw
 		apply_animal_life(node,animal)
+		# The two largest replica groups have no campaign attack state.
+		# Dispatch once instead of scanning every species list for each one.
+		if node is IslandWolf:
+			if node.werewolf:node.model.set_process(not node.dead)
+			if not node.dead: game.wolves.append(node)
+			node.alerted = animal.get("alerted",false)
+			node.replica_speed=float(animal.move)
+			continue
+		if node is WildlifeActor:
+			node.aquatic = animal.get("aquatic",false)
+			if animal.get("bleed",0)>0 and not node.aquatic and clock-float(node.get_meta("last_trail",-10))>.55:
+				game.gore.blood_pool(node.position,.13)
+				node.set_meta("last_trail",clock)
+			node.replica_speed=float(animal.get("move",0))
+			if not node.model.has_meta("detailed_rig"):node.update_animation(node.replica_speed)
+			continue
 		if animal.type=="snowman":
 			node.ground_motion_speed=float(animal.move)
 			node.attack_windup=float(animal.get("windup",0))
@@ -786,19 +803,6 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			node.apply_network_flight(str(animal.get("flight_state","approach")),float(animal.get("flight_phase",0)))
 			node.model.get_child(0).set_process(not node.dead)
 		if animal.type=="musketeer": node.model.get_child(0).reloading=animal.get("reload",false)
-		if animal.type=="wolf" and node.werewolf: node.model.set_process(not node.dead)
-		if animal.type not in ["unicorn","creeper","crow","snowman","wolf","armoured_polar_bear","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"]:
-			node.aquatic = animal.get("aquatic",false)
-			if animal.get("bleed",0)>0 and not node.aquatic and clock-float(node.get_meta("last_trail",-10))>.55:
-				game.gore.blood_pool(node.position,.13)
-				node.set_meta("last_trail",clock)
-			node.replica_speed=float(animal.get("move",0))
-			if not node.model.has_meta("detailed_rig"):node.update_animation(node.replica_speed)
-		if animal.type=="wolf":
-			if not node.dead: game.wolves.append(node)
-			node.alerted = animal.get("alerted",false)
-			node.replica_speed=float(animal.move)
-			# The replica render loop advances the gait once per frame.
 	for id in replicas.keys():
 		if not seen.has(id):
 			if game.struggle_wolf==replicas[id]: game.end_wolf_struggle(true)
