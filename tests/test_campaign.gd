@@ -42,9 +42,7 @@ func run() -> void:
 		for item in c.items:
 			check(game.world.wolf_nav.reachable.has(game.world.wolf_nav.at(item.position.x,item.position.z)),"Reachable mission item %d"%number)
 		check(bool(c.job.get("defense",false))==(number in [14,19,22,23,26,28,30]),"Correct defense schedule %d"%number)
-		if not c.job.get("defense",false):
-			var air=game.nodes_in_group("campaign_threats").filter(func(a): return a.get_meta("round_angel",false) and not a.is_queued_for_deletion())
-			check(air.size()==1 and not air[0].get_meta("mission"),"One optional angel per ordinary level")
+		check(not game.nodes_in_group("campaign_threats").any(func(a): return a.get("species")=="angel" and not a.is_queued_for_deletion()),"No automatic angels on level %d"%number)
 		if c.job.get("defense",false):
 			var defense=c.defense
 			check(defense.wave==1 and game.wave_total==1 and defense.countdown==6,"One assault with advance warning")
@@ -52,16 +50,15 @@ func run() -> void:
 			c._process(defense.countdown-.1)
 			check(defense.attackers.is_empty(),"No early attack")
 			c._process(.2)
-			check(defense.attackers.size()==defense.formation(number,1).x+1+int(number==30),"Bounded formation")
+			check(defense.attackers.size()==defense.formation(number,1).x+int(number==30),"Bounded formation")
 			var entries: Dictionary={}
 			var posts: Dictionary={}
 			var bosses:=0
 			var angels:=0
 			for actor in defense.attackers:
 				actor.set_physics_process(false)
-				if actor.get_meta("round_angel",false):
+				if actor.get("species")=="angel":
 					angels+=1
-					check(actor.get_meta("mission") and c.approach.allows(game,actor.position),"Required airborne attacker starts offshore")
 					continue
 				entries[actor.get_meta("entry_crossing")]=true
 				posts[actor.get_meta("defense_rally")]=true
@@ -71,7 +68,7 @@ func run() -> void:
 			check(bears.is_empty() or (number>=18 and bears.size()==c.polar_bear_patrol_size(number,1) and bears.all(func(a):return a.pack_members==bears)),"Defense bears deploy as a complete pack")
 			check(entries.size()==4,"Four attack routes %d"%number)
 			check(posts.size()==entries.size(),"Each column approaches a different side of the house")
-			check(angels==1,"Exactly one angel per defense wave")
+			check(angels==0,"No angels in the defense roster")
 			check(bosses==(1 if number==30 else 0),"Only final wave includes Horseman")
 			var copy=preload("res://scripts/island_defense.gd").new()
 			copy.apply_snapshot(bytes_to_var(var_to_bytes(c.snapshot().defense)))

@@ -27,11 +27,11 @@ they do not increase enemy hit points. Required vital hits are still fatal.
 
 When the party's combined hunting and combat quota reaches five, the level becomes a single-wave defense. The host determines this when the level begins. Optional enemies do not count toward the threshold. The opening levels keep their fixed quotas.
 
-One angel hunts the team on each ordinary level without adding a kill objective. Each defense wave adds one required angel to the ground formation. Watch for the dive warning and dodge sideways. Angels fly at 22 m/s in pursuit and dive at 32 m/s along a fixed line after locking their aim. A hit deals 195 base damage.
+Angels spawn only on every fifth sacrifice by an individual hunter. The first summon brings three angels. Each subsequent summon by any hunter in the run brings one more. Watch for the dive warning and dodge sideways. Angels fly at 22 m/s in pursuit and dive at 32 m/s along a fixed line after locking their aim. A hit deals 195 base damage.
 
 You get six seconds of warning before attackers launch together from up to four crossings. Each column advances toward a different side of the house. Camping the landings can force the enemy to assemble farther inland. Watch the remaining enemy count and cover each other until every attacker is down. If anyone survives, the team regroups at the house, including downed players. Death penalties still apply.
 
-The host draws three different common enemy types and a mix of heavy attackers. The force grows from 12 at level 4 to 20 at level 30, plus two per extra hunter. Heavy enemies grow from 20% to 45% of the force. From level 19, at least one fast pursuer joins every assault. Dodge sideways when a melee attacker commits to a swing. A diving angel joins every assault. Level 30 also adds the Headless Horseman, for 22 total enemies solo and 28 with four hunters.
+The host draws three different common enemy types and a mix of heavy attackers. The force grows from 12 at level 4 to 20 at level 30, plus two per extra hunter. Heavy enemies grow from 20% to 45% of the force. From level 19, at least one fast pursuer joins every assault. Dodge sideways when a melee attacker commits to a swing. Level 30 adds the Headless Horseman, for 21 total enemies solo and 27 with four hunters.
 
 ## Missions (solo counts)
 

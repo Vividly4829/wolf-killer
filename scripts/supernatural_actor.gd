@@ -121,11 +121,7 @@ func fly(delta: float) -> void:
 	var hunter: Vector3=target.position if valid_hunter(target) else home
 	var ceiling:=hunter.y+18
 	if not valid_hunter(target) and flight_state!="recover":
-		if get_meta("round_angel",false):
-			var patrol:=home+Vector3(cos(flight_phase),0,sin(flight_phase))*11.0
-			flight_nav.steer(patrol,CHASE_SPEED,delta,home.y+6)
-			flight_nav.turn_toward(patrol-position,delta,5)
-		else: flight_nav.steer(home,4,delta,home.y+12)
+		flight_nav.steer(home,4,delta,home.y+12)
 		flight_motion_speed=position.distance_to(before)/maxf(delta,.001)
 		update_flight_visual(); return
 	match flight_state:

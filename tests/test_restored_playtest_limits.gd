@@ -9,7 +9,10 @@ class FakeCoop extends RefCounted:
 class FakeSounds extends RefCounted:
 	var arrivals:=0
 	func play_angel_arrival() -> void: arrivals+=1
+class OpenApproach extends RefCounted:
+	func allows(_game,_point: Vector3) -> bool: return true
 class FakeGame extends Node3D:
+	var campaign: Dictionary={"approach":OpenApproach.new()}
 	var player: Node3D
 	var coop:=FakeCoop.new()
 	var sounds:=FakeSounds.new()
@@ -35,16 +38,14 @@ func run() -> void:
 	check(powers.spawned.is_empty(),"Only a fifth sacrifice summons an arrival")
 	powers.sacrifice_completed(1)
 	check(powers.spawned.size()==3 and powers.spawned.all(func(a): return a.marked_peer==1),"First hunter summons three marked angels")
-	for i in 5: powers.sacrifice_completed(2)
-	check(powers.spawned.size()==9 and powers.spawned.back().marked_peer==2,"Another hunter triggers the shared doubled six-angel arrival")
-	for i in 5: powers.sacrifice_completed(1)
-	check(powers.spawned.size()==21,"Third shared arrival contains twelve angels")
-	for i in 5: powers.sacrifice_completed(2)
-	check(powers.spawned.size()==45,"Fourth shared arrival contains twenty-four angels")
-	for i in 5: powers.sacrifice_completed(1)
-	check(powers.pending_angels.size()==1 and powers.pending_angels[0].quantity==48 and powers.spawned.size()==57,"Fifth arrival queues all forty-eight with a bounded initial batch")
-	for i in 5: powers.process_angel_arrivals(.25)
-	check(powers.pending_angels.is_empty() and powers.spawned.size()==93,"Staggering preserves the complete doubled population")
+	for quantity in range(4,26):
+		var peer:=2 if quantity%2==0 else 1
+		var prior:=powers.spawned.size()
+		for i in 5: powers.sacrifice_completed(peer)
+		if quantity==25:
+			check(powers.pending_angels.size()==1 and powers.spawned.size()-prior==powers.ANGEL_BATCH_SIZE,"Large summons start in bounded batches")
+			for tick in 2: powers.process_angel_arrivals(.25)
+		check(powers.pending_angels.is_empty() and powers.spawned.size()-prior==quantity and powers.spawned.back().marked_peer==peer,"Shared summon grows by one to %d angels"%quantity)
 	powers.reset_run()
 	check(powers.angel_arrivals==0 and powers.sacrifices.is_empty() and powers.pending_angels.is_empty(),"New session resets escalation and pending arrivals")
 	var before:=powers.spawned.size()

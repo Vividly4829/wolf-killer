@@ -18,7 +18,7 @@ func run() -> void:
 	await process_frame
 	for actor in game.wolves+game.nodes_in_group("wildlife")+game.nodes_in_group("campaign_threats"): actor.set_physics_process(false)
 	var bosses: Array=game.nodes_in_group("campaign_threats").filter(func(a): return a.species=="headless_horseman")
-	check(bosses.size()==1 and game.wave_total==1 and defense.remaining==22,"single attack includes one Horseman and helpers")
+	check(bosses.size()==1 and game.wave_total==1 and defense.remaining==21,"single attack includes one Horseman and helpers")
 	var boss: Node3D=bosses[0]
 	check(boss.get_meta("mission",false) and game.campaign.target_nodes().has(boss),"boss is a required radar target")
 	for wolf in game.wolves.duplicate(): wolf.damage(100000)

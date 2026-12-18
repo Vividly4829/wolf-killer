@@ -2,7 +2,7 @@
 
 **[Download the Windows game](https://github.com/Vividly4829/wolf-killer/raw/refs/heads/main/releases/windows/WolfIsland-Windows-x64.zip)** — extract the ZIP and run **WolfIsland.exe**. No Godot installation is needed for this build. [Build details and checksums](releases/windows/README.md).
 
-## Island defense — version 0.5.9
+## Island defense — version 0.5.10
 
 Survive one large assault on each defense level. After each clear, surviving teams regroup at the main house with full health and stamina, including downed teammates. Watch the warnings for attacks from up to four crossings. Dodge across a melee swing to escape fast pursuers. A wolf that grabs you keeps biting until you or the wolf goes down. Hold F, left mouse or RT to stab. Teammates can kill the wolf to free you, and there is no longer a countdown to revive a downed teammate.
 
@@ -26,7 +26,7 @@ For high-refresh split screen, extract the archive and try **Play-4K-Split.cmd**
 
 The Horseman rides a seal bay with fitted tack. Both mounts now use rebuilt anatomy and foot placement that follows travel speed. [Watch both gaits](docs/media/Equines-0.4.1.mp4).
 
-**Install 0.5.9 on every PC before joining.** A rainbow unicorn can appear on levels 8–29. When it lowers its horn, move sideways. It pursues at 18 m/s on open ground. After a 0.95-second warning it charges 18 metres in a straight line at 32 m/s. Groups of three or four hunters can encounter a pair from level 20 onward.
+**Install 0.5.10 on every PC before joining.** A rainbow unicorn can appear on levels 8–29. When it lowers its horn, move sideways. It pursues at 18 m/s on open ground. After a 0.95-second warning it charges 18 metres in a straight line at 32 m/s. Groups of three or four hunters can encounter a pair from level 20 onward.
 
 [Watch the mobs in motion](docs/media/Wolf-Island-0.4.0-mobs.mp4) · [Blender sources](tools/blender/README.md) · [Performance and multiplayer checks](qa/realism/README.md)
 
@@ -748,9 +748,9 @@ Only the hunter who lands the killing blow or completes a sacrifice earns the bo
 
 ## Supernatural encounters and wounded anatomy (September 2026)
 
-Each ordinary hunt has one roaming angel. Each defense wave includes one required angel in addition to the ground force. A dive deals 195 base damage. When the warning appears, cut sideways or turn sharply. A straight sprint lets the angel predict your route.
+Angels appear only in response to sacrifices. A dive deals 195 base damage. When the warning appears, cut sideways or turn sharply. A straight sprint lets the angel predict your route.
 
-Every fifth completed sacrifice by a hunter summons winged sword angels (750 HP), with a shared session count of 3, 6, 12 and so on on successive arrivals, with “You have provoked the forces of good”. Each slain angel gives its killer a permanent **Angel Destroyer ×N**, adding 20 absolute damage for the first stack; each later stack contributes 75% as much as the previous one. It applies after distance falloff; vital damage remains capped. An incapacitated angel can also be sacrificed for one Angel Destroyer stack. The sacrifice counts toward retaliation and grants the stack only once.
+Every fifth completed sacrifice by a hunter summons winged sword angels (750 HP), with a shared count of 3, 4, 5 and so on across successive summons. A new run resets the count to three. Each slain angel gives its killer a permanent **Angel Destroyer ×N**, adding 20 absolute damage for the first stack; each later stack contributes 75% as much as the previous one. It applies after distance falloff; vital damage remains capped. An incapacitated angel can also be sacrificed for one Angel Destroyer stack. The sacrifice counts toward retaliation and grants the stack only once.
 
 Each mission has a 22% chance to attempt a devil encounter at an outdoor navigable point. The red devil wears a checked tweed suit, has 1,000 HP and begins neutral. Approach and press E/Y to **Sell your soul for power**: permanently halve your maximum-health factor for three random ritual stacks. The cost is visible in the prompt before interacting. Each hunter can accept once per devil. Killing him instead pays the killer 535 base credits (500 bonus plus 35 human bounty). He only fights back after a player damages him; nearby gunfire, approaching and non-player damage do not provoke him. Soul costs and boons last until the run ends.
 

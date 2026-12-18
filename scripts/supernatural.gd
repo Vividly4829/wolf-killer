@@ -23,29 +23,11 @@ func sacrifice_completed(peer: int) -> void:
 	game.sounds.play_angel_arrival()
 	if game.coop.active: game.coop.send_all("supernatural_notice",[message])
 	# This counter belongs to the shared host session, not the triggering hunter.
-	var quantity:=3*(1 << angel_arrivals)
+	var quantity:=3+angel_arrivals
 	angel_arrivals+=1
 	var arrival: Dictionary={"quantity":quantity,"spawned":0,"angle":randf()*TAU,"origin":hunter.position,"peer":peer,"wave":game.level}
 	spawn_angel_batch(arrival,quantity if quantity<=24 else ANGEL_BATCH_SIZE)
 	if int(arrival.spawned)<quantity: pending_angels.append(arrival)
-
-func round_angel(required: bool) -> Node3D:
-	# One host-owned flier per attack, independent of ritual retaliation.
-	# Approach across open water without consuming a ground formation slot.
-	var angle: float=game.campaign.rng.randf()*TAU
-	var center: Vector3=game.world.exterior_rally_point
-	for i in 32:
-		var point:=center+Vector3(cos(angle)*110,17,sin(angle)*110)
-		angle+=TAU/32
-		if not game.campaign.approach.allows(game,point): continue
-		var angel:=spawn("angel",point)
-		if angel.is_queued_for_deletion(): continue
-		angel.marked_peer=0
-		angel.home=center+Vector3.UP*14
-		angel.set_meta("round_angel",true)
-		angel.set_meta("mission",required)
-		return angel
-	return null
 
 func spawn_angel_batch(arrival: Dictionary,limit: int) -> void:
 	var quantity:=int(arrival.quantity)
@@ -67,7 +49,7 @@ func process_angel_arrivals(delta: float) -> void:
 	if pending_angels.is_empty(): return
 	angel_batch_left=maxf(0,angel_batch_left-delta)
 	if angel_batch_left>0: return
-	# Expensive later arrivals keep their full doubled count, spread over frames.
+	# Spread large summons over frames without dropping angels.
 	# A completed round clears its encounter; session escalation still persists.
 	while not pending_angels.is_empty() and int(pending_angels[0].wave)!=game.level: pending_angels.pop_front()
 	if pending_angels.is_empty(): return

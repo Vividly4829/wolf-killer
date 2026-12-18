@@ -14,7 +14,7 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.5.9"
+VERSION = "0.5.10"
 
 
 def sha256(path):

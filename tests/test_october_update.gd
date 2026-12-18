@@ -54,11 +54,9 @@ func run() -> void:
 	var inventory: Array=guest.progress.owned.duplicate()
 	var angels: int=0
 	for mob in host.campaign.defense.attackers:
-		if mob.get_meta("round_angel",false):
-			angels+=1
-			check(guest.coop.replicas.has(mob.get_instance_id()),"Round angel replicated to guest")
+		if mob.get("species")=="angel": angels+=1
 		mob.damage(100000)
-	check(angels==1,"One shared angel for four hunters")
+	check(angels==0,"Four-player finale has no automatic angels")
 	# Regrouping must not transfer host kill credits to the guest.
 	var funds: int=guest.progress.money
 	host.campaign._process(.1)

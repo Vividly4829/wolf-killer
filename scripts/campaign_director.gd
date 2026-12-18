@@ -130,7 +130,6 @@ func begin() -> void:
 		var choices: Array=encounter_choices(game.level)
 		choices.erase(last_event)
 		event=choices[rng.randi_range(0,choices.size()-1)]
-	game.supernatural.round_angel(false)
 	last_event=event
 	event_at=rng.randf_range(12,36)
 	repair_timer=10

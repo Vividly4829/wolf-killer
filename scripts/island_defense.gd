@@ -136,8 +136,6 @@ func launch(d) -> void:
 		actor.set_meta("entry_crossing",front.name)
 		attackers.append(actor)
 	preload("res://scripts/armoured_polar_bear.gd").form_pack(bears)
-	var angel: Node3D=d.game.supernatural.round_angel(true)
-	if angel: attackers.append(angel)
 	remaining=attackers.size()
 	rally_timer=4.0
 	d.announce("%s / %s"%[status(),crossing])
@@ -153,7 +151,7 @@ func tick(d,delta: float) -> void:
 	for actor in attackers:
 		if not is_instance_valid(actor) or actor.is_queued_for_deletion() or actor.dead: continue
 		remaining+=1
-		if rally_timer<=0 and not actor.get_meta("round_angel",false):
+		if rally_timer<=0:
 			if actor.has_method("join_wave"):
 				if not actor.alerted: actor.join_wave(actor.get_meta("defense_rally"))
 			elif not actor.alerted or actor.memory_left<=0:
