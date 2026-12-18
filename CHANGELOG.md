@@ -1,5 +1,10 @@
 # Wolf Island release notes
 
+## 0.5.3 — Split-screen performance
+
+- Kept native resolution and shadows. Reduced navigation, limb collision and distant animation work. Split sessions disable V-Sync and restore the previous setting on exit.
+- Added an optional experimental Windows high-refresh launcher and a repeatable level 30 benchmark in the packaged game.
+
 ## 0.5.2 — Predator close-ups
 
 - Added articulated jaws, teeth, tongues and blinking to bears, plus engraved bronze cheek guards and overlapping shoulder plates on the armoured polar bear. The face remains vulnerable.

@@ -31,6 +31,8 @@ Get-ChildItem -LiteralPath (Join-Path $projectRoot 'assets') -Recurse -Filter '*
 WOLF ISLAND - WINDOWS X64
 
 Extract this entire ZIP, then double-click WolfIsland.exe.
+Play-4K-Split.cmd uses an experimental render thread with V-Sync off.
+Use WolfIsland.exe if you encounter instability.
 Godot is not required. Game data is embedded in the executable.
 INTERNET CO-OP: choose HOST INTERNET. First hosting downloads a
 verified 55 MB Cloudflare helper. Invite copies automatically; friends paste
@@ -48,11 +50,12 @@ New runs reset money and powers. Death removes half your powers and weapon copie
 Source and updates: https://github.com/Vividly4829/wolf-killer
 Engine and asset notices accompany the executable.
 '@ | Set-Content -LiteralPath (Join-Path $buildRoot 'PLAY.txt') -Encoding UTF8
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Play-4K-Split.cmd') -Destination $buildRoot -Force
 $archivePath = Join-Path $releaseRoot 'WolfIsland-Windows-x64.zip'
 Compress-Archive -Path (Join-Path $buildRoot '*') -DestinationPath $archivePath -CompressionLevel Optimal -Force
 $sourceCommit = (& git -C $projectRoot rev-parse HEAD).Trim()
 $manifest = [ordered]@{
-    name = 'Wolf Island'; version = '0.5.2'; platform = 'Windows x86_64'
+    name = 'Wolf Island'; version = '0.5.3'; platform = 'Windows x86_64'
     engine = 'Godot 4.8 stable'; source_commit = $sourceCommit
     built_utc = [DateTime]::UtcNow.ToString('o')
     archive = 'WolfIsland-Windows-x64.zip'

@@ -1,4 +1,8 @@
-# Windows build — 0.5.2
+# Windows build — 0.5.3
+
+For high-refresh displays, try **Play-4K-Split.cmd** after extracting the ZIP. Choose your split mode in the usual menu. The launcher disables V-Sync and enables Godot’s experimental separate render thread. Use **WolfIsland.exe** if you see crashes or visual glitches. Both modes use the desktop resolution.
+
+Run `WolfIsland.exe --log-file split.log -- --benchmark-split --finale --4k` from the extracted folder for a short two-seat level 30 benchmark. Add `--render-thread separate --disable-vsync` before `--log-file` to test the launcher settings. The SPLIT_BENCHMARK line reports frame time percentiles, maximum milliseconds and frames above 11.11 ms. The run uses temporary profiles and fixed cameras.
 
 [WolfIsland-Windows-x64.zip](WolfIsland-Windows-x64.zip)
 

@@ -4,6 +4,11 @@ var games: Array[Node] = []
 var views: Array[SubViewport] = []
 var screens: Array[TextureRect] = []
 var closing := false
+var prior_vsync:=-1
+
+func _exit_tree() -> void:
+	if prior_vsync>0:
+		DisplayServer.window_set_vsync_mode(prior_vsync)
 var secondary_save_path := "user://progress_local_controller.cfg"
 const HUD_SIZE := Vector2i(1280,360)
 var player_count := 2
@@ -29,6 +34,9 @@ func launch(original: Node,count: int = 2,resume: bool = false,host_online: bool
 	# Let Compatibility retire the menu sky's incremental radiance textures
 	# before replacing this world with the independent seats.
 	if DisplayServer.get_name()!="headless":
+		# A 60 Hz desktop must not cap a high-refresh split session.
+		prior_vsync=DisplayServer.window_get_vsync_mode()
+		if prior_vsync>0:DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		original.world.weather.set_process(false)
 		original.world.get_node("CoastalAtmosphere").environment.sky.sky_material=null
 		await RenderingServer.frame_post_draw
@@ -64,6 +72,7 @@ func launch(original: Node,count: int = 2,resume: bool = false,host_online: bool
 		else: game.progress.save_path=secondary_save_path if index==1 else secondary_save_path.get_basename()+"_p%d.cfg"%(index+1)
 		viewport.add_child(game); games.append(game)
 		# Native pixels for every seat; reduce repeated shadow passes instead.
+		game.world.wolf_nav.set_meta("split_budget",true)
 		game.world.sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
 		game.world.sun.directional_shadow_max_distance=27.0
 		var menu_scale := float(logical_size(index).y)/720.0

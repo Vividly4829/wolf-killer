@@ -234,12 +234,10 @@ func land_room(p: Vector3) -> float:
 		if nav.valid(cell) and nav.point(cell).y>.1 and absf(nav.point(cell).y-p.y)<1.8: room+=.125
 	return room
 
-func crowd_cost(p: Vector3) -> float:
+func crowd_cost(p: Vector3,nearby: PackedVector3Array,goals: PackedVector3Array) -> float:
 	var cost:=0.0
-	for other in game.nodes_in_group("wildlife"):
-		if other==self or other.dead or other.aquatic or other.is_queued_for_deletion(): continue
-		cost+=maxf(0,3.5-p.distance_to(other.position))*1.6
-		if other.goal!=Vector3.ZERO: cost+=maxf(0,2.5-p.distance_to(other.goal))
+	for point in nearby:cost+=maxf(0,3.5-p.distance_to(point))*1.6
+	for point in goals:cost+=maxf(0,2.5-p.distance_to(point))
 	return cost
 
 func choose_land_goal(fleeing: bool) -> void:
@@ -250,6 +248,15 @@ func choose_land_goal(fleeing: bool) -> void:
 	var best:=-INF
 	var direct_best:=-INF
 	var direct_goal:=position
+	var ranked: Array[Vector4]=[]
+	# All 32 candidates see the same herd this tick. Filter once using the
+	# maximum 18 m search radius plus snapping and personal space.
+	var nearby:=PackedVector3Array()
+	var goals:=PackedVector3Array()
+	for other in game.nodes_in_group("wildlife"):
+		if other==self or other.dead or other.aquatic or other.is_queued_for_deletion(): continue
+		if position.distance_squared_to(other.position)<576.:nearby.append(other.position)
+		if other.goal!=Vector3.ZERO and position.distance_squared_to(other.goal)<576.:goals.append(other.goal)
 	goal=position
 	# Different headings and distances let deer turn along a shore or back out of
 	# a dead end, instead of repeatedly snapping a water-bound goal to the beach.
@@ -264,15 +271,21 @@ func choose_land_goal(fleeing: bool) -> void:
 		var displacement:=candidate-position; displacement.y=0
 		if displacement.length()<.7 or candidate.y<.1: continue
 		var room:=land_room(candidate)
-		var value:=room*14+displacement.length()*.3-crowd_cost(candidate)
+		var value:=room*14+displacement.length()*.3-crowd_cost(candidate,nearby,goals)
 		if movement_heading.length_squared()>.1: value+=displacement.normalized().dot(movement_heading)*3
 		if fleeing: value+=displacement.dot(away)*.48
 		else: value+=randf_range(0,5)
 		for rejected in rejected_goals: value-=maxf(0,5-candidate.distance_to(rejected))*3
 		# Direct local exits are reliable; longer detours still use bounded A*.
 		if value>best: best=value; goal=candidate
-		if value>direct_best and preload("res://scripts/animal_route.gd").corridor_clear(nav,position,candidate):
-			direct_best=value; direct_goal=candidate
+		ranked.append(Vector4(candidate.x,candidate.y,candidate.z,value))
+	# Check corridors in descending score order. Stop at the best usable one.
+	ranked.sort_custom(func(a:Vector4,b:Vector4):return a.w>b.w)
+	for item in ranked:
+		var candidate:=Vector3(item.x,item.y,item.z)
+		if preload("res://scripts/animal_route.gd").corridor_clear(nav,position,candidate):
+			direct_best=item.w; direct_goal=candidate
+			break
 	# Take an available connected escape first. A* is for enclosed obstacles,
 	# never a reason to stand still while a nearby open exit is available.
 	if direct_best>-INF: goal=direct_goal
@@ -299,12 +312,16 @@ func choose_escape() -> void:
 	away=away.normalized()
 	var score:=-INF
 	goal=position
+	# Projected escape distance falls with angle. Test the best headings first
+	# and skip expensive shoreline and prop rays that cannot improve the result.
 	for distance in [6.0,3.0,1.0]:
-		for i in 16:
+		if score>=distance:break
+		for i in [0,1,15,2,14,3,13,4,12,5,11,6,10,7,9,8]:
 			var candidate: Vector3=position+away.rotated(Vector3.UP,float(i)*TAU/16)*distance
-			if not water_segment_clear(position,candidate): continue
 			var value: float=(candidate-position).dot(away)
-			if value>score: score=value; goal=candidate
+			if value<=score or not water_segment_clear(position,candidate): continue
+			score=value; goal=candidate
+			break
 
 func abandon_route() -> void:
 	rejected_goals.append(goal)
@@ -376,7 +393,7 @@ func _physics_process(delta: float) -> void:
 			route=search.result; search=null
 			if route.is_empty(): abandon_route()
 
-	if timer<=0 and (aquatic or (not search and route.is_empty() and preload("res://scripts/animal_route.gd").permit())):
+	if timer<=0 and (aquatic or (not search and route.is_empty())) and preload("res://scripts/animal_route.gd").permit():
 		timer = 1.8 if fleeing else randf_range(4,7)
 		if fleeing: choose_escape()
 		elif aquatic:
@@ -415,7 +432,7 @@ func _physics_process(delta: float) -> void:
 		else:
 			var steer: Vector3=(direction+separation()*.9).normalized()
 			var ahead:=position+steer*minf(.8,speed*delta+.35)
-			if not game.world.wolf_nav.line_clear(position.x,position.z,ahead.x,ahead.z): steer=direction
+			if not steer.is_equal_approx(direction) and not game.world.wolf_nav.line_clear(position.x,position.z,ahead.x,ahead.z): steer=direction
 			# Turn continuously; abrupt route/separation changes must not reverse
 			# a running deer in one frame. Slow or pivot before a blocked shoreline.
 			if movement_heading.length_squared()<.1: movement_heading=steer
@@ -452,6 +469,9 @@ func update_animation(speed: float) -> void:
 			if defensive_hit<=0 and last_rig_pose>=0 and phase>last_rig_pose and game and is_instance_valid(game.player):
 				var d2:=position.distance_squared_to(game.player.position)
 				if (d2>1600 and phase-last_rig_pose<.080) or (d2>400 and phase-last_rig_pose<.032):return
+				if network_replica and d2>64. and phase-last_rig_pose<.09 and is_inside_tree():
+					var camera:=get_viewport().get_camera_3d()
+					if camera and not camera.is_position_in_frustum(global_position+Vector3.UP*.55):return
 			last_rig_pose=phase
 			var rig=model.get_meta("detailed_rig")
 			rig.update_motion(speed,phase,aquatic,defensive_hit>0)

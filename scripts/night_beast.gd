@@ -20,10 +20,18 @@ func _ready() -> void:
 			knees.append(rig.joints["LowerLeg_"+code])
 func set_motion(speed: float,_crouch: bool=false,_aim: bool=false,bite: bool=false) -> void:
 	travel=speed; attacking=bite
+var accumulated:=0.
 func _process(delta: float) -> void:
 	var actor:=get_parent()
 	if actor and (actor.get("dead")==true or (actor.get("reaction")!=null and actor.reaction.down>0)): return
 	phase+=delta*(5.0+travel*1.15)
+	if not attacking and is_inside_tree():
+		var camera:=get_viewport().get_camera_3d()
+		if camera:
+			accumulated+=delta
+			var d2:=global_position.distance_squared_to(camera.global_position)
+			if (d2>1600. and accumulated<.08) or (d2>400. and accumulated<.032):return
+			accumulated=0.
 	var activity:=clampf(travel/3.0,0,1)
 	var i:=0
 	for key in joints:

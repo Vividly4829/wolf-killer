@@ -54,6 +54,9 @@ func choose_target() -> Node3D:
 	return nearest
 func _physics_process(delta: float) -> void:
 	if game.coop.client() or not game.is_playing(): return
+	if species=="troll" and game.get("split_session") and not dead and attack_windup<=0. and reaction.down<=0.:
+		delta=preload("res://scripts/animal_simulation.gd").step(self,delta)
+		if delta<=0:return
 	ground_motion_speed=0; flight_motion_speed=0
 	if dead or reaction.hold_incapacitated():
 		attack_windup=0; melee_target=null

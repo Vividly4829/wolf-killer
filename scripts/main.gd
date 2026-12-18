@@ -162,7 +162,9 @@ func _ready() -> void:
 	get_tree().set_multiplayer(SceneMultiplayer.new(),get_path())
 	# Prepare immutable model resources during loading, before browsing or combat.
 	WeaponModelBuilder.warm_cache()
-	if OS.get_cmdline_user_args().has("--qa"):
+	if OS.get_cmdline_user_args().has("--benchmark-split"):
+		progress.transient=true
+	elif OS.get_cmdline_user_args().has("--qa"):
 		progress.save_path = "user://qa_progress.cfg"
 	else:
 		progress.load_progress()
@@ -213,6 +215,13 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	if OS.get_cmdline_user_args().has("--qa"):
 		call_deferred("_run_visual_qa")
+	elif not split_session and OS.get_cmdline_user_args().has("--benchmark-split"):
+		call_deferred("run_split_benchmark")
+
+func run_split_benchmark() -> void:
+	var bench:=preload("res://scripts/split_benchmark.gd").new()
+	get_tree().root.add_child(bench)
+	bench.run(self)
 
 func is_playing() -> bool:
 	return mode == "playing" or (is_instance_valid(coop) and coop.active and mode in ["shop","paused","waiting"])
@@ -241,7 +250,9 @@ func _update_pursuit() -> void:
 		target = world.exterior_rally_point
 	var target_cell: int = world.wolf_nav.at(target.x, target.z)
 	if target_cell != last_pursuit_cell:
-		world.wolf_nav.request_field(target.x, target.z)
+		# Split hunters have independent destinations. Their A* searches only
+		# consume connectivity, already established by the island's initial field.
+		if not split_session:world.wolf_nav.request_field(target.x, target.z)
 		last_pursuit_cell = target_cell
 
 func _process(delta: float) -> void:

@@ -778,7 +778,7 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			if not node.dead: game.wolves.append(node)
 			node.alerted = animal.get("alerted",false)
 			node.replica_speed=float(animal.move)
-			if not node.dead and node.reaction.down<=0: node._animate(float(animal.move),node.behavior in ["charge","maul"])
+			# The replica render loop advances the gait once per frame.
 	for id in replicas.keys():
 		if not seen.has(id):
 			if game.struggle_wolf==replicas[id]: game.end_wolf_struggle(true)
@@ -1127,7 +1127,7 @@ func apply_animal_life(node: Node3D, data: Dictionary) -> void:
 			node.remove_from_group("wolves")
 	if node.get("limbs")!=null: node.limbs.apply_snapshot(data.get("limbs",{}))
 	if node is IslandWolf:
-		node.leg_injuries=data.get("injuries",{}).duplicate()
+		if node.leg_injuries!=data.get("injuries",{}):node.leg_injuries=data.get("injuries",{}).duplicate()
 		node.severed_legs.assign(data.get("severed",[]))
 		for zone in node.severed_legs:
 			var bone_name: String=node.LEG_BONES[zone]

@@ -58,7 +58,16 @@ func build_sleigh(gold: Material,_ivory: Material) -> void:
 			deer.position=Vector3(side*.60,.25,-2.15-row*1.75); deer.rotation.y=PI
 			deer_models.append(deer); deer_legs.append_array(deer.legs)
 
+var pose_elapsed:=0.
 func _process(delta: float) -> void:
+	if species=="troll" and not attacking and is_inside_tree():
+		var camera:=get_viewport().get_camera_3d()
+		if camera:
+			pose_elapsed+=delta
+			var d2:=global_position.distance_squared_to(camera.global_position)
+			if (d2>1600. and pose_elapsed<.09) or (d2>400. and pose_elapsed<.032):return
+			delta=pose_elapsed
+			pose_elapsed=0.
 	super._process(delta)
 	var pulse:=sin(_walk*TAU)
 	match species:

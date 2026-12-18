@@ -1156,7 +1156,7 @@ func _toward_goal(goal: Vector3) -> Vector3:
 		_clear_route()
 		return Vector3.ZERO
 	if _time>=direct_check_at or goal.distance_squared_to(direct_check_goal)>1.0 or position.distance_squared_to(direct_check_origin)>1.0:
-		direct_check_at=_time+.25
+		direct_check_at=_time+.205+.013*(pack_slot%8)
 		direct_check_goal=goal; direct_check_origin=position
 		direct_clear=offset.length_squared()<256.0 and nav.line_clear(position.x,position.z,goal.x,goal.z)
 	if direct_clear:
@@ -1179,7 +1179,7 @@ func _toward_goal(goal: Vector3) -> Vector3:
 	while not campaign_route.is_empty() and Vector2(position.x-campaign_route[0].x,position.z-campaign_route[0].z).length()<.30: campaign_route.remove_at(0)
 	for shortcut in (2 if _time>=shortcut_at else 0):
 		shortcut_at=_time+.2
-		if campaign_route.size()>1 and preload("res://scripts/animal_route.gd").corridor_clear(nav,position,campaign_route[1]): campaign_route.remove_at(0)
+		if campaign_route.size()>1 and position.distance_squared_to(campaign_route[1])<16. and preload("res://scripts/animal_route.gd").corridor_clear(nav,position,campaign_route[1]): campaign_route.remove_at(0)
 		else: break
 	if not campaign_route.is_empty():
 		var direction:=campaign_route[0]-position; direction.y=0

@@ -5,6 +5,7 @@ var injuries: Dictionary={}
 var severed: Array[String]=[]
 var parts: Dictionary={}
 var areas: Dictionary={}
+var last_sync:=-1
 static func threshold(maximum_health: float) -> float:
 	return maximum_health*clampf(.65+maximum_health/800.0,.65,1.6)
 func _ready() -> void:
@@ -33,7 +34,7 @@ func register(zone: String,data: Dictionary) -> void:
 	# Replica shots resolve on the host. Keep visual limb state, but avoid
 	# maintaining a second set of moving limb physics shapes per local seat.
 	if animal.game.coop.client(): return
-	var area:=Area3D.new(); area.collision_layer=2; area.collision_mask=0
+	var area:=Area3D.new(); area.collision_layer=2; area.collision_mask=0; area.monitoring=false
 	area.set_meta("wolf",animal); area.set_meta("hit_zone",zone); animal.add_child(area)
 	var collision:=CollisionShape3D.new(); var capsule:=CapsuleShape3D.new()
 	capsule.radius=float(data.radius); capsule.height=capsule.radius*2
@@ -59,6 +60,12 @@ func _process(_delta: float) -> void:
 	# Replica hit shapes are absent. A network severing update still calls
 	# this explicitly, so idle clients do not visit every limb each frame.
 	if areas.is_empty() and severed.is_empty(): return
+	# Update world-space capsules once per physics step, not once per draw.
+	# Forced syncs on creation, injuries and network state use zero delta.
+	if _delta>0. and not animal.dead:
+		var frame:=Engine.get_physics_frames()
+		if frame==last_sync:return
+		last_sync=frame
 	for zone in parts:
 		var data: Dictionary=parts[zone]
 		if severed.has(zone):

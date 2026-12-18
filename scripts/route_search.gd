@@ -1,5 +1,5 @@
 extends RefCounted
-## Incremental A*: all callers share 3 ms per rendered frame. Searches retain state
+## Incremental A*: per-render budget of 3 ms solo or 1.2 ms in split-screen. Searches retain state
 ## across frames instead of repeatedly blocking a render with thousands of cells.
 ## A modest heuristic weight favors prompt valid detours over exact shortest paths.
 const HEURISTIC_WEIGHT := 1.25
@@ -51,9 +51,10 @@ func advance() -> void:
 	if finished: return
 	var current:=Engine.get_process_frames()
 	if current!=frame: frame=current; spent=0
-	if spent>=3000: return
+	var budget:=1200 if nav.get_meta("split_budget",false) else 3000
+	if spent>=budget: return
 	var start_time:=Time.get_ticks_usec()
-	var deadline:=start_time+mini(550,3000-spent)
+	var deadline:=start_time+mini(350 if budget==1200 else 550,budget-spent)
 	while Time.get_ticks_usec()<deadline:
 		if reversing>=0:
 			if reversing==source:
