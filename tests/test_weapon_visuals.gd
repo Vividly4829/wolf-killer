@@ -28,11 +28,21 @@ func run_checks() -> void:
 				changed=changed or not node.transform.is_equal_approx(node.get_meta("rest"))
 		if index not in range(18,26): check(changed,"Model %d animates its actual loading mechanism"%index)
 		visual.animate_reload(1.0,false)
+		if preload("res://scripts/weapon_catalog.gd").is_gun(index):
+			visual.reload_rounds=1
+			visual.animate_reload(.51,true)
+			var poses:Dictionary={}
+			for key in visual._actions:poses[key]=visual._actions[key].transform
+			visual.animate_reload(.51,true)
+			for key in poses:
+				check(poses[key].is_equal_approx(visual._actions[key].transform),"Stable partial reload %d %s"%[index,key])
+			visual.animate_reload(0.,false)
+			check(not visual._round or not visual._round.visible,"Cancelled reload clears prop %d"%index)
 		visual.set_loaded(true)
 		visual.flash()
 		if index==3:
 			check(not visual._flash_mesh.visible and not visual._actions.bolt.visible and visual._actions.string.scale.z<.1,"Crossbow releases a real bolt/string with no gunfire flash")
-		elif index not in range(18,27):
+		elif preload("res://scripts/weapon_catalog.gd").is_gun(index):
 			visual.set_inspection_mode(false)
 			visual.flash()
 			check(visual._flash_mesh.visible,"Firearm %d flashes when fired"%index)

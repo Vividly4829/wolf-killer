@@ -15,7 +15,7 @@ func run() -> void:
 	root.mode=Window.MODE_WINDOWED; root.size=Vector2i(1280,720)
 	game.progress.money=10000; game.set_mode("shop")
 	game.purchase_weapon(6); game.purchase_weapon(6,true)
-	check(game.progress.owned==[0,6,6] and game.progress.money==9600,"two purchases create two guns and charge twice")
+	check(game.progress.owned==[0,6,6] and game.progress.money==10000-2*catalog.weapon(6).price,"two purchases create two guns and charge twice")
 	check(game.current_slot==2 and game.current_ammo()==6,"new copy is equipped and loaded")
 	game.close_shop(); game.select_owned_slot(1); game.ammo[6]=1; game.select_owned_slot(2)
 	check(game.current_ammo()==6,"second copy does not inherit first copy's spent rounds")
@@ -36,7 +36,7 @@ func run() -> void:
 	check(restored.owned==game.progress.owned,"saved inventory preserves duplicate guns")
 	game.set_mode("shop"); game.hud._select_shop_weapon(6)
 	check(game.hud._shop_buttons.another.visible and not game.hud._shop_buttons.another.disabled,"store exposes Buy Another for owned guns")
-	check(game.hud._shop_stat_labels[2].text=="4.7 seconds","store displays the new reload duration")
+	check(game.hud._shop_stat_labels[2].text=="%.2f s"%catalog.weapon(6).reload,"store displays the new reload duration")
 	if "--capture" in OS.get_cmdline_user_args():
 		await create_timer(.3).timeout; await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://qa/duplicate-guns-store.png")
@@ -46,7 +46,7 @@ func run() -> void:
 	var report: Dictionary=wolf.receive_ballistic_hit(1,wolf.to_global(Vector3(.48,1.1,0)),Vector3.RIGHT,"body",0)
 	check(report.species=="werewolf" and not "FRIENDLY FIRE" in report.zone,"werewolf non-vital X-ray never says friendly fire")
 	game.player.position=Vector3(0,80,0); var money: int=game.progress.money; game.damage_player(100000)
-	check(game.progress.owned==[0] and game.progress.money==money,"death removes duplicate guns but preserves credits")
+	check(game.progress.owned==[0,6] and game.progress.money==money,"death keeps half of the five copies, rounded down, but preserves credits")
 	for suffix in ["",".bak"]: DirAccess.remove_absolute(ProjectSettings.globalize_path(game.progress.save_path+suffix))
 	game.queue_free(); await process_frame; await process_frame
 	print("DUPLICATE_GUNS failures=",failures); quit(1 if failures else 0)

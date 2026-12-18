@@ -274,6 +274,8 @@ func _blood_pool(size: float) -> void:
 		gore.call("blood_pool", global_position, size * size_scale)
 
 func receive_ballistic_hit(amount: float, world_hit: Vector3, shot_direction: Vector3, hit_zone: String, limb_force: float, vital_bonus: float = 1.0, penetration_m: float = .7) -> Dictionary:
+	# A projectile can arrive before the new wolf's first simulation tick.
+	_ensure_reaction()
 	if werewolf and limbs and limbs.parts.has(hit_zone):
 		if behavior=="maul":
 			if hunted_hunter==game.player: game.end_wolf_struggle(true)

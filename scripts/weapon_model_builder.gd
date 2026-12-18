@@ -112,6 +112,7 @@ func _apply_authored_art() -> void:
 static func _finished_material(source: StandardMaterial3D) -> StandardMaterial3D:
 	if source.get_meta("armory_finished",false): return source
 	var role:=source.resource_name.trim_prefix("armory_").get_slice(".",0)
+	if role.begins_with("wood"):role="wood"
 	var family:=role if role in ["wood","cloth","skin"] else "leather" if role in ["leather","horn","string","red"] else "metal"
 	if _finish_cache.has(source): return _finish_cache[source]
 	var material:=source.duplicate() as StandardMaterial3D
@@ -120,10 +121,14 @@ static func _finished_material(source: StandardMaterial3D) -> StandardMaterial3D
 		material.albedo_texture=load("res://assets/models/armory/"+family+"_albedo.png")
 		material.normal_enabled=true
 		material.normal_texture=load("res://assets/models/armory/"+family+"_normal.png")
-		material.normal_scale=.32 if family=="metal" else .5
+		material.normal_scale=.21 if family=="metal" else .34
 		material.roughness_texture=load("res://assets/models/armory/"+family+"_roughness.png")
 		material.roughness_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_RED
 		material.roughness=1.0
+		if role=="chased":
+			material.roughness_texture=null
+			material.roughness=.42
+			material.metallic=.49
 	material.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	material.set_meta("armory_finished",true)
 	_finish_cache[source]=material

@@ -31,12 +31,19 @@ func run(game: Node) -> void:
 	host.world.weather.season=2
 	host.world.weather.revision+=1
 	host.world.weather.apply()
+	var guns:bool="--guns" in OS.get_cmdline_user_args()
 	for i in 2:
 		var seat=session.games[i]
 		seat.progress.transient=true
 		seat.player.set_physics_process(false)
 		seat.set_mode("playing")
 		seat.player.reset_at(center if i==0 else buddy)
+		if guns:
+			var index:=1 if i==0 else 7
+			seat.progress.owned.append(index)
+			seat._ensure_copy_magazines()
+			seat._equip_slot(seat.progress.owned.size()-1)
+			assert(seat.player.weapon_index==index)
 		seat.player.cabin_exited=true
 		seat.player.yaw=0.0
 		seat.player.pitch=-.08
@@ -115,6 +122,7 @@ func run(game: Node) -> void:
 	var physics: Array[float]=[]
 	var start:=Time.get_ticks_usec()
 	var previous:=start
+	var shot:=-1
 	while Time.get_ticks_usec()-start<9000000:
 		await get_tree().process_frame
 		# Render-only lineup on a plane at eye-level terrain height, independent
@@ -130,6 +138,21 @@ func run(game: Node) -> void:
 			seat.health=seat.maximum_health()
 			if seat.mode=="paused": seat.set_mode("playing")
 		var now:=Time.get_ticks_usec()
+		if guns:
+			# Exercise the view models without killing the benchmark targets.
+			var cycle:=int((now-start)/2000000)
+			var phase:=fmod((now-start)*.000001,2.)
+			for seat in session.games:
+				var actor=seat.player
+				if cycle!=shot:
+					var pitch:float=actor.pitch
+					actor.play_shot()
+					actor.pitch=pitch
+				actor._step_spring((now-previous)*.000001)
+				actor._reload_duration=1.4
+				actor._reload_time=1.88-phase if phase>=.48 and phase<1.88 else 0.
+				actor._pose_weapon(seat.weapon_spec(),0.,0.,0.)
+			shot=cycle
 		if now-start>2700000:
 			frames.append((now-previous)*.001)
 			physics.append(Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS)*1000.0)
@@ -142,6 +165,7 @@ func run(game: Node) -> void:
 	result.scale=session.views[0].scaling_3d_scale
 	result.shadows=host.world.sun.shadow_enabled
 	result.wave=host.level
+	result.guns=guns
 	result.predators=predators
 	physics.sort()
 	result.physics_p95_ms=physics[floori(physics.size()*.95)]

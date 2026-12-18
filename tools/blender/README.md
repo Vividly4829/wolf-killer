@@ -42,3 +42,19 @@ blender --background --factory-startup -noaudio --python-exit-code 1 --python to
 ```
 
 Run the import command again after changing any GLB. Preserve the adjacent import settings, which include Godot's generated levels of detail. The original island and tower geometry still supply the gameplay collision surfaces. Visible details stay separate so a clothing change or modeled timber seam cannot change player clearance.
+
+### Northern armory
+
+Run these from the project root to regenerate the 29 firearm finishes and shared loading props. The source export preserves Godot's numbered slots, sights and action pivots. The finish pass adds geometry in those slots so the existing view and world models can share meshes.
+
+```
+godot --headless --path . --script res://tools/blender/export_armory_source.gd
+blender --background --factory-startup --python tools/blender/armory_art.py -- --guns
+blender --background --factory-startup --python tools/blender/armory_props.py
+godot --headless --path . --editor --import --quit
+godot --path . --script res://tools/render_weapon_icons.gd
+godot --path . --fixed-fps 30 --script res://tests/film_firearms.gd
+godot --path . --fixed-fps 30 --script res://tests/film_first_person.gd
+```
+
+The last two commands write silent JPEG sequences under `qa/armory-art/north`. Use `-- --guns=1,7,12` with the studio script for a subset. The release benchmark accepts `-- --benchmark-split --finale --4k --guns` to exercise both view models while leaving the boss alive.

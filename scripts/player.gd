@@ -2,6 +2,7 @@ class_name IslandPlayer
 extends Node3D
 
 ## First person controller. The navigation grid supplies terrain and wall collision.
+const FirearmMotion=preload("res://scripts/firearm_motion.gd")
 const WeaponVisual = preload("res://scripts/weapon_visual.gd")
 const WeaponCatalog = preload("res://scripts/weapon_catalog.gd")
 var controller_device := -1
@@ -149,6 +150,8 @@ func play_shot() -> void:
 func play_reload(duration: float = 1.25) -> void:
 	_reload_duration = maxf(duration, 0.1)
 	_reload_time = _reload_duration
+	if weapon and is_instance_valid(game) and game.has_method("current_ammo") and game.has_method("current_reserve"):
+		weapon.reload_rounds=mini(int(_weapon_spec().magazine)-game.current_ammo(),game.current_reserve())
 	if not bool(_weapon_spec().get("move_reload", true)):
 		_velocity = Vector2.ZERO
 
@@ -475,6 +478,10 @@ func _physics_process(delta: float) -> void:
 	# The game owns this timer: pausing and changing guns cannot desynchronize loading.
 	_quick_throw_pose=maxf(0,_quick_throw_pose-delta)
 	_reload_time = maxf(0.0, float(game.get("reload_left")))
+	_pose_weapon(weapon_data,gait,bob,landing)
+	_update_rotation()
+
+func _pose_weapon(weapon_data:Dictionary,gait:float,bob:float,landing:float) -> void:
 	var reload_progress: float = clampf(1.0 - _reload_time / _reload_duration, 0.0, 1.0)
 	var reload_angle: float = sin((_reload_time / _reload_duration) * PI) if _reload_time > 0.0 else 0.0
 	var held_position := Vector3(lerpf(0.26, 0.08, _aim), -0.24, -0.38)
@@ -495,6 +502,24 @@ func _physics_process(delta: float) -> void:
 		var lift: float = smoothstep(0.0, 0.14, reload_progress) * (1.0 - smoothstep(0.84, 1.0, reload_progress)) if _reload_time > 0 else 0.0
 		weapon.position = Vector3(lerpf(0.24, 0.035, _aim) - lift * 0.07, -0.29 - absf(bob) * 0.5 - lift * 0.15, -0.42 + _recoil * 0.13 - lift * 0.10)
 		weapon.rotation = Vector3(_recoil * 0.20 + lift * 0.90, lift * 0.09, -lift * 0.20)
+	if FirearmMotion.firearm(weapon_index):
+		# Tilt from the supporting shoulder, present the action, then settle.
+		var present:=FirearmMotion.pulse(reload_progress,.0,.16,.837,1.) if _reload_time>0 else 0.
+		var settle:=FirearmMotion.pulse(reload_progress,.76,.904,.934,1.) if _reload_time>0 else 0.
+		var sidearm:=weapon_index in FirearmMotion.HANDGUNS
+		var muzzle_load:=weapon_index in [0,4,5,36]
+		var shift:=Vector3(.109,-.172,-.556) if sidearm else Vector3(.157,-.201,-.617)
+		if muzzle_load:shift=Vector3(.153,-.33,-.54)
+		if weapon_index in [30,31,32]:shift=Vector3(.04,-.18,-.55)
+		if weapon_index==16:shift.z=-.82
+		var roll:=-.48 if sidearm else -.33
+		if weapon_index in [30,31,32]:roll=-.061
+		weapon.position=held_position.lerp(shift,present)+Vector3(sin(_walk_phase)*.012*gait*(1.-_aim),-absf(bob)*.65*(1.-_aim)-settle*.018,settle*.029)
+		weapon.position+=FirearmMotion.travel(weapon_index,_recoil)
+		weapon.rotation=Vector3(.67 if muzzle_load else .153,.25 if sidearm else .34,roll)*present
+		weapon.rotation+=FirearmMotion.tilt(weapon_index,_recoil,weapon._fired_hand)
+		weapon.rotation+=Vector3(-.055,.032,.068)*settle
+		reload_angle=present
 	# Move only the first-person presentation farther from the camera at hip fire.
 	# Fade out for calibrated iron sights and the existing reload animation.
 	var compact_weight: float = (1.0 - _aim) * (1.0 - reload_angle)
@@ -507,11 +532,10 @@ func _physics_process(delta: float) -> void:
 	weapon.rotation.z += (cos(_walk_phase)*gait*.04 + _sway.y + _recoil*.029)*compact_weight
 	weapon.rotation.x += (landing*.1 - _sway.x)*compact_weight
 	weapon.call("animate_reload", reload_progress, _reload_time > 0.0)
-	_update_rotation()
 
 func _step_spring(delta: float) -> void:
 	# Exact critically damped solution, stable on slow and fast displays.
-	var frequency := 24.0 if weapon_index==0 else 32.0
+	var frequency:=FirearmMotion.frequency(weapon_index)
 	var decay := exp(-frequency*delta)
 	var impulse := _recoil_speed+frequency*_recoil
 	_recoil = (_recoil+delta*impulse)*decay

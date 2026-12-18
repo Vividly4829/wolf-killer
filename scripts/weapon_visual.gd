@@ -1,5 +1,11 @@
 extends Node3D
 
+const Motion=preload("res://scripts/firearm_motion.gd")
+var reload_rounds:=0
+var _round:MeshInstance3D
+var _offhand_angles:=Vector3.ZERO
+var _cycle_duration:=.35
+static var _burst: ArrayMesh
 const Builder = preload("res://scripts/weapon_model_builder.gd")
 var muzzle_position := Vector3.ZERO
 var model_meta: Dictionary = {}
@@ -29,6 +35,8 @@ var _offhand: Node3D
 var _offhand_rest := Vector3.ZERO
 
 func build(index: int) -> void:
+	reload_rounds=0
+	_round=null
 	_index=clampi(index,0,preload("res://scripts/weapon_catalog.gd").WEAPONS.size()-1)
 	for old: Node3D in [_parts,_hands,_effects]:
 		if is_instance_valid(old):
@@ -38,6 +46,12 @@ func build(index: int) -> void:
 	model_meta=builder.build(_index)
 	_parts=model_meta.root
 	_actions=model_meta.actions
+	if _index==32:
+		for side in ["naval_left","naval_right"]:
+			var drum:=_actions[side].find_child("cylinder",true,false) as Node3D
+			if drum:
+				drum.set_meta("rest",drum.transform)
+				_actions[side+"_drum"]=drum
 	_action=str(model_meta.action)
 	_primary_muzzle=model_meta.muzzle
 	_secondary_muzzle=model_meta.secondary_muzzle
@@ -48,6 +62,7 @@ func build(index: int) -> void:
 	_cycle_left=0.0
 	_reload_active=false
 	_create_hands()
+	_offhand_angles=_offhand.rotation
 	_create_flash()
 	set_inspection_mode(_inspection)
 	set_loaded(_loaded)
@@ -177,11 +192,17 @@ func _set_string(draw: float) -> void:
 	_actions.limbs.scale.z=.84+draw*.16
 
 func animate_reload(progress: float, active: bool) -> void:
+	if active:_cycle_left=0.
+	if _round:_round.hide()
+	_offhand.rotation=_offhand_angles
 	_reload_active=active
 	if _actions.has("arrow"): _actions.arrow.visible=_loaded and not active
 	if _actions.is_empty(): return
 	_reset_mechanisms()
 	_offhand.position=_offhand_rest
+	if _action=="lever":
+		_main_hand.position=Vector3(.016,-.05,.037)
+		_main_hand.rotation=Vector3.ZERO
 	if not active:
 		if _loaded:
 			_set_rotation("hammer",0,1.05)
@@ -190,8 +211,8 @@ func animate_reload(progress: float, active: bool) -> void:
 			_actions.bolt.visible=_loaded
 			_set_string(1.0 if _loaded else .05)
 		_follow_dual_hands()
+		if _cycle_left>0:animate_cycle(1.-_cycle_left/_cycle_duration)
 		return
-	if _index in [26,37]: _set_rotation("crank",0,progress*TAU*16)
 	var p:=clampf(progress,0.0,1.0)
 	var open:=smoothstep(.02,.18,p)*(1.-smoothstep(.82,.98,p))
 	var work:=sin(p*TAU*6.)*.5+.5
@@ -204,69 +225,14 @@ func animate_reload(progress: float, active: bool) -> void:
 		_offhand.position=_offhand_rest.lerp(Vector3(.026,.030,_secondary_muzzle.z-.08-work*.13),open)
 		_set_rotation("hammer",0,-.5*smoothstep(.85,.98,p))
 		return
-	match _action:
-		"siphon":
-			_actions.pump.position.z+=sin(p*TAU*5)*.06*open
-			_set_rotation("valve",0,open*TAU)
-			_offhand.position=_offhand_rest.lerp(Vector3(.09,.025,.03),open)
-		"toggle":
-			_set_rotation("toggle",0,-open*1.1)
-			_actions.drum.position.y-=open*.12
-		"bolt":
-			_set_rotation("bolt",2,-open*1.1)
-			_actions.bolt.position.z+=open*.14
-			_offhand.position=_offhand_rest.lerp(Vector3(.09,.08,.04),open)
-		"naval":
-			for hand in 2:
-				_set_rotation("naval_right" if hand==0 else "naval_left",0,-open*.45)
-				_set_rotation("naval_hammer_%d"%hand,0,-.7*open)
-		"muzzle":
-			_actions.powder.visible=p<.27
-			if p>=.40 and p<.82:
-				_actions.ramrod.position=Vector3(0,_primary_muzzle.y,_primary_muzzle.z-.17-work*.22)
-				if model_meta.has("volley_muzzles"):
-					var chamber:=clampi(int((p-.40)/.42*7),0,6)
-					var tip: Vector3=model_meta.volley_muzzles[chamber]
-					_actions.ramrod.position.x=tip.x
-					_actions.ramrod.position.y=tip.y
-				_offhand.position=_actions.ramrod.position+Vector3(.025,.018,-.08)
-			else:
-				_offhand.position=_offhand_rest.lerp(Vector3(.02,.09,_primary_muzzle.z),open)
-			_set_rotation("hammer",0,-.52*smoothstep(.84,.96,p))
-			_set_rotation("frizzen",0,-.8*open)
-		"break","topbreak","derringer":
-			_set_rotation("break",0,-open*(1.25 if _action=="derringer" else .72))
-			_set_rotation("latch",1,open*.6)
-			_set_rotation("cylinder",2,floor(p*6.)*TAU/6. if _action=="topbreak" else 0.)
-			_offhand.position=Vector3(-.065,-.035,-.11).lerp(Vector3(.020,.045,-.15),work*.45)*open+_offhand_rest*(1.-open)
-		"capball","pepperbox","gate":
-			var chamber_count:=9.0 if _index==9 else 6.0
-			_set_rotation("cylinder",2,floor(p*chamber_count)*TAU/chamber_count)
-			_set_rotation("gate",2,open*1.25)
-			_set_rotation("rammer",0,-sin(p*chamber_count*PI)*.75*open)
-			if _actions.has("ejector"): _actions.ejector.position.z-=work*.08*open
-			_set_rotation("hammer",0,-.5*open)
-			_offhand.position=_offhand_rest.lerp(Vector3(.065,.008,-.08-work*.025),open)
-		"snider":
-			_set_rotation("breech",2,-open*1.6)
-			_actions.breech.position.x+=open*.035
-			_offhand.position=_offhand_rest.lerp(Vector3(.09,.095,-.14),open)
-		"falling":
-			_set_rotation("lever",0,-open*.9)
-			_actions.breech.position.y-=open*.06
-			_offhand.position=_offhand_rest.lerp(Vector3(.065,.080,-.13),open)
-		"lever":
-			_set_rotation("lever",0,-sin(p*PI)*.8)
-			_actions.breech.position.z+=open*.055
-			_set_rotation("gate",2,work*.35*open)
-			_offhand.position=_offhand_rest.lerp(Vector3(.065,.005,-.1),open)
-		"crossbow":
-			_actions.windlass.visible=p<.82
-			_set_rotation("windlass",0,p*TAU*5.)
-			_set_string(lerpf(.05,1.0,smoothstep(.12,.70,p)))
-			_actions.bolt.visible=p>.80
-			_offhand.position=_offhand_rest.lerp(Vector3(-.11,.08,-.03),open)
-
+	if Motion.firearm(_index):
+		Motion.reload_pose(self,p)
+	elif _action=="crossbow":
+		_actions.windlass.visible=p<.82
+		_set_rotation("windlass",0,p*TAU*5.)
+		_set_string(lerpf(.05,1.0,smoothstep(.12,.70,p)))
+		_actions.bolt.visible=p>.80
+		_offhand.position=_offhand_rest.lerp(Vector3(-.11,.08,-.03),open)
 	_follow_dual_hands()
 
 func _follow_dual_hands() -> void:
@@ -277,39 +243,82 @@ func _follow_dual_hands() -> void:
 	_offhand.rotation=_actions.naval_left.rotation
 
 func animate_cycle(progress: float) -> void:
-	if _index in [30,31,32]:
-		_set_rotation("naval_right" if _fired_hand==0 else "naval_left",0,sin(progress*PI)*.22)
+	var p:=clampf(progress,0.,1.)
+	var strike:=smoothstep(.0,.079,p)
+	var takeup:=smoothstep(.36,.91,p)
+	var stroke:=Motion.pulse(p,.142,.45,.54,.902)
+	var cock:=1.05*(1.-strike)+(.0 if not _loaded else 1.05*takeup)
+	_set_rotation("hammer",0,cock)
+	_set_rotation("hammer_left",0,cock)
+	if _action=="naval":
+		var fired:Node3D=_actions.naval_right if _fired_hand==0 else _actions.naval_left
+		var spring:=p*13.*exp(1.-13.*p)
+		fired.transform=fired.get_meta("rest")
+		fired.rotation.x+=spring*.236
+		fired.position.z+=spring*.057
+		if _flash_time>0.:
+			var tip:=_primary_muzzle if _fired_hand==0 else _secondary_muzzle
+			var rest:Transform3D=fired.get_meta("rest")
+			var delta_pose:=fired.transform*rest.affine_inverse()
+			_flash_mesh.position=delta_pose*(tip+Vector3.FORWARD*.035)
+			_flash_light.position=delta_pose*tip
+		_set_rotation("naval_hammer_%d"%_fired_hand,0,cock)
+		if _index==32:
+			var cylinder:=_actions.get("naval_right_drum" if _fired_hand==0 else "naval_left_drum") as Node3D
+			if cylinder:cylinder.rotation.z=takeup*TAU/6.
 		_follow_dual_hands()
-	var stroke:=sin(clampf(progress,0.,1.)*PI)
-	_set_rotation("hammer",0,-.58*(1.-progress))
-	_set_rotation("hammer_left",0,-.58*(1.-progress))
-	if _action=="toggle": _set_rotation("toggle",0,-stroke*1.1)
+	elif _action=="muzzle":
+		_set_rotation("frizzen",0,-.83*strike*(1.-smoothstep(.62,1.,p)))
+	elif _action=="toggle":
+		_set_rotation("toggle",0,-Motion.pulse(p,.016,.21,.28,.61)*1.17)
 	elif _action=="lever":
-		_set_rotation("lever",0,-stroke*.75)
-		if _actions.has("breech"): _actions.breech.position.z+=stroke*.055
+		_set_rotation("lever",0,-stroke*.88)
+		var breech:Node3D=_actions.breech
+		breech.position=breech.get_meta("rest").origin+Vector3.BACK*stroke*.055
+		_main_hand.rotation.x=-stroke*.31
+		_main_hand.position=Vector3(.016,-.050,.037)+Vector3(0,-.056,.023)*stroke
+		if p>.31 and p<.73:
+			var u:float=(p-.31)/.42
+			Motion.stage_prop(self,"Case",Vector3(.03+.24*u,.101+.37*u-.342*u*u,-.103+.14*u),Vector3(4.*u,3.*u,0.))
+		elif _round:_round.hide()
 	elif _action in ["gate","capball","topbreak","pepperbox"]:
 		if not (_index==9 and _secondary):
-			_set_rotation("cylinder",2,smoothstep(.05,.7,progress)*TAU/(9. if _index==9 else 6.))
+			_set_rotation("cylinder",2,takeup*TAU/(9. if _index==9 else 6.))
 	elif _action=="crossbow":
-		_set_string(.05+absf(sin(progress*TAU*3.))*.08*(1.-progress))
+		_set_string(.05+absf(sin(p*TAU*3.))*.08*(1.-p))
+
+static func flash_shape() -> Mesh:
+	if _burst:return _burst
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# A faceted core and swept petals in one shared draw.
+	for j in 12:
+		var a:=j*TAU/12.
+		var b:=(j+1)*TAU/12.
+		var left:=Vector3(cos(a),sin(a),0)*.048
+		var right:=Vector3(cos(b),sin(b),0)*.048
+		var tip:=(left+right)*(.86 if j%2 else .22)+Vector3.FORWARD*(.051+.049*sin(j*5.)+.066)
+		for point in [left,right,Vector3.BACK*.021,right,left,Vector3.FORWARD*.149,left,right,tip]:
+			st.set_color(Color("ff9a39") if point==tip else Color("fff3c1"))
+			st.add_vertex(point)
+	_burst=st.commit()
+	return _burst
 
 func _create_flash() -> void:
 	_effects=Node3D.new()
 	_effects.name="MuzzleEffects"
 	add_child(_effects)
 	_flash_mesh=MeshInstance3D.new()
-	var shape:=SphereMesh.new()
-	shape.radius=.064
-	shape.height=.128
-	shape.radial_segments=12
-	shape.rings=6
+	var shape:=flash_shape()
 	_flash_mesh.mesh=shape
 	var material:=StandardMaterial3D.new()
-	material.albedo_color=Color("ffd98a")
+	material.albedo_color=Color.WHITE
+	material.cull_mode=BaseMaterial3D.CULL_DISABLED
+	material.vertex_color_use_as_albedo=true
 	material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.emission_enabled=true
-	material.emission=Color("ffbd64")
-	material.emission_energy_multiplier=4.0
+	material.emission=Color("59ffbd") if _index==37 else Color("ef6b18")
+	material.emission_energy_multiplier=.68
 	_flash_mesh.material_override=material
 	_flash_mesh.scale=Vector3(.65,.65,2.2)
 	_flash_mesh.position=muzzle_position+Vector3.FORWARD*.035
@@ -334,10 +343,11 @@ func flash() -> void:
 	_fired_hand=dual_hand
 	_flash_mesh.position=muzzle_position+Vector3.FORWARD*.035
 	_flash_light.position=muzzle_position
-	if _index >= 18 and _index <= 26:
+	if _index >= 18 and _index <= 25:
 		_cycle_left = .4
 		return
-	_cycle_left=.60 if _action in ["lever","crossbow"] else .35
+	_cycle_duration=.60 if _action in ["lever","crossbow"] else .154 if _action=="toggle" else .24 if _action=="naval" else .35
+	_cycle_left=_cycle_duration
 	if _index==3:
 		_actions.bolt.visible=false
 		_loaded=false
@@ -347,7 +357,7 @@ func flash() -> void:
 	_flash_mesh.visible=not _inspection
 	_flash_mesh.rotation.z=0.0 if model_meta.has("volley_muzzles") else randf()*TAU
 	_flash_light.light_energy=0.0 if _inspection else 3.0
-	if not _inspection: _spawn_smoke()
+	if not _inspection and _index not in [26,35,37]: _spawn_smoke()
 
 func _spawn_smoke() -> void:
 	var cloud:=Node3D.new()
@@ -355,16 +365,6 @@ func _spawn_smoke() -> void:
 	cloud.top_level=true
 	cloud.global_transform=global_transform
 	cloud.global_position=to_global(muzzle_position)
-	# Three tapered tongues project forward from the actual firing barrel.
-	for i in (7 if model_meta.has("volley_muzzles") else 3):
-		var tongue:=0 if model_meta.has("volley_muzzles") else i
-		var flame:=MeshInstance3D.new(); var shape:=CylinderMesh.new()
-		shape.top_radius=.003; shape.bottom_radius=.045 if model_meta.has("volley_muzzles") else .07-tongue*.018; shape.height=.44-tongue*.10; shape.radial_segments=7
-		flame.mesh=shape; flame.rotation.x=-PI/2; flame.position.z=-shape.height*.5
-		if model_meta.has("volley_muzzles"): flame.position+=model_meta.volley_muzzles[i]-muzzle_position
-		var mat:=preload("res://scripts/combat_fx.gd").material(Color(1,.3+tongue*.24,.03+tongue*.23,.9),true)
-		flame.material_override=mat; flame.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cloud.add_child(flame)
-		var fade:=flame.create_tween(); fade.tween_property(mat,"albedo_color:a",0,.16); fade.tween_callback(flame.queue_free)
 	# One shared instanced particle draw replaces per-puff geometry, materials
 	# and three tween tracks per puff. The top-level plume stays in the world.
 	if not _mist:
@@ -420,5 +420,4 @@ func _process(delta: float) -> void:
 			_flash_light.light_energy=0.0
 	if _cycle_left>0.0 and not _reload_active:
 		_cycle_left=maxf(0.,_cycle_left-delta)
-		var duration:=.60 if _action in ["lever","crossbow"] else .35
-		animate_cycle(1.-_cycle_left/duration)
+		animate_cycle(1.-_cycle_left/_cycle_duration)

@@ -11,11 +11,13 @@ import numpy as np
 from mathutils import Vector
 
 ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+from northern_armory import rebuild,GUNS
 SOURCE=ROOT/'qa/armory-art/source'
 OUT=ROOT/'assets/models/armory'
 OUT.mkdir(parents=True,exist_ok=True)
 args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
-SELECT=[] if '--textures-only' in args else [int(x) for x in args] if args else list(range(38))
+SELECT=list(GUNS) if '--guns' in args else [] if '--textures-only' in args else [int(x) for x in args] if args else list(range(38))
 
 def image(name, values, linear=False):
     n=values.shape[0]
@@ -72,8 +74,8 @@ def finish_mesh(obj):
     bpy.context.view_layer.objects.active=obj;obj.select_set(True)
     if metal or wood or role in ['ivory','horn','fuel']:
         bevel=obj.modifiers.new('Soft machined edge highlights','BEVEL')
-        bevel.width=.00065 if metal else .0012
-        bevel.segments=2;bevel.limit_method='WEIGHT'
+        bevel.width=(.00135 if metal else .0023) if index in GUNS else (.00065 if metal else .0012)
+        bevel.segments=3 if index in GUNS else 2;bevel.limit_method='WEIGHT'
         bm=bmesh.new();bm.from_mesh(mesh);weights=bm.edges.layers.float.get('bevel_weight_edge') or bm.edges.layers.float.new('bevel_weight_edge')
         for edge in bm.edges: edge[weights]=1.0 if edge.is_manifold and edge.calc_length()>.012 and edge.calc_face_angle()>.66 else 0.0
         bm.to_mesh(mesh);bm.free()
@@ -140,13 +142,21 @@ def interchange(index):
     result=struct.pack('<III',0x46546c67,2,20+len(payload)+len(remaining))+struct.pack('<II',len(payload),0x4e4f534a)+payload+remaining
     target=SOURCE/('blender-%02d.glb'%index);target.write_bytes(result);return target
 
-textures()
+if not args or '--textures-only' in args:textures()
+slots=json.loads((SOURCE/'manifest.json').read_text())
 manifest=[]
 for index in SELECT:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(interchange(index)))
+    if index==32:
+        # Paired copies are built by a nested builder whose material lookup
+        # cannot be resolved by the outer Godot exporter's identity map.
+        for old,new in zip(['metal','metal2','metal3','metal4','metal5','other','other2'],
+                           ['steel','silver','black','edge','brass','wood','bore']):
+            bpy.data.materials['armory_'+old].name='armory_'+new
     for obj in list(bpy.context.scene.objects):
         if obj.type=='MESH': finish_mesh(obj)
+    rebuild(index,slots[index]['parts'])
     path=OUT/('%02d.glb'%index);export(path)
     triangles=sum(sum(len(p.vertices)-2 for p in obj.data.polygons) for obj in bpy.context.scene.objects if obj.type=='MESH')
     manifest.append({'index':index,'triangles':triangles,'bytes':path.stat().st_size})

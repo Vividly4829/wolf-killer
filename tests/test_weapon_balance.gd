@@ -17,10 +17,10 @@ func run() -> void:
 	var highest := 0
 	for i in Catalog.WEAPONS.size():
 		var price: int = Catalog.weapon(i).price
-		check(price == 25 if i == 20 else price > 25 and price <= 1000, "price bounds: " + str(Catalog.weapon(i).id))
+		check(price == 38 if i == 20 else price > 38 and price <= 1500, "price bounds: " + str(Catalog.weapon(i).id))
 		highest = maxi(highest, price)
-	check(highest == 1000, "premium ceiling is exactly 1000")
-	game.menu_start_level = 8; game.menu_start_money = 456
+	check(highest == 1500, "premium ceiling is exactly 1500")
+	game.start_options_unlocked = true; game.menu_start_level = 8; game.menu_start_money = 456
 	game.hud.open_weapon_stats()
 	check(game.mode == "weapon_stats", "main menu opens field guide")
 	var shown: Array[int] = []

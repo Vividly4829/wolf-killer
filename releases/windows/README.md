@@ -1,4 +1,4 @@
-# Windows build — 0.5.4
+# Windows build — 0.5.5
 
 For high-refresh displays, try **Play-4K-Split.cmd** after extracting the ZIP. Choose your split mode in the usual menu. The launcher disables V-Sync and enables Godot’s experimental separate render thread. Use **WolfIsland.exe** if you see crashes or visual glitches. Both modes use the desktop resolution.
 

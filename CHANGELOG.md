@@ -1,5 +1,11 @@
 # Wolf Island release notes
 
+## 0.5.5 — Northern armory
+
+- Reworked all 29 firearm models in Blender with carved stocks, inlaid metalwork and new store portraits.
+- Added action-specific loading, shell and cartridge props, recoil springs and shared muzzle flashes. Gun stats and firing intervals stay the same.
+- Fixed a hit reaction when a wolf takes a shot before its first physics tick.
+
 ## 0.5.4 — Northern light
 
 - Reworked sky, sea, ground, tree colors, timber and shelter lighting. Dawn and dusk follow the shared clock. Night visibility for enemies is unchanged.
