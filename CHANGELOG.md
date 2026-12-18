@@ -1,5 +1,11 @@
 # Wolf Island release notes
 
+## 0.5.2 — Predator close-ups
+
+- Added articulated jaws, teeth, tongues and blinking to bears, plus engraved bronze cheek guards and overlapping shoulder plates on the armoured polar bear. The face remains vulnerable.
+- Reworked wolves’ stride, panting, bite, eyes and coat. Close-range fur and teeth drop out at distance to save rendering work.
+- Added three close-up scenes to the preview tool. [Watch the five-shot reel](docs/media/Predators-0.5.2.mp4).
+
 ## 0.5.1 — Wolves and bears
 
 - Reworked wolf markings, paws, neck ruff, running stride and jaw motion.

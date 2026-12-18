@@ -2,6 +2,7 @@ extends Node3D
 ## Shared Blender meshes; motion uses articulated joints, never per-hair nodes.
 static var scenes: Dictionary={}
 static var coat: ShaderMaterial
+static var bronze: ShaderMaterial
 var joints: Dictionary={}
 var anchors: Dictionary={}
 var rests: Dictionary={}
@@ -54,13 +55,19 @@ func build(owner_actor: Node3D,species: String,variant: int=0) -> void:
 			drivers.append(pivot)
 			pivot.visibility_changed.connect(_limb_visibility.bind(index))
 	for node in source.find_children("*","Node3D",true,false):
-		if node.name=="Creature" or node.name=="Spine" or node.name=="Head" or node.name=="Neck" or node.name=="Jaw" or node.name=="Tail" or str(node.name).begins_with("Ear_") or str(node.name).begins_with("UpperLeg_") or str(node.name).begins_with("LowerLeg_") or str(node.name).begins_with("Paw_") or str(node.name).begins_with("Wing_"):
+		if node.name=="Creature" or node.name=="Spine" or node.name=="Head" or node.name=="Neck" or node.name=="Blink" or node.name=="Jaw" or node.name=="Tail" or str(node.name).begins_with("Ear_") or str(node.name).begins_with("UpperLeg_") or str(node.name).begins_with("LowerLeg_") or str(node.name).begins_with("Paw_") or str(node.name).begins_with("Wing_"):
 			joints["Root" if node.name=="Creature" else str(node.name)]=node
 			rests[str(node.name)]=node.transform
 	for mesh in source.find_children("*","MeshInstance3D",true,false):
 		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if str(mesh.name).ends_with("Fibres") else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		for surface in mesh.mesh.get_surface_count():
 			var material: Material=mesh.get_active_material(surface)
+			if material and material.resource_name=="Antique chased bronze":
+				if not bronze:
+					bronze=ShaderMaterial.new()
+					bronze.shader=preload("res://assets/models/chased_bronze.gdshader")
+					bronze.set_shader_parameter("grain",preload("res://assets/models/directional_nap.png"))
+				mesh.set_surface_override_material(surface,bronze)
 			if material and material.resource_name=="Fieldwork":
 				mesh.set_surface_override_material(surface,plumage_material() if species in ["duck","goose"] else coat_material())
 	if actor==null or species=="guardian_cat": return
@@ -111,6 +118,7 @@ func sync_skin() -> void:
 		var pivot:=drivers[i]
 		if not is_instance_valid(pivot):continue
 		skin.set_bone_pose_rotation(i,pivot.quaternion)
+		if pivot.name==&"Blink":skin.set_bone_pose_scale(i,pivot.scale)
 		if pivot.name in [&"Creature",&"Spine",&"Head"]:
 			skin.set_bone_pose_position(i,pivot.position)
 
@@ -157,18 +165,25 @@ func update_motion(speed: float,phase: float,aquatic: bool=false,attack: bool=fa
 		if rabbit:
 			joints.Spine.rotation.x=sin(motion_phase-.7)*moving*.12
 		if ursine:
-			joints.Spine.position.y+=.031*moving*sin(2.*motion_phase-.73)+.073*swipe_weight
-			joints.Spine.rotation.x+=.039*moving*sin(2.*motion_phase-.21)-.14*swipe_weight+.21*sweep
+			joints.Spine.position.y+=.031*moving*sin(2.*motion_phase-.73)+.041*swipe_weight
+			joints.Spine.rotation.x+=.039*moving*sin(2.*motion_phase-.21)-.084*swipe_weight+.14*sweep
 			joints.Spine.rotation.z+=-.108*swipe_weight+.17*sweep
 			joints.Spine.rotation.y+=.15*swipe_weight-.32*sweep
 	if joints.has("Head"):
 		joints.Head.rotation.x=sin(motion_phase)*moving*.035+sin(phase*.8)*.012
 		joints.Head.rotation.y=sin(phase*.65)*.035*(1-moving)
-		if attack: joints.Head.rotation.x+=.34 if kind=="moose" else -.12
+		if attack and not ursine: joints.Head.rotation.x+=.34 if kind=="moose" else -.12
 		if rabbit:
 			joints.Head.rotation.y+=.095*sin(phase*1.7)*(1.-moving)
 			joints.Head.rotation.x+=.033*sin(phase*12.4)
 		elif ursine:
+			var roar:=swipe_weight*(1.-.42*swipe_progress)
+			var pant:=.5+.5*sin(phase*6.7+.57*sin(phase*2.2))
+			joints.Jaw.rotation.x=.008+(.043+.093*moving)*pant+roar*.89
+			joints.Head.rotation.x+=-.195*roar+.087*sweep+.019*pant
+			joints.Head.rotation.y+=.021*sin(phase*22.)*roar
+			var blink:=pow(maxf(0.,cos(phase*1.83+.49*sin(.93*phase))),220.)
+			joints.Blink.scale.y=1.-.95*blink-.12*roar*(1.-blink)
 			joints.Head.rotation.y+=.048*step*moving+.12*sweep
 			joints.Head.rotation.z=-.024*step*moving
 			joints.Head.rotation.x+=.065*absf(step)*moving
@@ -205,15 +220,19 @@ func update_motion(speed: float,phase: float,aquatic: bool=false,attack: bool=fa
 		if ursine:
 			# The foot sweeps backwards under load, then flexes and clears the ground.
 			var swing:=maxf(0.,-cos(motion_phase+offset))*moving
-			var reach:=cycle*moving*lerpf(.49,.78,gallop)
+			var reach:=cycle*moving*lerpf(.49,.78,gallop)*(1.-.61*swipe_weight)
 			var compression:=moving*(.055+.135*maxf(0.,cos(motion_phase+offset)))
-			var flex:=(compression+swing*.81)*(1. if front else -1.)
+			var flex:=(compression+swing*.81)*(1.-.61*swipe_weight)*(1. if front else -1.)
+			if code=="LF":
+				# Brace the opposite shoulder even when the swing starts mid-stride.
+				reach=lerpf(reach,-.11,swipe_weight)
+				flex=lerpf(flex,.094,swipe_weight)
 			var rake:=swipe_weight if code=="RF" else 0.
 			var strike:=sweep if code=="RF" else 0.
 			joints[joint_name].rotation.x=reach-.49*flex-1.32*rake+.91*strike
 			joints[joint_name].rotation.z=.53*rake-.82*strike
 			joints["LowerLeg_"+code].rotation.x=flex+.65*rake-.93*strike
-			joints["Paw_"+code].rotation.x=-reach-.48*flex+.36*swing+.54*rake-.62*strike
+			joints["Paw_"+code].rotation.x=-reach-.48*flex+.36*swing*(1.-swipe_weight)+.54*rake-.62*strike
 		var zone: String=("left_leg" if code.begins_with("L") else "right_leg") if bird else ("front" if front else "rear")+("_left_leg" if code.begins_with("L") else "_right_leg")
 		if anchors.has(zone): anchors[zone].rotation.x=cycle*moving*(.35 if rabbit else .5 if kind=="moose" else .24)
 		if aquatic and bird: joints[joint_name].rotation.x=sin(motion_phase+offset)*.22
@@ -223,8 +242,4 @@ func update_motion(speed: float,phase: float,aquatic: bool=false,attack: bool=fa
 	for side in ["L","R"]:
 		if joints.has("Ear_"+side): joints["Ear_"+side].rotation.x=sin(phase*1.1+(0 if side=="L" else 2))*.04+(.47*moving if rabbit else .0)+.23*pow(maxf(.0,sin(phase*1.79+(1.4 if side=="L" else 0.))),17)
 		if joints.has("Wing_"+side): joints["Wing_"+side].rotation.z=(sin(motion_phase*.7)*.015+pow(maxf(0.,sin(phase*1.08)),10)*.32)*(1 if side=="L" else -1)
-	if attack and ursine: joints.UpperLeg_LF.rotation.x-=.48
-	if attack and ursine:
-		joints.UpperLeg_LF.rotation.z=-.192
-	elif joints.has("UpperLeg_LF"):joints.UpperLeg_LF.rotation.z=0.0
 	sync_skin()

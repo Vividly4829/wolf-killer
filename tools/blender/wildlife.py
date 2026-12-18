@@ -10,6 +10,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parent))
 import bpy
 from mathutils import Vector
 from sculpt import Sculpt, empty, tint, write, axis, OUT
+from barding import harness,mouth
 from fauna import bind,fur_map
 from math import sin,cos,pi,tau
 
@@ -247,8 +248,8 @@ def polar_armor(parent):
         bsdf.inputs['Base Color'].default_value=tuple(c**2.2 for c in tint(color)[:3])+(1,)
         bsdf.inputs['Metallic'].default_value=metal;bsdf.inputs['Roughness'].default_value=rough
         return m
-    steel=mat('Tempered blue steel','445767',.82,.46)
-    edge=mat('Polished steel seams','81929c',.88,.32)
+    steel=mat('Tempered blue steel','63513a',.82,.46)
+    edge=mat('Polished steel seams','c4954e',.88,.32)
     leather=mat('Worn harness leather','36291f',0,.91)
     bronze=mat('Harness brass','9c8053',.72,.43)
     parts=[]
@@ -370,7 +371,12 @@ def mammal(kind):
         for i in [2,5,8,11]:s.ball(pts[i],(.19-i*.008,.095,.15),dark,n=14,m=7)
     else:s.ball((0,-.03,-.04),(.10,.15 if moose else .105,.11),coat,n=18,m=9)
     finish(s,'TailCoat',tail)
-    if polar:polar_armor(body)
+    if not moose and not cat:
+        mouth(head,polar,coat)
+        empty('Blink',(0,.095,.23),head)
+    if polar:
+        polar_armor(body)
+        harness(body,head)
     bind(kind)
     write(kind+'_detailed')
 

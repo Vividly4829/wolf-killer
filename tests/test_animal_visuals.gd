@@ -64,6 +64,12 @@ func run() -> void:
 				check(changes>=4,species+" imported run changes articulated limb poses")
 				actor.animation.pause()
 			else:
+				check(actor.model.find_children("Dentition*","MeshInstance3D",true,false).size()==1,"wolf imports one skinned mouth")
+				actor._animate(0.,false)
+				actor._time+=.13
+				actor._animate(0.,true)
+				var jaw_index: int=skeleton.find_bone("Jaw2")
+				check(skeleton.get_bone_pose_rotation(jaw_index).angle_to(actor._joints["Jaw2"][1])>.21,"wolf bite rotates mandible")
 				check(actor._joints.has("FrontLeg1_L") and actor._joints.size()==32,"wolf manual gait still resolves its existing named skeleton")
 			check(bounds(actor).size.is_finite(),species+" has finite skinned bounds")
 			cast.append(actor); continue
@@ -85,6 +91,17 @@ func run() -> void:
 		rig.update_motion(4,0); rig.update_motion(4,.12)
 		check(absf(rig.joints.UpperLeg_LF.rotation.x)>.01,species+" animates a real limb joint")
 		if rig.joints.has("LowerLeg_LF"): check(absf(rig.joints.LowerLeg_LF.rotation.x)>.01,species+" bends its lower leg independently")
+		if species in ["bear","armoured_polar_bear"]:
+			var jaw_index: int=rig.skin.find_bone("Jaw")
+			var eye_index: int=rig.skin.find_bone("Blink")
+			check(jaw_index>=0 and eye_index>=0,species+" imports jaw and eyelid bones")
+			for frame in 8:rig.update_motion(0,.15+frame*.03,false,true)
+			check(absf(rig.joints.UpperLeg_LF.rotation.x)<.2 and absf(rig.joints.UpperLeg_RF.rotation.x)>.5,species+" braces one foreleg while swiping with the other")
+			check(rig.skin.get_bone_pose_rotation(jaw_index).get_angle()>.63,species+" opens mandible during windup")
+			for frame in 8:rig.update_motion(0,.4+frame*.03,false,false)
+			check(rig.skin.get_bone_pose_rotation(jaw_index).get_angle()<.13,species+" relaxes jaw after strike")
+			rig.update_motion(0,0.)
+			check(rig.skin.get_bone_pose_scale(eye_index).y<.1,species+" eyelids close on blink")
 		if species!="guardian_cat":
 			actor.dead=true
 			var pose: Transform3D=rig.joints.UpperLeg_LF.transform

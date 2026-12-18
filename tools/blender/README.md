@@ -4,9 +4,11 @@ Godot 4.8 loads the checked-in GLBs and shaders. Building or playing the game do
 
 ### Bestiary workflow
 
+For the predators alone, pass `-- --bears` to `wildlife.py` and `-- --wolf` to `skinned_wildlife.py` after the Blender script path. `barding.py` builds the bear mouth and engraved plates. Capture the current reel by appending `-- --shot=arctic,timber,pack,grizzly,bears` to the Godot preview command.
+
 The wildlife and mount generators use `fauna.py` for voxel remeshing, skin weights, fur direction and surface details. Rebuild `skinned_wildlife.py` for the deer, wolf and mink. The costume generators use `trimmings.py` and the walk poses in `hunter.py`. Run `character_costumes.py`, `character_finish.py` and `interior.py` when changing the wardrobe and equipment.
 
-After importing, run Godot with `--fixed-fps 30 --script res://tests/film_bestiary.gd` to capture the 18 staged encounters. Frames go into `qa/realism/bestiary`. Append `-- --proof` for two frames per scene.
+After importing, run Godot with `--fixed-fps 30 --script res://tests/film_bestiary.gd` to capture the 21 staged encounters. Frames go into `qa/realism/bestiary`. Append `-- --proof` for two frames per scene.
 
 | Script | Artwork |
 | --- | --- |

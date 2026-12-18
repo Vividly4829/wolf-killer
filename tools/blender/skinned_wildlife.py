@@ -75,9 +75,47 @@ def marking(p):
     pale=min(1.,cheek+.84*bib+.84*brow+.12*sock)
     return (.48-.395*shadow+.44*pale,.48-.408*shadow+.377*pale,.48-.405*shadow+.264*pale,1.)
 
+def dentition(obj):
+    import sys
+    sys.path.insert(0,str(Path(__file__).parent))
+    from sculpt import Sculpt
+    s=Sculpt()
+    for side in [-1,1]:
+        for i in range(6):
+            x=side*(.097+.014*i)
+            z=2.351-.056*i
+            y=2.647+.039*i
+            h=.105 if i==0 else .048
+            s.pipe([(x,y+.027,z),(x,y-.031,z),(x*.99,y-h,z-.022)],[.025,.019,.001],'e2d4b5',n=8)
+        for i in range(3):
+            s.pipe([(side*(.015+i*.026),2.61,2.385),(side*(.015+i*.026),2.565,2.38)],[.016,.009],'dfd5c1',n=7)
+    count=len(s.points)
+    s.ball((0,2.659,2.164),(.097,.034,.177),'a14951',n=20,m=8)
+    for side in [-1,1]:
+        s.pipe([(side*.079,2.58,2.302),(side*.086,2.62,2.313),(side*.079,2.66,2.302)],[.023,.015,.001],'eee1c1',n=9)
+    mouth=s.finish('Dentition',obj.parent)
+    mouth.matrix_local=obj.matrix_local.copy()
+    for name,indices in [('Head',range(count)),('Jaw2',range(count,len(s.points)))]:
+        mouth.vertex_groups.new(name=name).add(list(indices),1.,'REPLACE')
+    mouth.modifiers.new('Mandible','ARMATURE').object=next(m.object for m in obj.modifiers if m.type=='ARMATURE')
+
+def face_map(mesh):
+    # Signed distance in orbital radii, following the original rest-space eye.
+    layer=mesh.uv_layers.new(name='Orbit',do_init=False)
+    for loop in mesh.loops:
+        p=mesh.vertices[loop.vertex_index].co
+        x,y,z=abs(p.x),p.y,p.z
+        u=((x-.32)*.776+(y+2.029)*.631)/.071
+        v=(z-3.185)/.052-.24*u
+        if abs(x-.32)>.18 or abs(y+2.029)>.19:
+            u=6 if u>=0 else -6
+            v=6 if v>=0 else -6
+        layer.data[loop.index].uv=(.5+min(6,max(-6,u))*.075,.5+min(6,max(-6,v))*.075)
+    mesh.uv_layers.active_index=0
+
 def coat(obj,species):
     if not obj.vertex_groups:return
-    count=7700 if species=='wolf' else 2100 if species=='deer' else 1730
+    count=9400 if species=='wolf' else 2100 if species=='deer' else 1730
     length=max(obj.dimensions)*(.009 if species=='wolf' else .0046 if species=='deer' else .006)
     surface=obj.data.uv_layers.active
     source_uv={loop.vertex_index:surface.data[loop.index].uv.copy() for loop in obj.data.loops} if surface else {}
@@ -101,7 +139,7 @@ def coat(obj,species):
             if v.co.z>3.46:
                 hair*=.13
             elif -1.98<v.co.y<-.67 and v.co.z>2.12:
-                hair*=1.26
+                hair*=.89
                 flow=(flow-Vector((0,0,.58))).normalized()
             color=marking(v.co)
             flow=(flow+side*R.uniform(-.18,.18)).normalized()
@@ -109,12 +147,17 @@ def coat(obj,species):
         glaze=R.uniform(.89,1.04)
         color=tuple(c*glaze for c in color[:3])+(1,)
         strand_uv.extend([source_uv.get(v.index,(0,0))]*3)
-        verts.extend([p+side*hair*.095,p-side*hair*.095,p+flow*hair+normal*hair*.27])
+        width=.057 if species=='wolf' else .095
+        verts.extend([p+side*hair*width,p-side*hair*width,p+flow*hair+normal*hair*(.39 if species=='wolf' else .27)])
         faces.append((at,at+1,at+2));normals.extend([normal]*3)
         for j in range(3):colors.append(tuple(min(1,c*(1.01 if j==2 else .99)) for c in color[:3])+(1,));weights.append([(g.group,g.weight) for g in v.groups])
     mesh=bpy.data.meshes.new(obj.name+'Coat');mesh.from_pydata(verts,[],faces);mesh.update()
     uv=mesh.uv_layers.new(name='FibreRoot')
     for loop in mesh.loops:uv.data[loop.index].uv=strand_uv[loop.vertex_index]
+    if species=='wolf':
+        dentition(obj)
+        face_map(obj.data)
+        face_map(mesh)
     mesh.normals_split_custom_set_from_vertices(normals)
     attr=mesh.color_attributes.new(name='Coat',type='FLOAT_COLOR',domain='POINT')
     for dest,color in zip(attr.data,colors):dest.color=color
@@ -157,6 +200,10 @@ for species,path in [('wolf','assets/wolf.glb'),('deer','assets/wildlife/deer.gl
                 paw=exp(-((z-.124)/.16)**2)
                 vertex.co.x=x+(x-(.317 if x>0 else -.317))*paw*.49+x*(.136*g(-1.45,2.92,.35,.41)+.118*g(-.9,2.45,.52,.61)+.157*g(-1.71,3.11,.26,.18)-.059*g(-2.31,2.79,.24,.24))
                 vertex.co.z=z+.179*g(-1.62,3.76,.32,.143)+.051*g(-1.98,3.27,.14,.064)+.122*g(-.71,3.20,.49,.28)+.081*g(.917,1.889,.66,.33)
+                # Recess the cornea into the brow without moving its projected centre.
+                depth=.047*g(-2.021,3.172,.049,.052)*exp(-((abs(x)-.29)/.066)**2)
+                vertex.co.x-=depth*(.631 if x>0 else -.631)
+                vertex.co.y+=.776*depth
         for face in obj.data.polygons:face.use_smooth=True
         if obj.name.lower() not in ['eyes','horns']:coat(obj,species)
     print('PRESERVED',species,[(obj.name,[bone.name for bone in obj.data.bones]) for obj in bpy.context.scene.objects if obj.type=='ARMATURE'])

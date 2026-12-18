@@ -538,7 +538,13 @@ func _find_skeleton(node: Node) -> void:
 		_find_skeleton(child)
 
 func _style_coat(node: Node) -> void:
+	if node is MeshInstance3D and str(node.name).begins_with("Dentition"):
+		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.visibility_range_end=17.
+		return
 	if node is MeshInstance3D and str(node.name).ends_with("FurSilhouette"):
+		node.visibility_range_end=24.
+		node.visibility_range_end_margin=3.
 		node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		return
 	if node is MeshInstance3D:
@@ -557,6 +563,7 @@ uniform vec4 coat_dark : source_color = vec4(.19,.23,.24,1.);
 uniform vec4 coat_light : source_color = vec4(.43,.45,.43,1.);
 uniform float coat_patch = .4;
 uniform float coat_phase = 0.;
+uniform float eyelid=0.;
 varying vec3 coat_position;
 void vertex() { coat_position = VERTEX; }
 void fragment() {
@@ -566,7 +573,9 @@ void fragment() {
     float broad_patch = sin(coat_position.z * 2.0 + coat_position.y * 1.7 + coat_phase);
     vec3 coat = mix(coat_light.rgb, coat_dark.rgb, clamp(back + broad_patch * coat_patch * .18, 0., 1.));
     coat *= .56 + value * .95;
-    vec3 fibre=texture(nap,UV*vec2(7.,11.)).rgb-.5;
+    vec3 clump=texture(nap,UV*vec2(3.1,4.4)).rgb-.5;
+    vec3 fibre=texture(nap,UV*vec2(7.,11.)+clump.gb*.022).rgb-.5;
+    fibre+=clump*.58;
     float mask=smoothstep(.12,.42,value);
     coat=mix(coat,source,mask*.34);
     // Mantle, cheek, bib and sock pigments are attached to rest-space roots.
@@ -579,8 +588,14 @@ void fragment() {
     SPECULAR=mix(.52,.18,mask);
     // Preserve the source facial markings and fine coat texture.
     coat = mix(vec3(0.055, 0.069, 0.069), coat, smoothstep(0.07, 0.22, value));
-    ALBEDO = coat;
-    ROUGHNESS = mix(.25,.87,mask);
+    vec2 eye=(UV2-.5)/.075;
+    float radius=length(eye*vec2(1.,1.34));
+    float opening=1.-smoothstep(.71,.94,abs(eye.y)+.72*eye.x*eye.x+eyelid);
+    float iris=1.-smoothstep(.58,.76,radius);
+    vec3 amber=mix(vec3(.057,.035,.024),vec3(.485,.262,.08),iris*smoothstep(.38,.52,radius));
+    float glint=1.-smoothstep(.05,.19,length(eye-vec2(.2,-.19)));
+    ALBEDO=mix(coat,amber+vec3(.92)*glint,opening);
+    ROUGHNESS = mix(mix(.25,.87,mask),.16,opening);
     METALLIC = 0.0;
 }
 """
@@ -1426,6 +1441,7 @@ func _pose(bone_name: String, angle: float) -> void:
 	_skeleton.set_bone_pose_rotation(int(joint[0]), rest * Quaternion(Vector3.RIGHT, angle))
 
 var _last_pose_time:=-1.0
+var _snarl:=0.
 var _stride_angle:=0.0
 var replica_speed:=0.0
 
@@ -1445,14 +1461,19 @@ func _animate(velocity: float, attacking: bool) -> void:
 		var d2:=position.distance_squared_to(game.player.position)
 		if (d2>1600 and dt<.080) or (d2>400 and dt<.032):return
 	_last_pose_time=_time
-	_stride_angle=fposmod(_stride_angle+dt*(4.8+minf(velocity,7.)*1.56)/sqrt(size_scale),TAU)
+	# Match stride length to distance travelled, independent of pose LOD.
+	var stride:=lerpf(1.18,2.54,smoothstep(1.75,6.8,velocity))
+	_stride_angle=fposmod(_stride_angle+dt*TAU*minf(velocity,9.)/(stride*sqrt(size_scale)),TAU)
 	var run:=smoothstep(3.1,5.6,velocity)
 	var phase: float = _stride_angle + _phase
+	if _coat_material:
+		var blink:=pow(maxf(0.,cos(_time*1.96+_phase+.41*sin(_time))),185.)
+		_coat_material.set_shader_parameter("eyelid",blink+(.15 if attacking else 0.))
 	for side: String in ["L", "R"]:
 		var offset: float = 0.0 if side == "L" else PI
 		var lead:=phase+offset*(1.0-run*.73)
 		var fore:=sin(lead)*activity
-		var hind:=lead+PI+run*.63
+		var hind:=lead+PI+run*.63-.84*(1.-smoothstep(.85,2.5,velocity))
 		var rear: float = sin(hind) * activity
 		var fold:=maxf(0.,-cos(lead))*activity
 		var hock:=maxf(0.,-cos(hind))*activity
@@ -1460,22 +1481,27 @@ func _animate(velocity: float, attacking: bool) -> void:
 		var rear_zone: String = "rear_left" if side == "L" else "rear_right"
 		fore *= 1.0 - float(leg_injuries.get(front_zone, 0.0)) * 0.8
 		rear *= 1.0 - float(leg_injuries.get(rear_zone, 0.0)) * 0.8
-		_pose("FrontShoulder_"+side,fore*.164-.058*fold)
-		_pose("FrontLeg1_" + side, fore * (.35+.17*run)-fold*.19)
-		_pose("FrontLeg2_" + side, fold*(.49+.31*run))
-		_pose("FrontLeg3_" + side, -fore*.23+fold*.28)
-		_pose("BackLeg1_" + side, rear*(.41+.16*run)+.19*hock)
-		_pose("BackLeg2_" + side, -.68*hock-.12*rear)
-		_pose("BackLeg3_" + side, hock*.54-rear*.12)
+		_pose("FrontShoulder_"+side,fore*.146+.049*fold)
+		_pose("FrontLeg1_" + side, fore * (.35+.17*run)+fold*.21)
+		_pose("FrontLeg2_" + side, -fold*(.54+.23*run)-.066*activity)
+		_pose("FrontLeg3_" + side, -fore*.23+fold*.67)
+		_pose("BackLeg1_" + side, -rear*(.41+.16*run)+.27*hock)
+		_pose("BackLeg2_" + side, -.64*hock+.095*rear)
+		_pose("BackLeg3_" + side, hock*.32+rear*.12)
 		_pose("FrontToe_"+side,-fore*.31-.42*fold)
-		_pose("BackToe_"+side,-rear*.19-.21*hock)
+		_pose("BackToe_"+side,rear*.19-.21*hock)
 	_pose("Neck2",sin(phase*2-.41)*.038*activity+sin(_time*1.85)*.029)
-	_pose("Neck3",.037*cos(_time*2.24+_phase)*(1.-activity))
+	var sniff:=pow(maxf(0.,cos(_time*1.35+_phase)),5.)*(1.-activity)
+	_pose("Neck3",.037*cos(_time*2.24+_phase)*(1.-activity)+sniff*(.14+.037*sin(_time*16.)))
 	_pose("Neck1", sin(phase * 2.0) * 0.035 * activity + (-0.32 if behavior == "maul" else (0.10 if attacking else 0.0)))
 	_pose("Head", (-0.18 if behavior == "maul" else -0.10) + sin(_time * 16.0) * 0.07 if attacking else sin(_time * 1.2 + _phase) * 0.025 + sin(phase*2-.48)*.036*activity)
-	_pose("Jaw1", (0.40 + sin(_time * 16.0) * 0.16) if behavior == "maul" else (0.15 + sin(_time * 16.0) * 0.10 if attacking else .015+activity*(.084+.04*sin(_time*7.3))))
+	_snarl=move_toward(_snarl,1. if attacking else 0.,dt*(10. if attacking else 6.))
+	var pant:=.038+activity*(.14+.066*sin(_time*7.3+.52*sin(phase)))
+	var gape:=.46+.14*sin(_time*16.) if behavior=="maul" else lerpf(pant,.33+.087*sin(_time*13.),_snarl)
+	_pose("Jaw1",-.12*gape)
+	_pose("Jaw2",-gape)
 	for i: int in range(1, 5):
-		_pose("Tail%d" % i, sin(phase * 0.5 - float(i) * 0.5) * 0.06)
+		_pose("Tail%d" % i, sin(phase - float(i)*.47)*activity*.056 + .032*sin(_time*2.18-i*.43+_phase))
 	if severed_legs.is_empty():
 		model.position.y=size_scale*activity*(.017*sin(phase*2.-.52)+run*.031*sin(phase-.63))
 		model.rotation.z=.027*activity*cos(phase)*(1.-run*.71)

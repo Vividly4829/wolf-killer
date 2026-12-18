@@ -2,6 +2,9 @@ extends "res://tests/film_winter_hunt.gd"
 ## Native studio shoot. Only camera and blocking belong to the preview.
 ## The skins, joints, materials and animation controllers belong to the game.
 const SETS:={
+	"arctic":[["armoured_polar_bear"],1.91,.965,0.],
+	"grizzly":[["bear"],1.85,.935,0.],
+	"timber":[["wolf"],.91,.85,0.],
 	"stags":[["moose","deer"],4.12,1.61,2.42],
 	"pack":[["wolf","wolf","wolf"],2.04,.69,1.135],
 	"moon":[["werewolf"],1.86,.73,0.],
@@ -120,7 +123,7 @@ func run() -> void:
 		var batch_info: Array=SETS[shot]
 		var types: Array=batch_info[0]
 		var height: float=batch_info[1];var center: float=batch_info[2]
-		var speed: float={"pack":4.5,"moon":5.1,"bears":2.7,"stags":0.,"hares":1.4,"shore":.57,"guardians":.86,"ravens":5.8,"sleigh":5.2,"myth":6.4,"frost":0.}.get(shot,1.63)
+		var speed: float={"arctic":2.85,"grizzly":2.85,"timber":4.75,"pack":4.5,"moon":5.1,"bears":2.7,"stags":0.,"hares":1.4,"shore":.57,"guardians":.86,"ravens":5.8,"sleigh":5.2,"myth":6.4,"frost":0.}.get(shot,1.63)
 		for index in types.size():subjects.append(cast_member(types[index],index))
 		var folder:="res://qa/realism/bestiary/"+shot
 		DirAccess.make_dir_recursive_absolute(folder)
@@ -134,8 +137,9 @@ func run() -> void:
 				direct(m,types[index],index,t)
 			if stills and tick not in [13,43]:continue
 			var angle: float=.569-t*.206 if shot in ["stags","bears","pack","moon","myth","shore","hares","guardians"] else .22-t*.17
+			if shot in ["arctic","grizzly","timber"]:angle=1.2-.41*t
 			if shot=="sleigh": angle=1.14-.24*t
-			var focus:=Vector3(0,center,z+(1.98 if shot=="sleigh" else .0))
+			var focus:=Vector3(0,center,z+(1.98 if shot=="sleigh" else .88 if shot in ["arctic","grizzly"] else .69 if shot=="timber" else .0))
 			frame(focus+Vector3(sin(angle),.006+sin(t*1.55)*.036,cos(angle))*height*1.843,focus,30.4)
 			await process_frame;await RenderingServer.frame_post_draw
 			if view.get_texture().get_image().save_jpg(folder.path_join("%03d.jpg"%tick),.965)!=OK:quit(1);return

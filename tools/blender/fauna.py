@@ -65,7 +65,7 @@ def add_anatomy(kind):
     if bear:
         end=.66 if arctic else .57
         s.ball((0,-.131,end-.113),(.155,.115,.159),'988572' if not arctic else 'd3c6ae',n=22,m=10)
-        s.ball((0,-.212,end-.14),(.117,.056,.123),tone,n=18,m=9)
+        s.ball((0,-.212,end-.14),(.117,.025,.123),tone,n=18,m=9)
         for side in [-1,1]:
             s.ball((side*.164,.056,.124),(.094,.089,.114),tone,n=22,m=10)
             s.ball((side*.193,-.056,.025),(.115,.156,.162),tone,n=18,m=9)
@@ -219,7 +219,7 @@ def orbital_detail(kind,body,details):
             s.pipe(pts,r*.098,'2a231e',n=6)
         s.ball(local(-.181,.248,.756),(r*.122,r*.128,r*.123),'fffbed',n=8,m=5)
     eyes=s.finish('WetCornea')
-    group=eyes.vertex_groups.new(name='Head');group.add(list(range(len(eyes.data.vertices))),1,'REPLACE')
+    group=eyes.vertex_groups.new(name='Blink' if 'bear' in kind else 'Head');group.add(list(range(len(eyes.data.vertices))),1,'REPLACE')
     details.append(eyes)
 
 def bind(kind):
@@ -267,6 +267,11 @@ def bind(kind):
     budget=25400 if 'bear' in kind else 7300 if kind in ['reindeer','duck','goose'] else 17600 if kind in ['moose','bear','polar_bear','werewolf'] else 11400
     mod.ratio=min(1,budget/(2*len(obj.data.polygons)));mod.use_collapse_triangulate=True
     bpy.ops.object.modifier_apply(modifier=mod.name)
+    if 'bear' in kind:
+        for v in obj.data.vertices:
+            # Leave space for the separate hinged mandible under the maxilla.
+            if -v.co.y>1.19 and v.co.z<.96:
+                v.co.z+=min(1.,(-v.co.y-1.19)*10)*max(0.,.96-v.co.z)*.64
     obj.vertex_groups.clear()
     for key in groups:obj.vertex_groups.new(name=key)
     for attr in list(obj.data.color_attributes):obj.data.color_attributes.remove(attr)
@@ -297,12 +302,12 @@ def bind(kind):
         right=n.cross(flow)
         h=pitch*rng.uniform(.73,2.43)*(.48 if -p.y>size*.37 else 1.)
         if 'bear' in kind:
-            h*=1.05 if -p.y>1.06 or p.z<.26 else 2.07
+            h*=.87 if -p.y>1.06 or p.z<.26 else 1.78
             flow=(flow+right*rng.uniform(-.28,.28)).normalized()
         color=Vector(paint.data[v.index].color_srgb[:3])*rng.uniform(.73,1.22)
         ids=[]
         for dx,dy,dz,light in [(-.109,0,-.034,.81),(.109,0,-.034,.81),(rng.uniform(-.161,.161),1,.36,1.12)]:
-            q=p+h*(right*dx+flow*dy+n*dz)
+            q=p+h*(right*dx*(.59 if 'bear' in kind else 1)+flow*dy+n*dz)
             ids.append(hair.point((q.x,q.z,-q.y),tuple(color*light)+(1,),0))
             normals.append(n.copy());roots.append(v.index)
         hair.faces.append((ids[0],ids[2],ids[1]))
