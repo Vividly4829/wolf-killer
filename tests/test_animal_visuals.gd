@@ -5,7 +5,15 @@ func bounds(node: Node3D) -> AABB:
 	for mesh in node.find_children("*","MeshInstance3D",true,false):
 		var box: AABB=(node.global_transform.affine_inverse()*mesh.global_transform)*mesh.mesh.get_aabb()
 		if mesh.skin:
-			var skeleton: Skeleton3D=mesh.get_node(mesh.skeleton)
+			var skeleton: Skeleton3D=mesh.get_node_or_null(mesh.skeleton) if not mesh.skeleton.is_empty() else null
+			# Godot 4.8 stores an empty path for automatic ancestor-skeleton binding.
+			var ancestor: Node=mesh.get_parent()
+			while skeleton==null and ancestor!=null:
+				if ancestor is Skeleton3D: skeleton=ancestor
+				ancestor=ancestor.get_parent()
+			if skeleton==null:
+				check(false,"skinned mesh resolves its explicit or ancestor skeleton")
+				return AABB()
 			skeleton.force_update_all_bone_transforms()
 			var transforms: Array[Transform3D]=[]
 			for bind in mesh.skin.get_bind_count():

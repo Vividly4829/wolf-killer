@@ -4,12 +4,17 @@ func _initialize() -> void: call_deferred("run")
 func run() -> void:
 	if DisplayServer.get_name()=="headless": quit(2); return
 	OS.low_processor_usage_mode=false
-	root.size=Vector2i(1920,1080)
+	root.mode=Window.MODE_WINDOWED
+	await process_frame
+	await process_frame
+	root.size=Vector2i(3840,2160) if "--4k" in OS.get_cmdline_user_args() else Vector2i(1920,1080)
 	seed(88888)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps=0
 	game=preload("res://scripts/main.gd").new(); game.progress.save_path="user://campaign_perf_%d.cfg"%OS.get_process_id()
 	root.add_child(game); game.start_run(); game.player.set_physics_process(false)
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
 	var results: Array=[]
 	for number in [27,30]:
 		var init_us:=Time.get_ticks_usec()

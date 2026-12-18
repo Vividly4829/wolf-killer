@@ -40,17 +40,15 @@ func _ready() -> void:
 		add_child(target)
 		targets.append(target)
 		# A solid timber backstop catches both bullets and travelling arrows.
-		var backstop := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(2.2,2.5,.25)
-		backstop.mesh = box
-		backstop.position = p+chosen*.35+Vector3.UP*1.25
-		backstop.rotation.y = facing_yaw
-		var wood := StandardMaterial3D.new()
-		wood.albedo_color = Color("564435")
-		backstop.material_override = wood
-		add_child(backstop)
-		backstop.create_trimesh_collision()
+		var rear:=p+chosen*.35+Vector3.UP*1.25
+		var backstop:=preload("res://scripts/harbour_art.gd").attach(self,"Backstop",rear)
+		backstop.rotation.y=facing_yaw
+		var body:=StaticBody3D.new()
+		var shape:=CollisionShape3D.new()
+		shape.shape=BoxShape3D.new()
+		shape.shape.size=Vector3(2.2,2.5,.25)
+		body.add_child(shape)
+		backstop.add_child(body)
 	var sign := Label3D.new()
 	sign.text = "SHOOTING RANGE\n8 / 16 / 24 METRES\nFree Play: all weapons, replenished reserves\nQ / WHEEL: cycle   R: reload"
 	sign.position = firing_point-chosen.cross(Vector3.UP)*4+chosen*2+Vector3.UP*1.7

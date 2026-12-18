@@ -99,6 +99,14 @@ func run_checks() -> void:
 	game.end_wolf_struggle(true)
 	game.player.clear_injuries()
 	game.health = 100.0
+	# Configure the actual director. The opening two jobs hunt deer.
+	game.campaign.job=game.campaign.preview()
+	game.campaign.job.hunt={}
+	game.campaign.job.kill={"wolf":2}
+	game.campaign.running=true
+	game.campaign.done={"kill_wolf":0}
+	small.set_meta("mission",true)
+	large.set_meta("mission",true)
 	var wallet: int = game.progress.money
 	small.damage(10000.0)
 	check(game.get_focused_wolf_text().is_empty(), "The dead leader disappears from target identification immediately")
@@ -107,16 +115,19 @@ func run_checks() -> void:
 	small.damage(10000.0)
 	check(game.progress.money == wallet + 25, "A dead leader cannot grant a second reward")
 	large.damage(10000.0)
+	await process_frame
 	check(game.mode == "resting" and game.level == 2, "The wave ends only when every surviving member is defeated")
 	check(game.health == 100.0 and game.player.get_injury_summary().is_empty(), "Wave recovery clears injuries from both small and heavy wolf bites")
 	game.finish_rest()
 	game.player.position = game.world.exterior_rally_point
+	game.level=8 # Two separate elimination packs.
 	game.begin_wave(false)
-	var leaders := 0
+	var leaders := {}
 	for wolf: Node3D in game.wolves:
 		wolf.set_physics_process(false)
-		leaders += int(wolf.is_alpha)
-	check(game.wolves.size() == 5 and leaders == 1, "A new naturally spawned wave starts with exactly one new pack leader")
+		var pack: int=wolf.get_meta("campaign_pack")
+		leaders[pack]=int(leaders.get(pack,0))+int(wolf.is_alpha)
+	check(game.wolves.size() == game.campaign.job.wolves and leaders.size()==2 and leaders.values().all(func(count):return count==1), "Each naturally spawned pack starts with exactly one leader")
 
 	game.queue_free()
 	await process_frame

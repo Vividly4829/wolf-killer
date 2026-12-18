@@ -95,7 +95,7 @@ func run_checks() -> void:
 		var recognized := is_land or label.begins_with("context_timber") or label.begins_with("context_foliage")
 		all_categories_valid = all_categories_valid and recognized
 		if material:
-			all_categories_valid = all_categories_valid and bool(material.get_shader_parameter("terrain")) == is_land
+			all_categories_valid = all_categories_valid and (material.get_shader_parameter("terrain")==true) == is_land
 		if mesh.mesh == null:
 			continue
 		var box: AABB = mesh.global_transform * mesh.mesh.get_aabb()

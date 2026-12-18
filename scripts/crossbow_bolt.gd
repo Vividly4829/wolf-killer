@@ -29,40 +29,16 @@ func launch(owner_game: Node3D, origin: Vector3, direction: Vector3, weapon: Dic
 		velocity=(direction*cos(elevation)+up*sin(elevation))*float(spec.projectile_speed)
 	flight.begin(origin,direction,spec)
 	add_to_group("player_bolts")
-	var shaft := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.009
-	mesh.bottom_radius = 0.009
-	mesh.height = 0.38
-	mesh.radial_segments = 8
-	shaft.mesh = mesh
-	shaft.rotation.x = PI / 2.0
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color("c2a17a")
-	shaft.material_override = material
-	add_child(shaft)
-	for angle in [0.0, PI / 2.0]:
-		var vane := MeshInstance3D.new()
-		var vane_mesh := BoxMesh.new()
-		vane_mesh.size = Vector3(0.075, 0.004, 0.09)
-		vane.mesh = vane_mesh
-		vane.material_override = material
-		vane.position.z = 0.14
-		vane.rotation.z = angle
-		add_child(vane)
-	if spec.get("launcher",false):
-		for child in get_children(): child.queue_free()
-		var shell:=MeshInstance3D.new(); var round:=SphereMesh.new(); round.radius=.05; round.height=.15
-		shell.mesh=round; shell.material_override=material; add_child(shell)
 	look_at(global_position + direction, Vector3.UP if absf(direction.y) < 0.98 else Vector3.RIGHT)
 	if str(spec.id) in ["throwing_knife","throwing_axe","hunting_spear","iron_grenade","dynamite"]:
-		for child in get_children(): child.queue_free()
 		var catalog = preload("res://scripts/weapon_catalog.gd")
 		for i in catalog.WEAPONS.size():
 			if catalog.WEAPONS[i].id == spec.id:
 				var model: Dictionary = preload("res://scripts/weapon_model_builder.gd").new().build(i)
 				add_child(model.root)
 				break
+	else:
+		preload("res://scripts/harbour_art.gd").attach(self,"MortarShell" if spec.get("launcher",false) else "Bodkin",Vector3.ZERO)
 	if spec.get("explosive",false) and not spec.get("launcher",false):
 		fuse_label=Label3D.new(); fuse_label.position.y=.35; fuse_label.font_size=42; fuse_label.pixel_size=.006
 		fuse_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED; fuse_label.modulate=Color("ffb25b")

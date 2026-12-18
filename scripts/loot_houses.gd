@@ -4,9 +4,7 @@ var drops: Array[int] = []
 var models: Array[Node3D] = []
 var positions: Array[Vector3] = []
 func _ready() -> void:
-	var timber := StandardMaterial3D.new()
-	timber.albedo_color = Color("66513b")
-	timber.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var timber:=preload("res://scripts/harbour_art.gd").material()
 	for house: Dictionary in world.exploration_data.get("houses",[]):
 		var polygon := PackedVector2Array()
 		for p: Array in house.polygon: polygon.append(Vector2(p[0],p[1]))
@@ -15,6 +13,7 @@ func _ready() -> void:
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		for i in triangles:
 			st.set_normal(Vector3.UP)
+			st.set_color(Color("7d6149").srgb_to_linear()); st.set_uv(Vector2(.125,1))
 			st.add_vertex(Vector3(polygon[i].x,house.floor,polygon[i].y))
 		var floor_mesh := MeshInstance3D.new()
 		floor_mesh.mesh = st.commit()
@@ -26,16 +25,18 @@ func _ready() -> void:
 		var count := maxi(4,ceili(door.distance_to(end)/.35))
 		for step in count:
 			var p := door.lerp(end,(float(step)+.5)/count)
-			var box := MeshInstance3D.new()
-			var shape := BoxMesh.new()
 			var riser := maxf(.18,p.y-minf(door.y,end.y)+.18)
-			shape.size = Vector3(3.0,riser,Vector2(door.x-end.x,door.z-end.z).length()/count+.025)
-			box.mesh = shape
-			box.material_override = timber
-			box.position = p-Vector3.UP*riser*.5
-			box.rotation.y = atan2(end.x-door.x,end.z-door.z)
-			add_child(box)
-			box.create_trimesh_collision()
+			var size:=Vector3(3.0,riser,Vector2(door.x-end.x,door.z-end.z).length()/count+.025)
+			var stair:=StaticBody3D.new()
+			stair.position=p-Vector3.UP*riser*.5
+			stair.rotation.y=atan2(end.x-door.x,end.z-door.z)
+			var solid:=CollisionShape3D.new()
+			solid.shape=BoxShape3D.new()
+			solid.shape.size=size
+			stair.add_child(solid)
+			add_child(stair)
+			var plank:=preload("res://scripts/harbour_art.gd").attach(stair,"OakBeam",Vector3.ZERO)
+			plank.scale=size
 		var position := Vector3(house.center[0],house.floor+.45,house.center[1])
 		positions.append(position)
 		var table:=preload("res://scripts/cabin_services.gd").supply_table()

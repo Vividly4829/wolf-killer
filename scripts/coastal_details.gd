@@ -2,27 +2,19 @@ extends Node3D
 ## Photo-informed detailing, separate from the preserved original island asset.
 const Reference=preload("res://scripts/coastal_reference.gd")
 var world: Node3D
-var batch: SurfaceTool
-var box_mesh:=BoxMesh.new()
+var art=preload("res://scripts/harbour_art.gd").new()
 var detail_count:=0
 const WALLS=[Color("303b37"),Color("303b3a"),Color("253332"),Color("344039"),Color("555e57"),Color("703c32")]
 const EAVES=[2.7,4.2,2.45,2.45,2.5,2.45]
 func _ready() -> void:
 	name="PhotoCoastalDetails"
-	batch=SurfaceTool.new(); batch.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for index in world.exploration_data.houses.size(): facade(world.exploration_data.houses[index],index)
 	for dock in Reference.DOCKS: wharf(dock)
-	var node:=MeshInstance3D.new(); node.name="BatchedCladdingWindowsWharves"; node.mesh=batch.commit()
-	var material:=StandardMaterial3D.new(); material.vertex_color_use_as_albedo=true; material.roughness=.88; material.cull_mode=BaseMaterial3D.CULL_DISABLED; node.material_override=material; add_child(node)
+	art.finish(self)
 
 func box(p: Vector3,size: Vector3,color: Color,yaw: float=0) -> void:
-	var arrays:=box_mesh.surface_get_arrays(0)
-	var vertices: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
-	var normals: PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
-	# Default BoxMesh is 1x1x1. Bake details into one vertex-coloured mesh.
-	for id in arrays[Mesh.ARRAY_INDEX]:
-		batch.set_color(color); batch.set_normal(normals[id].rotated(Vector3.UP,yaw))
-		batch.add_vertex(p+(vertices[id]*size).rotated(Vector3.UP,yaw))
+	var key:="LapBoard" if size.x>.8 and size.y<.2 else "OakBeam"
+	art.add(key,Transform3D(Basis(Vector3.UP,yaw).scaled_local(size),p),color)
 	detail_count+=1
 
 func facade(house: Dictionary,index: int) -> void:
@@ -86,14 +78,12 @@ func facade(house: Dictionary,index: int) -> void:
 
 func window(p: Vector3,yaw: float,large: bool) -> void:
 	var w:=1.28 if large else .9; var h:=1.35 if large else 1.02
-	box(p,Vector3(w,.0+h,.04),Color("405961"),yaw)
-	for x in [-w*.5,0,w*.5]: box(p+Vector3(x,0,.045).rotated(Vector3.UP,yaw),Vector3(.055,h+.10,.07),Color("c3c5b5"),yaw)
-	for y in [-h*.5,0,h*.5]: box(p+Vector3(0,y,.045).rotated(Vector3.UP,yaw),Vector3(w+.1,.055,.07),Color("c3c5b5"),yaw)
+	art.add("Sash",Transform3D(Basis(Vector3.UP,yaw).scaled_local(Vector3(w,h,1)),p))
+	detail_count+=1
 
 func life_ring(p: Vector3,yaw: float) -> void:
-	for i in 20:
-		var a:=i*TAU/20
-		box(p+Vector3(cos(a)*.27,sin(a)*.27,0).rotated(Vector3.UP,yaw),Vector3(.12,.12,.10),Color("c45541") if i%5<2 else Color("e0ded0"),yaw)
+	art.add("Lifering",Transform3D(Basis(Vector3.UP,yaw),p))
+	detail_count+=1
 
 func wharf(dock: Dictionary) -> void:
 	var polygon:=PackedVector2Array()
@@ -117,9 +107,8 @@ func wharf(dock: Dictionary) -> void:
 		barrel(Vector3(xmax-.8,dock.height+.42,(ymin+ymax)*.5),false)
 		life_ring(Vector3(xmax-.2,dock.height+.8,(ymin+ymax)*.5),PI/2)
 func barrel(p: Vector3,floating: bool) -> void:
-	var cylinder:=MeshInstance3D.new(); var shape:=CylinderMesh.new(); shape.top_radius=.3; shape.bottom_radius=.3; shape.height=.86; shape.radial_segments=12; cylinder.mesh=shape
-	cylinder.position=p; if floating: cylinder.rotation.z=PI/2
-	var mat:=StandardMaterial3D.new(); mat.albedo_color=Color("245faa"); mat.roughness=.65; cylinder.material_override=mat; add_child(cylinder)
+	art.add("QuayDrum",Transform3D(Basis(Vector3.BACK,PI/2) if floating else Basis.IDENTITY,p))
+	detail_count+=1
 
 static func refine_mesh(mesh: ArrayMesh,node_name: String,houses: Array) -> ArrayMesh:
 	# Raise only the southern neighbour's upper storey; flatten the photographed
@@ -151,4 +140,3 @@ static func refine_mesh(mesh: ArrayMesh,node_name: String,houses: Array) -> Arra
 		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 		result.surface_set_material(surface,mesh.surface_get_material(surface))
 	return result
-

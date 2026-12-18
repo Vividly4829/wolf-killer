@@ -2,7 +2,7 @@ import subprocess,time,pathlib,os,sys
 root=pathlib.Path(__file__).resolve().parents[1]
 invite=root/'qa/test-invite.txt'
 invite.unlink(missing_ok=True)
-engine=os.environ.get("GODOT_BIN") or str(next((p for p in [root/"tools/Godot_v4.6.2-stable_win64_console.exe", root.parent/"godot/tools/Godot_v4.6.2-stable_win64_console.exe"] if p.exists()),"godot"))
+engine=os.environ.get("GODOT_BIN") or str(next((p for p in [root/"tools/Godot_v4.8-stable_win64_console.exe", root.parent/"godot/tools/Godot_v4.8-stable_win64_console.exe"] if p.exists()),"godot"))
 logs=[]; processes=[]
 def start(label,host=False):
  log=open(root/f'qa/internet-{label}.log','w',encoding='utf-8');logs.append(log)

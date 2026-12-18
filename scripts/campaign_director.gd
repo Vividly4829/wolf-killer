@@ -129,6 +129,7 @@ static func encounter_choices(level: int) -> Array:
 	if level>=4: choices.append("creepers")
 	if level>=5: choices.append("gringes")
 	if level>=6: choices.append_array(["werewolf","wererabbit"])
+	if level>=8 and level<30: choices.append("unicorns")
 	if level>=18: choices.append("armoured_polar_bears")
 	if level>=20: choices.append_array(["confederates","nazis"])
 	if level>10: choices.append_array(["legionaries","musketeers"])
@@ -206,6 +207,7 @@ func spawn_pack(count: int,center: Vector3,mission: bool) -> void:
 func spawn_threat(species: String,p: Vector3,mission: bool) -> Node3D:
 	var actor: Node3D
 	match species:
+		"unicorn": actor=preload("res://scripts/unicorn.gd").new()
 		"snowman": actor=preload("res://scripts/snowman.gd").new()
 		"armoured_polar_bear": actor=preload("res://scripts/armoured_polar_bear.gd").new()
 		"headless_horseman": actor=preload("res://scripts/headless_horseman.gd").new()
@@ -330,6 +332,7 @@ func warn_event() -> void:
 	warned=true; event_at=elapsed; event_origin=encounter_point()
 	var cues={"creepers":"Green shapes creep through the trees. When they hiss, run or find solid cover.","pumpkins":"Lantern faces glow between the trees. Two pumpkin men approach; sidestep their charge.","crows":"A chorus of caws! Red-eyed crows circle overhead. Watch their wings before each dive.","sinterklaas":"Bells and boots! Sinterklaas and his Piet helpers are approaching.","santa":"Ho ho ho! A flying sleigh approaches. Watch for slow falling presents.","zombies":"Groans drift through the trees. A wave of zombies is approaching.","confederates":"Four grey-coated soldiers are moving through the woods.","nazis":"An enemy patrol is approaching. Four soldiers; find cover.","wererabbit":"Something heavy bounds through the undergrowth. Those are not ordinary rabbits.","musketeers":"Boots march in time. A line of shakos and musket barrels emerges from the trees.","legionaries":"Metal rattles beyond the trees. A line of red shields approaches.","werewolf":"A harsh, unnatural roar echoes through the trees.","wolves":"A distant howl. Something is moving beyond the trees.","carcass_pack":"Wolves are calling near the hunting grounds.","scent_pack":"Howls drift along your trail. Wolves are following the hunt.","migration":"Answering howls: the packs are moving.","crossfire":"Gunfire has drawn distant howls.","patrol":"Bootsteps and voices carry from another shore.","scout":"A returning scout whistles in the distance.","pursuit":"Shouts behind you. The camp has noticed the theft.","bear":"Heavy tracks and disturbed brush near the cabins.","bear_claim":"A low bellow carries from the carcass trail.","fog":"Mist is rolling in from the water.","rain":"Dark clouds gather. Rain is coming.","wind":"The wind is rising across the water.","fever":"A chill and a cough. You may be developing a fever."}
 	cues["gringes"]="Crooked bells and marching boots! A Gringe army approaches with stolen gifts. Watch for raised arms, then dodge their swings."
+	cues["unicorns"]="Rainbow manes flash through the trees. A unicorn patrol is charging! Watch for a lowered horn, then dodge sideways."
 	cues["snowmen"]="Snowman army incoming! When they raise their mittens, sidestep the snowballs or duck behind cover."
 	cues["armoured_polar_bears"]="Heavy steel rattles in the trees. Armoured polar bears approach! Aim for their exposed heads, legs or rear; heavy penetrating rounds weaken the plates."
 	announce(cues.get(event,"Something moves in the distance."))
@@ -348,6 +351,11 @@ func launch_event() -> void:
 	# Recheck distance after the warning in case a player approached the clue.
 	if not distant_from_hunters(event_origin,30): event_origin=encounter_point()
 	match event:
+		"unicorns":
+			if game.level<8 or game.level>=30: return
+			for i in (2 if game.level>=20 and game.coop.avatars.size()>=2 else 1):
+				var unicorn=spawn_threat("unicorn",event_origin+Vector3(i*5,0,i*3),false)
+				unicorn.cooldown=2.2+i*1.5; unicorn.hear(game.player.position)
 		"snowmen":
 			if game.level<2 or game.level>=30: return
 			for i in snowman_army_size(game.level,1+game.coop.avatars.size()):
@@ -359,6 +367,7 @@ func launch_event() -> void:
 			if game.level<18 or game.level==30: return
 			for i in polar_bear_patrol_size(game.level,1+game.coop.avatars.size()):
 				var polar=spawn_threat("armoured_polar_bear",event_origin+Vector3(i*5,0,i*2),false)
+				polar.flank_rank=[0,1,-1][i%3]
 				polar.cooldown=3.0+i; polar.hear(game.player.position)
 		"gringes":
 			if game.level<5: return
@@ -388,12 +397,16 @@ func launch_event() -> void:
 		"sinterklaas":
 			spawn_threat("sinterklaas",event_origin,false).hear(game.player.position)
 			for i in mini(5,2+game.level/10+game.coop.avatars.size()):
-				spawn_threat("piet",event_origin+Vector3((i%3-1)*3,0,3+(i/3)*3),false).hear(game.player.position)
+				var member=spawn_threat("piet",event_origin+Vector3((i%3-1)*3,0,3+(i/3)*3),false)
+				member.flank_rank=[0,-1,1][i%3]
+				member.hear(game.player.position)
 		"santa":
 			spawn_threat("santa",event_origin,false).hear(game.player.position)
 		"zombies":
 			for i in mini(14,4+game.level/4+game.coop.avatars.size()*2):
-				spawn_threat("zombie",event_origin+Vector3((i%4-1.5)*2.5,0,(i/4)*3),false).hear(game.player.position)
+				var member=spawn_threat("zombie",event_origin+Vector3((i%4-1.5)*2.5,0,(i/4)*3),false)
+				member.flank_rank=[0,-1,1][i%3]
+				member.hear(game.player.position)
 		"confederates","nazis":
 			if game.level<20: return
 			pack_serial+=1

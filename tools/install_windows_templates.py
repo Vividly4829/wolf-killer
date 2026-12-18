@@ -1,4 +1,4 @@
-"""Install official Godot 4.6.2 Windows x64 templates without downloading other platforms.
+"""Install official Godot 4.8 Windows x64 templates without downloading other platforms.
 
 Python 3 + requests. HTTPS byte ranges read the official ZIP; zipfile verifies
 each extracted member's CRC. No engine/template binaries are stored in Git.
@@ -10,7 +10,7 @@ from pathlib import Path
 import zipfile
 import requests
 
-VERSION = "4.6.2"
+VERSION = "4.8"
 URL = f"https://github.com/godotengine/godot-builds/releases/download/{VERSION}-stable/Godot_v{VERSION}-stable_export_templates.tpz"
 
 

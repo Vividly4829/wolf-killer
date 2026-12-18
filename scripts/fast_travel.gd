@@ -34,19 +34,8 @@ func _ready() -> void:
 	panel=Label.new(); panel.position=Vector2(425,60); panel.size=Vector2(430,235); panel.add_theme_font_size_override("font_size",19)
 	var style:=StyleBoxFlat.new(); style.bg_color=Color(.035,.045,.05,.96); style.content_margin_left=20; style.content_margin_top=15; style.content_margin_bottom=15; style.content_margin_right=20
 	panel.add_theme_stylebox_override("normal",style); layer.add_child(panel); panel.hide()
-func piece(parent: Node3D,p: Vector3,size: Vector3,color: Color) -> void:
-	var node:=MeshInstance3D.new(); var mesh:=BoxMesh.new(); mesh.size=size; node.mesh=mesh; node.position=p
-	var mat:=StandardMaterial3D.new(); mat.albedo_color=color; mat.roughness=.95; node.material_override=mat; parent.add_child(node)
 func tower(p: Vector3,title: String) -> void:
-	var root:=Node3D.new(); root.name=title; root.position=p+Vector3(3,0,0); add_child(root)
-	for x in [-1.3,1.3]:
-		for z in [-1.3,1.3]: piece(root,Vector3(x,3.2,z),Vector3(.25,6.4,.25),Color("51483c"))
-	piece(root,Vector3(0,6,0),Vector3(3.2,.22,3.2),Color("63513c"))
-	piece(root,Vector3(0,8,0),Vector3(3.6,.24,3.6),Color("3d413b"))
-	for side in [-1,1]:
-		piece(root,Vector3(side*1.45,6.65,0),Vector3(.16,.85,3),Color("6c5944"))
-		piece(root,Vector3(0,6.65,side*1.45),Vector3(3,.85,.16),Color("6c5944"))
-		var brace:=Node3D.new(); brace.rotation.z=side*.36; root.add_child(brace); piece(brace,Vector3(0,2.8,0),Vector3(.2,5.8,.2),Color("51483c"))
+	preload("res://scripts/harbour_art.gd").attach(self,"SignalTower",p+Vector3(3,0,0),title)
 	var label:=Label3D.new(); label.text=title+"\nFAST TRAVEL / E or Y"; label.font_size=36; label.pixel_size=.005; label.position=p+Vector3.UP*1.7; label.billboard=BaseMaterial3D.BILLBOARD_ENABLED; add_child(label)
 	# No ladder, walkable deck samples or climb interaction is created.
 func nearby(p: Vector3) -> int:

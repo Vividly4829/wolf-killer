@@ -35,10 +35,10 @@ var tower_access: RefCounted
 
 static var _startup_layout: Dictionary = {}
 
-func _navigation_layout() -> void:
+func _navigation_layout(allow_cache: bool=true) -> void:
 	# Store only pristine startup data. In particular, never retain the world
 	# node or its bound exclusion callback after a split session closes.
-	if not _startup_layout.is_empty():
+	if allow_cache and not _startup_layout.is_empty():
 		world_data=_startup_layout.world.duplicate(true)
 		exploration_data=_startup_layout.exploration.duplicate(true)
 		_read_cabin_footprint()
@@ -61,8 +61,10 @@ func _navigation_layout() -> void:
 	TowerHouse.apply_navigation(world_data)
 	_read_cabin_footprint()
 	preload("res://scripts/cabin_portal.gd").open_navigation(world_data.grid)
-	nav = NavScript.new()
-	nav.setup(world_data.grid)
+	var restored:=allow_cache and preload("res://scripts/navigation_layout_cache.gd").restore(self)
+	if not restored:
+		nav = NavScript.new()
+		nav.setup(world_data.grid)
 	spawn_position = nav.point(nav.nearest(spawn_position.x, spawn_position.z))
 	# Aim through the open living-room entrance.
 	var doorway := Vector3(-1.0, 3.87, 4.2069)
@@ -72,19 +74,23 @@ func _navigation_layout() -> void:
 	# Stand beside the recovery bed, looking through its open aisle.
 	bed_wake_position = nav.point(nav.nearest(bed_wake_position.x, bed_wake_position.z, .5))
 	bed_wake_yaw = atan2(bed_wake_position.x + 4.75, bed_wake_position.z - 2.0)
-	nav.field(spawn_position.x, spawn_position.z)
-	_create_wolf_navigation()
-	nav.extend_coast(exploration_data)
-	wolf_nav.extend_coast(exploration_data)
-	_rebuild_bridge_approaches()
-	# Apply after coast and bridge creation so no added deck can bypass the zone.
-	wolf_nav.block_zone(is_mob_excluded)
-	nav.load_edge_validation("player")
-	wolf_nav.load_edge_validation("enemy",[mob_exclusion_outline,WOLF_CABIN_BUFFER])
+	if not restored:
+		nav.field(spawn_position.x, spawn_position.z)
+		_create_wolf_navigation()
+		nav.extend_coast(exploration_data)
+		wolf_nav.extend_coast(exploration_data)
+		_rebuild_bridge_approaches()
+		# Apply after coast and bridge creation so no added deck can bypass the zone.
+		wolf_nav.block_zone(is_mob_excluded)
+		nav.load_edge_validation("player")
+		wolf_nav.load_edge_validation("enemy",[mob_exclusion_outline,WOLF_CABIN_BUFFER])
 	var rally_cell := wolf_nav.nearest(4.0, 7.5, 15.0)
 	if rally_cell >= 0: exterior_rally_point = wolf_nav.point(rally_cell)
-	nav.field(spawn_position.x,spawn_position.z)
-	wolf_nav.field(exterior_rally_point.x,exterior_rally_point.z)
+	if not restored:
+		nav.field(spawn_position.x,spawn_position.z)
+		wolf_nav.field(exterior_rally_point.x,exterior_rally_point.z)
+	else:
+		print("NAV_LAYOUT_RESTORED")
 	var initial_player:=NavScript.new()
 	var initial_enemy:=NavScript.new()
 	initial_player.copy_initial_graph(nav)
@@ -162,6 +168,8 @@ func _create_surroundings() -> void:
 	surroundings = context
 	add_child(surroundings)
 	_add_coastal_collision(surroundings)
+	var forest:=preload("res://scripts/natural_forest.gd").new()
+	surroundings.add_child(forest)
 
 func _add_coastal_collision(node: Node) -> void:
 	if node is MeshInstance3D and not str(node.name).to_lower().begins_with("context_foliage"):
@@ -189,6 +197,8 @@ func _prepare_surroundings(node: Node, terrain: ShaderMaterial, vegetation: Shad
 		node.mesh=preload("res://scripts/coastal_details.gd").refine_mesh(node.mesh,label,exploration_data.houses)
 		node.mesh=_clear_bridge_mesh(node.mesh,node.transform,label.begins_with("context_ground"))
 		var is_land := label.begins_with("context_ground") or label.begins_with("context_rock")
+		if label.begins_with("context_ground"):
+			node.mesh=preload("res://scripts/natural_terrain_normals.gd").smooth(node.mesh)
 		node.material_override = terrain if is_land else vegetation
 	for child in node.get_children():
 		# Strip service nodes before entering the tree, even if a future export
@@ -248,6 +258,7 @@ func _create_environment() -> void:
 	sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
 	var sky_material := ShaderMaterial.new()
 	sky_material.shader = preload("res://assets/environment/autumn_sky.gdshader")
+	sky_material.set_shader_parameter("photographed_sky",load("res://assets/environment/nature/coastal_sky.hdr"))
 	sky.sky_material = sky_material
 	environment.sky = sky
 	environment.sky_rotation = Vector3.ZERO
@@ -282,6 +293,7 @@ func _create_environment() -> void:
 	sea.position.y = -.14
 	var sea_material := ShaderMaterial.new()
 	sea_material.shader = preload("res://assets/environment/coastal_water.gdshader")
+	sea_material.set_shader_parameter("ocean_normal",load("res://assets/environment/nature/ocean_normal.png"))
 	sea.material_override = sea_material
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea)
@@ -289,6 +301,11 @@ func _create_environment() -> void:
 func _surface_material(terrain: bool) -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://assets/environment/island_surface.gdshader")
+	if terrain:
+		material.shader=preload("res://assets/environment/photographic_ground.gdshader")
+		for surface in ["grass","forest","rock","snow"]:
+			for channel in ["albedo","normal","roughness"]:
+				material.set_shader_parameter(surface+"_"+channel,load("res://assets/environment/nature/%s_%s.jpg" % [surface,channel]))
 	material.set_shader_parameter("terrain", terrain)
 	material.set_shader_parameter("cabin_outline", cabin_outline)
 	return material
@@ -297,6 +314,8 @@ func _prepare_model(node: Node, terrain: ShaderMaterial, buildings: ShaderMateri
 	if node.has_meta("natural_leaf_details"): return
 	if node is MeshInstance3D:
 		var mesh_instance := node as MeshInstance3D
+		if str(node.name).begins_with("ground"):
+			mesh_instance.mesh=preload("res://scripts/natural_terrain_normals.gd").smooth(mesh_instance.mesh)
 		var foliage_key:=str(mesh_instance.mesh.get_rid())+":"+str(mesh_instance.global_transform)
 		if not str(node.name).begins_with("ground"):
 			mesh_instance.mesh = TowerHouse.clear_old_architecture(mesh_instance.mesh,mesh_instance.global_transform)
@@ -336,6 +355,8 @@ func _create_foliage() -> void:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/foliage/canopies.json"))
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://assets/foliage/leaves.gdshader")
+	material.set_shader_parameter("use_photograph",true)
+	material.set_shader_parameter("photographed_leaf",load("res://assets/environment/nature/broadleaf_albedo.png"))
 	# Irregular native leaf sprays retain open birch silhouettes and broad color.
 	var leaf_spray := _make_autumn_leaf_spray(material)
 	var tiles: Dictionary = {}
@@ -422,49 +443,16 @@ func _make_autumn_leaf_spray(material: Material) -> ArrayMesh:
 	leaf_mesh.surface_set_material(0, material)
 	return leaf_mesh
 
-func _solid_material(color: Color, metallic: float = 0.0) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 1.0
-	material.metallic = metallic
-	material.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-	material.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	return material
-
-func _shop_box(label_text: String, dimensions: Vector3, pos: Vector3, material: Material, collision: bool = true) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	instance.name = label_text
-	var box := BoxMesh.new()
-	box.size = dimensions
-	instance.mesh = box
-	instance.material_override = material
-	instance.position = pos
-	shop.add_child(instance)
-	if collision:
-		var body := StaticBody3D.new()
-		body.collision_layer = 1
-		body.collision_mask = 0
-		var shape := CollisionShape3D.new()
-		var box_shape := BoxShape3D.new()
-		box_shape.size = dimensions
-		shape.shape = box_shape
-		body.add_child(shape)
-		instance.add_child(body)
-	return instance
-
 func _create_shop() -> void:
 	shop = Node3D.new()
 	shop.name = "TowerArmory"
 	shop.position = shop_position
 	shop.rotation.y = -PI / 2.0
 	add_child(shop)
-	var wood := _solid_material(Color("5d4931"))
-	var dark := _solid_material(Color("142629"), .35)
-	var gold := _solid_material(Color("f4c467"))
-	# Shallow wall furniture leaves the tower floor and both doorways open.
-	_shop_box("ArmoryWallRack", Vector3(1.35, 1.05, .07), Vector3(0, 1.55, -.15), dark, false)
-	_shop_box("SupplyShelf", Vector3(1.35, .08, .45), Vector3(0, .90, .04), wood, false)
-	_shop_box("SignBoard", Vector3(1.35, .30, .08), Vector3(0, 2.22, -.13), dark, false)
+	var kit=preload("res://scripts/harbour_art.gd")
+	kit.attach(shop,"Cabinet",Vector3(0,1.55,-.15),"ArmoryWallRack")
+	kit.attach(shop,"SupplyShelf",Vector3(0,.90,.04))
+	kit.attach(shop,"Sign",Vector3(0,2.22,-.13),"SignBoard")
 	var title := Label3D.new()
 	title.name = "StoreSign"
 	title.text = "TOWER ARMORY"
@@ -500,8 +488,6 @@ func _create_shop() -> void:
 		var fit := minf(1.12 / maxf(bounds.size.x, .001), .30 / maxf(bounds.size.y, .001))
 		gun.scale = Vector3.ONE * fit
 		gun.position = -bounds.get_center() * fit
-		for side in [-1, 1]:
-			_shop_box("RackHook", Vector3(.025, .08, .10), Vector3(side * .34, y - .06, -.07), gold, false)
 	var lamp := OmniLight3D.new()
 	lamp.position = Vector3(0, 2.1, .6)
 	lamp.light_color = Color("ffd68c")
@@ -530,34 +516,10 @@ func _create_shelter_lighting() -> void:
 		lamp.omni_attenuation = 1.4
 		lamp.shadow_enabled = false
 		shelter.add_child(lamp)
-	var lantern := MeshInstance3D.new()
-	lantern.name = "ShelterLantern"
-	lantern.position = Vector3(-1.85, 5.55, 1.45)
-	var body := CylinderMesh.new()
-	body.top_radius = .13
-	body.bottom_radius = .11
-	body.height = .3
-	body.radial_segments = 6
-	lantern.mesh = body
-	var glow := StandardMaterial3D.new()
-	glow.albedo_color = Color("e6bb76")
-	glow.emission_enabled = true
-	glow.emission = Color("e7a654")
-	glow.emission_energy_multiplier = .7
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	lantern.material_override = glow
-	shelter.add_child(lantern)
-	for offset_y in [-.18, .18]:
-		var cap := MeshInstance3D.new()
-		cap.position = lantern.position + Vector3(0, offset_y, 0)
-		var cap_mesh := CylinderMesh.new()
-		cap_mesh.top_radius = .18
-		cap_mesh.bottom_radius = .18
-		cap_mesh.height = .07
-		cap_mesh.radial_segments = 6
-		cap.mesh = cap_mesh
-		cap.material_override = _solid_material(Color("25313a"))
-		shelter.add_child(cap)
+	var kit=preload("res://scripts/harbour_art.gd")
+	var lantern:=Vector3(-1.85, 5.55, 1.45)
+	kit.attach(shelter,"Hurricane",lantern,"ShelterLantern")
+	kit.attach(shelter,"Glass",lantern,"OilChimney")
 
 func _create_cabin_bed() -> void:
 	# The source bedroom already has a furniture footprint. Dress that footprint

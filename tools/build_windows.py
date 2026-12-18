@@ -1,4 +1,4 @@
-"""Reproducible Windows package from Linux or Windows with Godot 4.6.2.
+"""Reproducible Windows package from Linux or Windows with Godot 4.8.
 
 Usage: python tools/build_windows.py --godot /path/to/godot
 Install matching export templates first. Source should be committed before building.
@@ -14,7 +14,7 @@ import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 
 
 def sha256(path):
@@ -27,8 +27,8 @@ def main():
     parser.add_argument("--godot", default=os.environ.get("GODOT_BIN", "godot"))
     args = parser.parse_args()
     engine_version = subprocess.check_output([args.godot, "--version"], text=True).strip()
-    if not engine_version.startswith("4.6.2.stable"):
-        raise SystemExit("This release requires Godot 4.6.2 stable, got " + engine_version)
+    if not engine_version.startswith("4.8.stable"):
+        raise SystemExit("This release requires Godot 4.8 stable, got " + engine_version)
     build = ROOT / "build/windows-latest"
     release = ROOT / "releases/windows"
     logs = ROOT / "qa/release"
@@ -72,7 +72,7 @@ def main():
         "Progress is in %APPDATA%\\Wolf Island, outside this folder.\n"
         "New runs reset money and powers. Death removes half of total power stacks.\n"
         "Death also removes half your weapon copies. The starter is protected.\n"
-        "Install version 0.3.0 on every PC for compatible multiplayer updates.\n"
+        "Install version 0.4.0 on every PC for compatible multiplayer updates.\n"
         "This build is unsigned. Source: https://github.com/Vividly4829/wolf-killer\n",
         encoding="utf-8",
     )
@@ -86,7 +86,7 @@ def main():
             raise SystemExit("Archive CRC validation failed")
     manifest = {
         "name": "Wolf Island", "version": VERSION, "platform": "Windows x86_64",
-        "engine": "Godot 4.6.2 stable",
+        "engine": "Godot 4.8 stable",
         "source_commit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
         "built_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(),
         "archive": archive.name, "archive_bytes": archive.stat().st_size,

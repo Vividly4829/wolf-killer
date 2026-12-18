@@ -28,27 +28,38 @@ def image(name, values, linear=False):
     bpy.data.images.remove(im)
 
 def textures():
-    n=256;y,x=np.mgrid[0:n,0:n]/n;tau=math.tau
+    # The five surfaces share a periodic, multi-scale wear field. Large grain
+    # remains legible below the first mip; small pores catch the muzzle light.
+    n=512;y,x=np.mgrid[0:n,0:n]/n;tau=math.tau
     rng=np.random.default_rng(961877)
     noise=rng.random((n,n))-.5
-    warp=.075*np.sin(tau*x)+.032*np.sin(tau*x*3)+.014*np.sin(tau*(x*7+y*2))
-    grain=np.sin(tau*(y*12+warp*7))*.5+.5
-    fine=np.sin(tau*(y*71+warp*31))*.5+.5
-    pores=np.maximum(0,np.sin(tau*(y*83+warp*55))-.72)**3
-    wood=.84+.055*grain+.025*fine-.12*pores+noise*.014
-    scratches=(np.maximum(0,np.sin(tau*(y*211+x*.03))-.97)*5)
-    metal=.91+noise*.045-scratches*.35+.025*np.sin(tau*y*11)
-    leather=.78+noise*.08+.045*np.sin(tau*x*63)*np.sin(tau*y*59)
-    weave=(np.sin(tau*x*128)*np.sin(tau*y*128))
-    cloth=.79+.035*weave+noise*.025+.02*np.sin(tau*y*9)
-    skin=.86+noise*.025+.015*np.sin(tau*x*31)*np.cos(tau*y*37)
-    for name,albedo,strength,rough in [('wood',wood,.5,.52),('metal',metal,.48,.40),('leather',leather,1.1,.72),('cloth',cloth,.5,.86),('skin',skin,.3,.62)]:
+    def cloud(nx,ny):
+        field=rng.random((ny,nx))-.5
+        i,j=(x*nx).astype(int),(y*ny).astype(int)
+        a,b=x*nx-i,y*ny-j
+        a,b=a*a*(3-2*a),b*b*(3-2*b)
+        return ((1-b)*((1-a)*field[j,i]+a*field[j,(i+1)%nx])+
+                b*((1-a)*field[(j+1)%ny,i]+a*field[(j+1)%ny,(i+1)%nx]))
+    wear=cloud(7,7)*.55+cloud(31,31)*.3+cloud(65,65)*.15
+    warp=.044*np.sin(tau*x)+.024*np.sin(tau*(x*3+y))+.021*cloud(7,6)
+    grain=np.cos(tau*(y*10+warp*8))*.5+.5
+    fine=np.sin(tau*(y*59+warp*48))*.5+.5
+    pores=np.maximum(0,cloud(21,166)+.22*noise)**2
+    wood=.65+.19*grain+.089*fine-.83*pores+.14*wear+noise*.026
+    scratches=np.maximum(0,cloud(7,237)-.32)*np.clip(1.2+cloud(9,19)*4,0,2)
+    metal=.826+noise*.092-.76*scratches+.088*cloud(8,174)+.27*wear
+    creases=np.maximum(0,.14-np.abs(cloud(53,38)+noise*.066))
+    leather=.76+noise*.11-1.52*creases+.32*wear+.13*cloud(116,116)
+    weave=np.sin(tau*x*101)*np.sin(tau*y*101)
+    cloth=.79+.11*weave+noise*.04+.18*wear
+    skin=.86+noise*.032+.06*cloud(96,96)+.08*wear
+    for name,albedo,strength,rough in [('wood',wood,.65,.47),('metal',metal,.60,.29),('leather',leather,1.1,.68),('cloth',cloth,.5,.86),('skin',skin,.3,.62)]:
         image(name+'_albedo',np.clip(albedo,0,1))
         dx=(np.roll(albedo,-1,axis=1)-np.roll(albedo,1,axis=1))*strength
         dy=(np.roll(albedo,-1,axis=0)-np.roll(albedo,1,axis=0))*strength
         normal=np.dstack((-dx,-dy,np.ones_like(dx)));normal/=np.linalg.norm(normal,axis=2)[:,:,None]
         image(name+'_normal',normal*.5+.5,True)
-        image(name+'_roughness',np.clip(rough+(1-albedo)*.22+noise*.035,.1,.98),True)
+        image(name+'_roughness',np.clip(rough+(1-albedo)*.43+noise*.065-wear*.23,.1,.98),True)
 
 def finish_mesh(obj):
     mesh=obj.data

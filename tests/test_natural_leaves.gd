@@ -38,17 +38,25 @@ func run() -> void:
 	check(first.find_children("*","CollisionObject3D",true,false).is_empty(),"Repair adds no collision or navigation objects")
 	check(first.get_child(0).has_meta("natural_leaf_details"),"World preparation recognizes the separate leaf material")
 	first.queue_free(); second.queue_free(); await process_frame
+	var stem:=SurfaceTool.new();stem.begin(Mesh.PRIMITIVE_TRIANGLES);stem.set_normal(Vector3.UP);stem.set_color(Color(.39,.024,.02))
+	var corners: Array[Vector3]=[Vector3(-.05,0,0),Vector3(.05,0,0),Vector3(0,0,.08),Vector3(.30,1.6,0)]
+	for face in [[0,1,3],[1,2,3],[2,0,3],[0,2,1]]:
+		for id in face:stem.add_vertex(corners[id])
+	var shrub: Dictionary=Leaves.rebuild(stem.commit())
+	check(shrub.shrubs.size()==1 and shrub.body.get_surface_count()==0,"Tall red source spikes become one shared shrub placement")
+	check(absf(shrub.shrubs[0].base.y)<.001 and is_equal_approx(shrub.shrubs[0].height,1.6),"Replacement preserves the original plant root and measured height")
 	# Run against the actual exporter output too: this catches a palette or
 	# metadata mismatch that would let synthetic geometry pass without fixing it.
 	var imported: Node3D=(load("res://assets/island-realistic.glb") as PackedScene).instantiate()
-	var fragments:=0; var batches:=0; var ms:=Time.get_ticks_msec()
+	var fragments:=0; var batches:=0; var shrubs:=0; var ms:=Time.get_ticks_msec()
 	for instance: MeshInstance3D in imported.find_children("*","MeshInstance3D",true,false):
 		var tags: Dictionary=instance.get_meta("extras",{})
 		if tags.get("gameClass","")!="scenery" or tags.get("collision",false): continue
 		var rebuilt: Dictionary=Leaves.rebuild(instance.mesh)
-		fragments+=rebuilt.count; batches+=1
+		fragments+=rebuilt.count; batches+=1;shrubs+=rebuilt.shrubs.size()
 	check(batches>0 and fragments>100,"Actual scenery contains and repairs the sampled foliage fragments")
-	print("NATURAL_LEAF_REPAIR batches=",batches," leaves=",fragments," first_world_ms=",Time.get_ticks_msec()-ms)
+	check(shrubs>10 and shrubs<100,"Actual island red stems are replaced in a bounded number of placements")
+	print("NATURAL_LEAF_REPAIR batches=",batches," fragments=",fragments," shrubs=",shrubs," first_world_ms=",Time.get_ticks_msec()-ms)
 	imported.free()
 	for failure in failures: push_error(failure)
 	print("NATURAL_LEAVES ",checks," checks, ",failures.size()," failed")

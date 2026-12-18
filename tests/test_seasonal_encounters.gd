@@ -51,7 +51,7 @@ func run() -> void:
 	var hp: float=game.health
 	zombie._physics_process(.02)
 	check(game.health==hp and zombie.attack_windup>0,"zombie attack has visible windup")
-	zombie._physics_process(.6)
+	zombie._physics_process(zombie.attack_windup+.01)
 	check(game.health<hp,"zombie deals damage after windup")
 	var guest=preload("res://scripts/main.gd").new(); guest.progress.transient=true; root.add_child(guest)
 	game.coop.setup_local(guest.coop,1); guest.coop.setup_local(game.coop,2); game.coop._peer_connected(2)

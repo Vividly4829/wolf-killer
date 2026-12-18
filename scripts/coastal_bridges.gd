@@ -1,13 +1,10 @@
 extends Node3D
 var routes:Array=[]
 var active_route:Dictionary={}
-var pieces: Array[Transform3D] = []
+var art=preload("res://scripts/harbour_art.gd").new()
 ## Fictional gameplay crossings, separate from the surveyed as-is island asset.
 func build(data: Dictionary) -> void:
 	routes=data.bridges
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color("695449")
-	wood.roughness = .95
 	for route: Dictionary in data.bridges:
 		active_route=route
 		var a := Vector3(route.a[0],route.a[1],route.a[2])
@@ -17,7 +14,7 @@ func build(data: Dictionary) -> void:
 		var up := right.cross(forward).normalized()
 		var basis := Basis(right,up,-forward)
 		var length := a.distance_to(b)
-		box(route.name+" deck",(a+b)*.5-up*.12,Vector3(float(route.get("width",4.2)),.24,length+1.2),basis,wood)
+		box(route.name+" deck",(a+b)*.5-up*.12,Vector3(float(route.get("width",4.2)),.24,length+1.2),basis)
 		for side in [-1,1]:
 			var sections:=ceili(length/.75)
 			var run_start:=-1
@@ -27,34 +24,27 @@ func build(data: Dictionary) -> void:
 				if clear and run_start<0: run_start=section
 				if not clear and run_start>=0:
 					var center:Vector3=a.lerp(b,(run_start+section)*.5/sections)+right*side*(float(route.get("width",4.2))*.5-.08)+Vector3.UP
-					box("Handrail",center,Vector3(.12,.13,(section-run_start)*length/sections+.04),basis,wood)
+					box("Handrail",center,Vector3(.12,.13,(section-run_start)*length/sections+.04),basis)
 					run_start=-1
 			for step in range(ceili(length/2.5)+1):
 				var p: Vector3 = a.lerp(b,minf(1.0,step*2.5/length))+right*side*(float(route.get("width",4.2))*.5-.08)
 				if junction(p): continue
-				box("Timber post",p+Vector3.UP*.35,Vector3(.17,1.6,.17),Basis.IDENTITY,wood)
+				box("Timber post",p+Vector3.UP*.35,Vector3(.17,1.6,.17),Basis.IDENTITY)
 		for step in range(ceili(length/.32)):
-			box("Deck board",a.lerp(b,minf(1.0,step*.32/length))+up*.008,Vector3(float(route.get("width",4.2))-.05,.025,.29),basis,wood,false)
+			box("Deck board",a.lerp(b,minf(1.0,step*.32/length))+up*.008,Vector3(float(route.get("width",4.2))-.05,.025,.29),basis,false)
 		# Visible trestles beneath the added spans, batched with their decking.
 		if "footbridge" in route.name:
 			for step in range(1,ceili(length/6)):
 				var p := a.lerp(b,step*6.0/length)
 				for side in [-1,1]:
 					var depth := maxf(.5,p.y+.5)
-					box("Bridge piling",p+right*side*1.3-Vector3.UP*depth*.5,Vector3(.3,depth,.3),Basis.IDENTITY,wood,false)
-	var batch := MultiMeshInstance3D.new()
-	batch.multimesh = MultiMesh.new()
-	batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
-	var cube := BoxMesh.new()
-	cube.size = Vector3.ONE
-	batch.multimesh.mesh = cube
-	batch.multimesh.instance_count = pieces.size()
-	for i in pieces.size(): batch.multimesh.set_instance_transform(i,pieces[i])
-	batch.material_override = wood
-	add_child(batch)
+					box("Bridge piling",p+right*side*1.3-Vector3.UP*depth*.5,Vector3(.3,depth,.3),Basis.IDENTITY,false)
+	art.finish(self)
 
-func box(label: String,p: Vector3,dimensions: Vector3,orientation: Basis,material: Material,collision: bool = true) -> void:
-	pieces.append(Transform3D(orientation.scaled_local(dimensions),p))
+func box(label: String,p: Vector3,dimensions: Vector3,orientation: Basis,collision: bool = true) -> void:
+	var profile: String={"Deck board":"BridgeBoard","Timber post":"BridgePost","Bridge piling":"Pile"}.get(label,"OakBeam")
+	var tint:=Color("957a5e") if profile=="OakBeam" else Color.WHITE
+	art.add(profile,Transform3D(orientation.scaled_local(dimensions),p),tint)
 	if collision:
 		var body := StaticBody3D.new()
 		body.name = label

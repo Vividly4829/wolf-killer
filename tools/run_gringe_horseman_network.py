@@ -10,10 +10,10 @@ import sys
 import time
 
 ROOT = Path(__file__).resolve().parents[1]
-BUNDLED = ROOT / "tools/Godot_v4.6.2-stable_win64_console.exe"
+BUNDLED = ROOT / "tools/Godot_v4.8-stable_win64_console.exe"
 ENGINE = os.environ.get("GODOT_BIN") or (str(BUNDLED) if BUNDLED.exists() else None) or shutil.which("godot") or shutil.which("godot4")
 if not ENGINE:
-    raise SystemExit("Install Godot 4.6.2 and set GODOT_BIN or add godot/godot4 to PATH.")
+    raise SystemExit("Install Godot 4.8 and set GODOT_BIN or add godot/godot4 to PATH.")
 
 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
     probe.bind(("127.0.0.1", 0))

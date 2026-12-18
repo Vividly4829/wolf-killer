@@ -137,29 +137,35 @@ static func _open_thresholds(grid: Dictionary) -> void:
 			grid.heights[index]=lerpf(3.85,3.03,clampf((-local.z-.65)/1.4,0,1))
 
 static func _add_access_floors(house: Node3D) -> void:
-	var timber := StandardMaterial3D.new()
-	timber.albedo_color=Color("766b58")
-	timber.roughness=.9
+	var timber:=preload("res://scripts/harbour_art.gd").material()
 	var openings: Array=data().portals.duplicate()
 	openings.append(data().upper_floor.entrance)
 	for portal: Dictionary in openings:
 		var floor := MeshInstance3D.new()
 		floor.name="GameDoorThreshold"
-		var box := BoxMesh.new()
-		box.size=Vector3(float(portal.extent[0])*2,.08,1.6)
-		floor.mesh=box
+		var size:=Vector3(float(portal.extent[0])*2,.08,1.6)
+		floor.mesh=preload("res://scripts/harbour_art.gd").mesh("OakBeam")
+		floor.scale=size
 		floor.position=Vector3(portal.center[0],float(portal.get("floor_height",3.85))-.04,portal.center[2])
 		floor.rotation.y=float(portal.yaw)
 		floor.material_override=timber
 		house.add_child(floor)
-		floor.create_trimesh_collision()
+		var body:=StaticBody3D.new()
+		var collision:=CollisionShape3D.new()
+		collision.shape=BoxShape3D.new()
+		collision.shape.size=size
+		body.transform=Transform3D(Basis(Vector3.UP,floor.rotation.y),floor.position)
+		body.add_child(collision)
+		house.add_child(body)
 	var west: Dictionary = data().portals[2]
 	var ramp := MeshInstance3D.new()
 	ramp.name="GameWestPorchApproach"
 	var builder := SurfaceTool.new()
 	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for tri: Array in [[Vector3(-.50,0,-.65),Vector3(.50,0,-.65),Vector3(.50,-.82,-2.05)],[Vector3(-.50,0,-.65),Vector3(.50,-.82,-2.05),Vector3(-.50,-.82,-2.05)]]:
-		for point: Vector3 in tri:builder.add_vertex(point)
+		for point: Vector3 in tri:
+			builder.set_color(Color("bda079").srgb_to_linear()); builder.set_uv(Vector2(.125,1))
+			builder.add_vertex(point)
 	builder.generate_normals()
 	ramp.mesh=builder.commit()
 	ramp.material_override=timber
@@ -176,6 +182,8 @@ static func _prepare(node: Node) -> void:
 			if not _timber:
 				_timber = ShaderMaterial.new()
 				_timber.shader = preload("res://assets/models/weatherboards.gdshader")
+				preload("res://scripts/harbour_art.gd").bind_maps(_timber,{"slate":"roof_slates_02","chalk":"white_planks_clean","deck":"brown_planks_05"})
+				_timber.set_shader_parameter("cabin_inverse",_cabin_transform().affine_inverse())
 			node.material_override = _timber
 			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 		if not str(node.name).contains("foliage"):

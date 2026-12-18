@@ -35,30 +35,18 @@ func build_raider() -> void:
 		pepperbox.position=Vector3(.17,1.24,.30); pepperbox.rotation.y=PI
 		model.add_child(pepperbox); pepperbox.visible=false
 		character.materials.skin.albedo_color=Color("bc2425")
-		var shirt:=character.mat("shirt",Color("ede4cf"))
-		character.panel(character.torso,Vector3(0,.50,-.177),Vector3(.115,.25,.025),shirt)
-		character.panel(character.torso,Vector3(0,.49,-.196),Vector3(.034,.21,.015),character.materials.dark)
-		for side in [-1,1]:
-			character.panel(character.torso,Vector3(side*.095,.46,-.185),Vector3(.085,.29,.03),character.materials.shadow)
-		var head: Node3D=character.joints.head
-		for side in [-1,1]:
-			character.segment(head,Vector3(side*.1,.12,0),Vector3(side*.16,.40,.02),.06,0,character.materials.dark)
-		# Fine woven checks, lapels and brass buttons distinguish the tweed suit.
-		for i in 9:
-			character.segment(character.torso,Vector3(-.23,.08+i*.055,-.15),Vector3(.23,.08+i*.055,-.15),.002,.002,character.materials.trim)
-		for i in 7:
-			character.segment(character.torso,Vector3(-.2+i*.065,.05,-.151),Vector3(-.2+i*.065,.55,-.151),.002,.002,character.materials.trim)
+		var art=preload("res://scripts/festival_art.gd")
+		art.attach(character.torso,"DevilWaistcoat")
+		art.attach(character.joints.head,"DevilHorns")
 	else:
 		preload("res://scripts/festival_art.gd").attach(character.torso,"Linen")
 		for side in [-1,1]:
 			var wing:=Node3D.new(); wing.position=Vector3(side*.20,1.35,-.12); model.add_child(wing); wings.append(wing)
 			preload("res://scripts/festival_art.gd").attach(wing,"FlightL" if side<0 else "FlightR")
-		var gold:=character.mat("gold",Color("ecbe54"))
-		for i in 24:
-			character.segment(model,Vector3(cos(i*TAU/24)*.23,2.08,sin(i*TAU/24)*.23),Vector3(cos((i+1)*TAU/24)*.23,2.08,sin((i+1)*TAU/24)*.23),.016,.016,gold)
-		var sword:=BoxMesh.new(); sword.size=Vector3(.07,.8,.025)
-		var blade:=MeshInstance3D.new(); blade.mesh=sword; blade.material_override=character.mat("steel",Color("c8dce1"))
-		character.joints.elbowR.add_child(blade); blade.position.y=-.70
+		var halo:=preload("res://scripts/festival_art.gd").attach(model,"Halo")
+		halo.position.y=2.08
+		var blade:=preload("res://scripts/festival_art.gd").attach(character.joints.elbowR,"AngelSword")
+		blade.position.y=-.28
 		preload("res://scripts/flyer_visuals.gd").batch_joints(model,"angel")
 func hear(origin: Vector3) -> void:
 	if species=="devil" and not alerted: return

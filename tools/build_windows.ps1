@@ -2,11 +2,11 @@ param([string]$Godot = $env:GODOT_BIN, [string]$OutputDirectory = 'build/windows
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 if (-not $Godot) {
-    $bundledEngine = Join-Path $PSScriptRoot 'Godot_v4.6.2-stable_win64_console.exe'
+    $bundledEngine = Join-Path $PSScriptRoot 'Godot_v4.8-stable_win64_console.exe'
     if (Test-Path -LiteralPath $bundledEngine) { $Godot = $bundledEngine }
     else {
         $installed = Get-Command godot, godot4 -ErrorAction SilentlyContinue | Select-Object -First 1
-        if (-not $installed) { throw 'Install Godot 4.6.2 and set GODOT_BIN or pass -Godot.' }
+        if (-not $installed) { throw 'Install Godot 4.8 and set GODOT_BIN or pass -Godot.' }
         $Godot = $installed.Source
     }
 }
@@ -19,7 +19,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Godot asset import failed.' }
 & $Godot --headless --path $projectRoot --script 'res://tools/bake_navigation_edges.gd' -- --check
 if ($LASTEXITCODE -ne 0) { throw 'Navigation cache verification failed. Regenerate it with tools/bake_navigation_edges.gd.' }
 & $Godot --headless --path $projectRoot --export-release 'Windows Desktop' $exePath
-if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exePath)) { throw 'Windows export failed. Install the Godot 4.6.2 export templates.' }
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $exePath)) { throw 'Windows export failed. Install the Godot 4.8 export templates.' }
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'GODOT-LICENSE.txt') -Destination (Join-Path $buildRoot 'GODOT-LICENSE.txt') -Force
 $creditsRoot = Join-Path $buildRoot 'asset-credits'
 New-Item -ItemType Directory -Force -Path $creditsRoot | Out-Null
@@ -52,8 +52,8 @@ $archivePath = Join-Path $releaseRoot 'WolfIsland-Windows-x64.zip'
 Compress-Archive -Path (Join-Path $buildRoot '*') -DestinationPath $archivePath -CompressionLevel Optimal -Force
 $sourceCommit = (& git -C $projectRoot rev-parse HEAD).Trim()
 $manifest = [ordered]@{
-    name = 'Wolf Island'; version = '0.3.0'; platform = 'Windows x86_64'
-    engine = 'Godot 4.6.2 stable'; source_commit = $sourceCommit
+    name = 'Wolf Island'; version = '0.4.0'; platform = 'Windows x86_64'
+    engine = 'Godot 4.8 stable'; source_commit = $sourceCommit
     built_utc = [DateTime]::UtcNow.ToString('o')
     archive = 'WolfIsland-Windows-x64.zip'
     archive_bytes = (Get-Item -LiteralPath $archivePath).Length

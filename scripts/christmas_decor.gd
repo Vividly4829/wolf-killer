@@ -46,69 +46,63 @@ func _warm_light(label: String, p: Vector3, reach: float) -> void:
 	_decor.add_child(lamp)
 
 func _make_meshes() -> void:
-	var pine := CylinderMesh.new()
-	pine.top_radius = 0
-	pine.bottom_radius = 1
-	pine.height = 1
-	pine.radial_segments = 9
-	var ball := SphereMesh.new()
-	ball.radius = 1
-	ball.height = 2
-	ball.radial_segments = 8
-	ball.rings = 3
-	var paint := StandardMaterial3D.new()
-	paint.vertex_color_use_as_albedo = true
-	paint.roughness = .72
-	_meshes = {BOX: BoxMesh.new(), CONE: pine, ORB: ball}
-	for mesh: PrimitiveMesh in _meshes.values():
-		mesh.material = paint
-	# Lit glass uses a bright centre without adding lights to each viewport.
-	var glass := ShaderMaterial.new()
-	glass.shader = preload("res://assets/environment/christmas_bulb.gdshader")
-	var bulb := ball.duplicate() as SphereMesh
-	bulb.material = glass
-	_meshes[BULB] = bulb
-	_meshes[STAR] = _paper_star()
+	var art=preload("res://scripts/harbour_art.gd")
+	for pair in [[BOX,"Trim"],[ORB,"Bauble"],[CONE,"Fir"],[BULB,"Bulb"],[STAR,"Star"],["Bow","Bow"],["Stocking","Stocking"],["Wire","Wire"]]:
+		_meshes[pair[0]]=art.mesh(pair[1])
+	_glass=ShaderMaterial.new()
+	_glass.shader=preload("res://assets/environment/christmas_bulb.gdshader")
 
-func _paper_star() -> ArrayMesh:
-	# Raised centres and alternating folded faces on both sides.
-	var tool := SurfaceTool.new()
-	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for side: int in [-1, 1]:
-		for i in 10:
-			tool.set_color(Color("ffcf54") if i % 2 else Color("ff8428"))
-			tool.add_vertex(Vector3(0, 0, .34 * side))
-			for j in [i, i + 1]:
-				var angle: float = TAU * j / 10.0
-				var radius := 1.0 if j % 2 == 0 else .46
-				tool.add_vertex(Vector3(sin(angle) * side, cos(angle), 0) * radius)
-	var paper := StandardMaterial3D.new()
-	paper.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	paper.vertex_color_use_as_albedo = true
-	tool.set_material(paper)
-	return tool.commit()
-
-# One draw per shape per area, independent of the number of bulbs or sprigs.
+var _glass: ShaderMaterial
+# Batch the five frequent shapes. Rarer textile details share a per-room
+# surface. All wire, folded-paper, fabric and fir geometry comes from Blender.
 func _batch(area: String) -> void:
 	var group := Node3D.new()
 	group.name = area
 	_decor.add_child(group)
+	var art=preload("res://scripts/harbour_art.gd")
+	var sewn:=SurfaceTool.new()
+	sewn.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var detail_count:=0
 	for key: String in _parts:
 		var pieces: Array = _parts[key]
+		if key in ["Stocking","Bow",STAR,BOX]:
+			var arrays: Array=_meshes[key].surface_get_arrays(0)
+			for part in pieces:
+				var pose: Transform3D=part[0]
+				var color: Color=part[1].srgb_to_linear()
+				var matrix:=pose.basis.inverse().transposed()
+				for i in arrays[Mesh.ARRAY_INDEX]:
+					sewn.set_color(arrays[Mesh.ARRAY_COLOR][i]*color)
+					sewn.set_uv(arrays[Mesh.ARRAY_TEX_UV][i])
+					sewn.set_normal((matrix*arrays[Mesh.ARRAY_NORMAL][i]).normalized())
+					sewn.add_vertex(pose*arrays[Mesh.ARRAY_VERTEX][i])
+				detail_count+=1
+			continue
 		var data := MultiMesh.new()
-		data.transform_format = MultiMesh.TRANSFORM_3D
-		data.use_colors = true
-		data.mesh = _meshes[key]
-		data.instance_count = pieces.size()
+		data.transform_format=MultiMesh.TRANSFORM_3D
+		data.use_colors=true
+		data.mesh=_meshes[key]
+		data.instance_count=pieces.size()
 		for i in pieces.size():
-			data.set_instance_transform(i, pieces[i][0])
-			data.set_instance_color(i, pieces[i][1])
-		var batch := MultiMeshInstance3D.new()
-		batch.name = key
-		batch.multimesh = data
-		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		batch.visibility_range_end = 40.0 if area.ends_with("Interior") else 105.0
+			data.set_instance_transform(i,pieces[i][0])
+			data.set_instance_color(i,pieces[i][1] if key==BULB else pieces[i][1].srgb_to_linear())
+		var batch:=MultiMeshInstance3D.new()
+		batch.name=key
+		batch.multimesh=data
+		batch.material_override=_glass if key==BULB else art.material()
+		batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		batch.visibility_range_end=40.0 if area.ends_with("Interior") else 105.0
 		group.add_child(batch)
+	if detail_count:
+		var accents:=MeshInstance3D.new()
+		sewn.index()
+		accents.mesh=sewn.commit()
+		accents.name="Embroidery"
+		accents.set_meta("stars",_parts.get(STAR,[]).size())
+		accents.material_override=art.material()
+		accents.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		accents.visibility_range_end=40.0 if area.ends_with("Interior") else 105.0
+		group.add_child(accents)
 	_parts.clear()
 
 func _part(shape: String, p: Vector3, size: Vector3, color: Color, basis := Basis.IDENTITY) -> void:
@@ -116,7 +110,7 @@ func _part(shape: String, p: Vector3, size: Vector3, color: Color, basis := Basi
 		_parts[shape] = []
 	_parts[shape].append([Transform3D(basis.scaled_local(size), p), color])
 
-func _link(a: Vector3, b: Vector3, width: float, color: Color, shape := BOX) -> void:
+func _link(a: Vector3, b: Vector3, width: float, color: Color, shape := "Wire") -> void:
 	var basis := Basis(Quaternion(Vector3.UP, (b - a).normalized()))
 	_part(shape, (a + b) * .5, Vector3(width, a.distance_to(b), width), color, basis)
 
@@ -129,21 +123,14 @@ func _pendant(top: Vector3, drop: float, radius: float, yaw: float) -> void:
 	_star(center, radius, yaw)
 
 func _bow(center: Vector3, size: float, yaw: float, color := RED) -> void:
-	var face := Basis(Vector3.UP, yaw)
-	for side: int in [-1, 1]:
-		var loop := face * Basis(Vector3.BACK, side * 1.83)
-		_part(CONE, center - loop.y * .43 * size, Vector3(.52, 1.12, .32) * size, color, loop)
-		var tail := face * Basis(Vector3.BACK, side * .43)
-		_part(BOX, center - tail.y * .68 * size, Vector3(.4, 1.35, .13) * size, color, tail)
-	_part(ORB, center + face.z * size * .12, Vector3(.36, .38, .32) * size, color, face)
-	_part(ORB, center + face.z * size * .4, Vector3.ONE * size * .15, GOLD)
+	_part("Bow",center,Vector3.ONE*size,color,Basis(Vector3.UP,yaw))
 
 func _wreath(center: Vector3, radius: float, yaw: float) -> void:
 	var face := Basis(Vector3.UP, yaw)
 	for i in 32:
 		var frame := face * Basis(Vector3.BACK, TAU * i / 32.0)
 		var p := center + frame.x * radius * .76
-		_part(ORB, p, Vector3(.20, .23, .14) * radius, PINE[i % 4], frame)
+		_part(CONE, p, Vector3(.23, .36, .19) * radius, PINE[i % 4], frame)
 		var tip := p + (frame.y * .34 + frame.x * (.29 if i % 2 else -.25)) * radius
 		_link(p, tip, radius * .14, PINE[(i + 1) % 4], CONE)
 		if i % 2 == 0:
@@ -171,7 +158,7 @@ func _garland(a: Vector3, b: Vector3, sag: float, r: float, yaw: float) -> void:
 	for i in count + 1:
 		var u := float(i) / count
 		var p := a.lerp(b, u) + Vector3.DOWN * (4 * sag * u * (1 - u))
-		_part(ORB, p, Vector3(1.38, .94, .82) * r, PINE[i % 4], face)
+		_part(CONE, p, Vector3(1.45, 1.39, 1.02) * r, PINE[i % 4], face)
 		var tip := p + face * Vector3(1.45, 1.2 if i % 2 else -1.28, .31) * r
 		_link(p, tip, .79 * r, PINE[(i + 1) % 4], CONE)
 		var front := p + face.z * (.83 * r)
@@ -217,10 +204,7 @@ func _tree(base: Vector3, height: float, yaw: float) -> void:
 func _stocking(top: Vector3, yaw: float, wool: Color) -> void:
 	var face := Basis(Vector3.UP, yaw)
 	_link(top, top + Vector3.UP * .085, .014, GOLD)
-	_part(BOX, top - Vector3.UP * .11, Vector3(.14, .22, .066), wool, face)
-	_part(ORB, top + face * Vector3(.039, -.222, 0), Vector3(.123, .073, .046), wool, face)
-	_part(ORB, top + face * Vector3(.121, -.219, 0), Vector3(.055, .067, .048), CREAM, face)
-	_part(BOX, top, Vector3(.18, .079, .088), CREAM, face)
+	_part("Stocking",top,Vector3.ONE,wool,face)
 	_star(top + face * Vector3(0, -.108, .036), .046, yaw)
 
 func _house_outside() -> void:

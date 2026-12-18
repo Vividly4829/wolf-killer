@@ -1,15 +1,32 @@
 extends RefCounted
 ## The original scenery exporter sampled individual faces from dense leaves.
-## Rebuild only those tiny disconnected visual fragments into complete leaves;
-## trunks, larger connected objects, source files and collision meshes remain.
+## Rebuild sampled leaf fragments and replace small bare red twig clumps with
+## photographed shrubs. Trunks, source files and collision meshes remain.
 static var cache: Dictionary = {}
 static var material: ShaderMaterial
+static var shrub_mesh: Mesh
 
 static func attach(instance: MeshInstance3D,key: String) -> void:
 	if not cache.has(key): cache[key]=rebuild(instance.mesh)
 	var result: Dictionary=cache[key]
 	if result.count==0: return
 	instance.mesh=result.body
+	if not result.shrubs.is_empty():
+		if shrub_mesh==null:
+			var library: Node3D=(load("res://assets/foliage/shrub-library.glb") as PackedScene).instantiate()
+			shrub_mesh=library.get_node("Vaccinium").mesh; library.free()
+		var bushes:=MultiMeshInstance3D.new();bushes.name="RepairedIslandShrubs"
+		bushes.set_meta("natural_leaf_details",true)
+		bushes.multimesh=MultiMesh.new();bushes.multimesh.transform_format=MultiMesh.TRANSFORM_3D
+		bushes.multimesh.mesh=shrub_mesh;bushes.multimesh.instance_count=result.shrubs.size()
+		for index in result.shrubs.size():
+			var shrub: Dictionary=result.shrubs[index]
+			var scale:=Vector3(clampf(shrub.height*.65,.65,1.2),clampf(shrub.height*.55,.7,1.25),clampf(shrub.height*.65,.65,1.2))
+			var pose:=Transform3D(Basis(Vector3.UP,index*2.39996).scaled(scale),shrub.base+Vector3.UP*.2*scale.y)
+			bushes.multimesh.set_instance_transform(index,pose)
+		bushes.material_override=preload("res://scripts/natural_forest.gd").make_material()
+		bushes.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		instance.add_child(bushes)
 	if result.leaves==null: return
 	var leaves:=MeshInstance3D.new()
 	leaves.name="NaturalFoliage"
@@ -77,6 +94,7 @@ static func rebuild(source: ArrayMesh) -> Dictionary:
 	var generated:=0
 	var twigs:=twig_grid(source)
 	var occupied: Dictionary={}
+	var shrubs: Array[Dictionary]=[]
 	for surface in source.get_surface_count():
 		var arrays:=source.surface_get_arrays(surface)
 		var points: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
@@ -105,8 +123,9 @@ static func rebuild(source: ArrayMesh) -> Dictionary:
 			var sample: int=indices[int(group[0])*3]
 			var color: Color=colors[sample] if sample<colors.size() else Color.WHITE
 			var leaf_color:=color.g>color.r*.78 and color.g>color.b*1.16 and color.b<.5
+			var red_stem:=color.r>.10 and color.g<color.r*.32 and color.b<color.r*.40
 			var vertices: Dictionary={}
-			if group.size()<=4 and leaf_color:
+			if (group.size()<=4 and leaf_color) or red_stem:
 				for triangle: int in group:
 					for corner in 3: vertices[points[indices[triangle*3+corner]]]=true
 			var leaf:=not vertices.is_empty()
@@ -114,6 +133,18 @@ static func rebuild(source: ArrayMesh) -> Dictionary:
 			var lo:=Vector3.INF; var hi:=-Vector3.INF
 			for p: Vector3 in vertices:
 				center+=p; lo=lo.min(p); hi=hi.max(p)
+			if red_stem and hi.y-lo.y>.45 and hi.y-lo.y<3.2 and hi.x-lo.x<1.8 and hi.z-lo.z<1.8:
+				var base:=Vector3.ZERO;var roots:=0
+				for p: Vector3 in vertices:
+					if p.y<lo.y+.045:base+=p;roots+=1
+				base/=maxi(roots,1);base.y=lo.y
+				var merged:=false
+				for shrub: Dictionary in shrubs:
+					if Vector3(shrub.base).distance_squared_to(base)<.20:
+						shrub.height=maxf(shrub.height,hi.y-lo.y);merged=true;break
+				if not merged:shrubs.append({"base":base,"height":hi.y-lo.y})
+				count+=1;continue
+			leaf=leaf and leaf_color
 			if leaf:
 				center/=vertices.size()
 				var extent:=hi-lo
@@ -155,4 +186,4 @@ static func rebuild(source: ArrayMesh) -> Dictionary:
 			arrays[Mesh.ARRAY_INDEX]=kept
 			body.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 			body.surface_set_material(body.get_surface_count()-1,source.surface_get_material(surface))
-	return {"body":body if count>0 else source,"leaves":foliage.commit() if generated>0 else null,"count":count,"generated":generated}
+	return {"body":body if count>0 else source,"leaves":foliage.commit() if generated>0 and shrubs.is_empty() else null,"count":count,"generated":generated,"shrubs":shrubs}

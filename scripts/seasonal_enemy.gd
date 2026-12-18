@@ -16,6 +16,7 @@ var flight_aim:=Vector3.ZERO
 var retreat_goal:=Vector3.ZERO
 var landing_goal:=Vector3.INF
 var melee_target: Node3D
+var combo_index:=0
 var flight_nav:=preload("res://scripts/flight_navigation.gd").new()
 func _ready() -> void:
 	super._ready()
@@ -98,13 +99,15 @@ func walk(delta: float) -> void:
 	if planted:
 		attack_windup=maxf(0,attack_windup-delta)
 		if attack_windup<=0:
-			if valid_hunter(target) and distance<reach and visible_to(target.position): strike(target,28 if species=="troll" else 15 if species=="sinterklaas" else 10 if species=="zombie" else 8)
-			cooldown=2.8 if species=="troll" else 1.8
+			if target==melee_target and valid_hunter(target) and distance<reach and visible_to(target.position):
+				strike(target,{"troll":34,"sinterklaas":18,"zombie":13,"piet":9}.get(species,8))
+			combo_index+=1
+			cooldown={"troll":2.35,"sinterklaas":.52 if combo_index%2 else 2.1,"zombie":1.45,"piet":.34 if combo_index%3 else 2.3}.get(species,1.8)
 	elif cooldown<=0 and warning<=0 and distance<reach and visible_to(target.position):
-		attack_windup=.85 if species=="troll" else .50
+		attack_windup={"troll":.85,"sinterklaas":.56,"zombie":.66,"piet":.32}.get(species,.5)
 		melee_target=target; cooldown=attack_windup; planted=true
 	if not planted and warning<=0 and distance>reach*.70:
-		update_ground_path(target.position,delta); move_ground_path(float(SPEEDS[species]),delta)
+		update_ground_path(intercept_goal(target.position),delta); move_ground_path(float(SPEEDS[species])*(1.54 if species=="zombie" and distance<4 else 1.0),delta)
 	else: clear_ground_path()
 	var offset: Vector3=target.position-position
 	rotation.y=lerp_angle(rotation.y,atan2(offset.x,offset.z),minf(1,delta*4))

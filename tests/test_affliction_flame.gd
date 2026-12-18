@@ -15,7 +15,7 @@ func run() -> void:
 	root.add_child(game); game.start_free_play(); game.set_process(false); game.player.set_physics_process(false); game.campaign.set_process(false)
 	AudioServer.set_bus_mute(0,true); root.mode=Window.MODE_WINDOWED; root.size=Vector2i(1280,720)
 	game.level=5; game.affliction.infect(); game.affliction._process(0)
-	check(game.player.supernatural_speed==1.5 and game.affliction.blur_amount()>0 and game.maximum_health()==100,"infection immediately gives speed and temporary blur")
+	check(is_equal_approx(game.player.supernatural_speed,1.35) and game.affliction.blur_amount()>0 and game.maximum_health()==100,"infection immediately gives 35% speed and temporary blur")
 	game.level=10; check(game.maximum_health()==100,"next werewolf round must be survived before health unlock")
 	game.level=11; check(game.maximum_health()==200,"health permanently doubles after next werewolf round")
 	game.level=12; check(game.maximum_health()==200 and game.affliction.transformed(),"health and transformation persist on ordinary rounds")
@@ -40,7 +40,7 @@ func run() -> void:
 	game.player.position=Vector3(140,80,146); game.player.yaw=0; game.player.pitch=0; game.player._update_rotation()
 	game.current_slot=game.progress.owned.find(35); game.current_weapon=35; game.player.set_weapon(35)
 	var spec: Dictionary=game.WeaponCatalog.weapon(35)
-	check(spec.flame and spec.automatic and spec.range==10 and spec.price==850 and spec.reload==5,"flamethrower has bounded range, continuous fuel and balanced price")
+	check(spec.flame and spec.automatic and spec.range==10 and spec.price==1275 and spec.reload==5 and spec.magazine==8 and spec.reserve==25,"flamethrower retains ten-metre range, 1275-credit price and eight-pulse tank with 25 reserve")
 	await physics_frame; await physics_frame
 	var excluded: Array[RID] = []
 	var origin:=Vector3(140,80.6,146); var direction:=Vector3.FORWARD
@@ -55,14 +55,14 @@ func run() -> void:
 	check(deer.health==before,"solid wall blocks flame damage")
 	wall.queue_free()
 	game.set_mode("playing"); game.fire_cooldown=0; game.reload_left=0; game.player.is_sprinting=false
-	game.ammo[35]=25; game.player._fire_trigger_down=true
+	game.ammo[35]=int(spec.magazine); game.player._fire_trigger_down=true
 	game.player._physics_process(0)
-	check(game.ammo[35]==24,"held keyboard trigger consumes a fuel pulse")
+	check(game.ammo[35]==7,"held keyboard trigger consumes a fuel pulse")
 	game.fire_cooldown=0; game.player._physics_process(0)
-	check(game.ammo[35]==23,"held keyboard trigger continues the flame stream")
+	check(game.ammo[35]==6,"held keyboard trigger continues the flame stream")
 	game.player._fire_trigger_down=false
 	game.player._physics_process(0)
-	check(game.ammo[35]==23,"releasing trigger stops fuel use")
+	check(game.ammo[35]==6,"releasing trigger stops fuel use")
 	game.affliction.psychedelic=true; game.affliction._process(0); game.hud._process(0)
 	await capture("effects")
 	game.coop.flame_effect(game.player.weapon.to_global(game.player.weapon.muzzle_position),origin+Vector3.FORWARD*8)

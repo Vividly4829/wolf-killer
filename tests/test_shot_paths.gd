@@ -1,11 +1,13 @@
 extends SceneTree
 var failures := 0
 var game
+const RANGE_ORIGIN:=Vector3(140,80,140)
 func _initialize() -> void: call_deferred("run")
 func check(ok: bool,label: String) -> void:
 	print("PASS " if ok else "FAIL ",label)
 	if not ok: failures += 1
 func fire(index: int) -> void:
+	game.current_slot=game.progress.owned.find(index)
 	game.current_weapon=index
 	game.player.set_weapon(index)
 	game.ammo[index]=int(game.WEAPONS[index].magazine)
@@ -32,6 +34,7 @@ func capture(label: String) -> void:
 func run() -> void:
 	game=preload("res://scripts/main.gd").new()
 	game.progress.save_path="user://shot_paths_%d.cfg"%OS.get_process_id()
+	game.progress.transient=true
 	root.add_child(game)
 	game.start_free_play()
 	game.set_process(false); game.player.set_physics_process(false)
@@ -52,15 +55,21 @@ func run() -> void:
 	var sprint_key:=InputEventKey.new(); sprint_key.physical_keycode=KEY_SHIFT; sprint_key.pressed=true
 	Input.parse_input_event(sprint_key); Input.flush_buffered_events()
 	for tick in 60: game.player._physics_process(1.0/60)
-	check(absf(game.player._actual_speed-5.4)<.2 and game.player.is_sprinting,"actual sprint movement reaches the increased speed")
+	check(absf(game.player._actual_speed-6.075)<.2 and game.player.is_sprinting,"actual sprint movement reaches the existing 6.075 metre-per-second speed")
 	move_key.pressed=false; sprint_key.pressed=false
 	Input.parse_input_event(move_key.duplicate()); Input.parse_input_event(sprint_key.duplicate()); Input.flush_buffered_events()
-	game.player.reset_at(Vector3(0,80,0))
+	# Cabin firing exclusion is horizontal, even above its roof. The old range
+	# fixture at the origin was inside it and never actually fired.
+	check(not game.world.firing_allowed(Vector3(0,80,0)),"old range position lies inside the cabin weapons-down footprint")
+	game.player.reset_at(RANGE_ORIGIN)
+	check(game.world.firing_allowed(game.player.position),"trajectory fixture is outside every weapons-down area")
 	game.player.yaw=0; game.player.pitch=0; game.player._update_rotation()
 	await physics_frame
 	fire(0)
 	var review=game.shot_review
 	check(review.reports.is_empty() and review.trajectories.size()==1,"firearm miss still records a trajectory")
+	if review.trajectories.is_empty():
+		game.queue_free(); await process_frame; quit(1); return
 	var path: Dictionary=review.trajectories.back()
 	check(absf(path.travelled-100)<.01 and path.drop>1.4 and path.drop<1.7 and path.curved,"firearm reports exact range limit and its actual gravity arc")
 	check(path.complete and "RANGE LIMIT" in review.caption,"miss says why the shot ended")
@@ -110,7 +119,7 @@ func run() -> void:
 	var shape:=CollisionShape3D.new()
 	var box:=BoxShape3D.new(); box.size=Vector3(30,30,.2)
 	shape.shape=box; wall.add_child(shape); game.add_child(wall)
-	wall.position=Vector3(0,80,-10)
+	wall.position=RANGE_ORIGIN+Vector3(0,0,-10)
 	await physics_frame; await physics_frame
 	game.player.pitch=0; game.player._update_rotation()
 	fire(0)
@@ -121,7 +130,7 @@ func run() -> void:
 	await finish_bolt()
 	path=review.trajectories.back()
 	check(path.travelled>9 and path.travelled<12 and path.drop>.3,"thrown weapon reports real arc to wall, not maximum range")
-	check(absf(path.points[-1].z+9.9)<.01,"projectile's last path point is its collision point")
+	check(absf(path.points[-1].z-(wall.position.z+.1))<.01,"projectile's last path point is its collision point")
 	# Preserve bone X-ray and damage alongside the flight diagram.
 	var hit:=preload("res://scripts/human_xray.gd").trace(Vector3(-.06,1.2,.3),Vector3.FORWARD,20)
 	hit.weapon=path.weapon; hit.distance=path.distance; hit.base_damage=20; hit.range_factor=1
@@ -133,11 +142,20 @@ func run() -> void:
 	var key:=InputEventKey.new(); key.physical_keycode=KEY_X; key.pressed=true
 	Input.parse_input_event(key); Input.flush_buffered_events()
 	check(review.displayed().serial==older,"X selects the previous shot rather than reopening the same one")
-	Input.parse_input_event(key.duplicate()); Input.flush_buffered_events()
+	key.pressed=false; Input.parse_input_event(key.duplicate()); Input.flush_buffered_events()
+	# Age the first tap using the wall-clock window used by the input handler.
+	# A simulated render timer can expire the panel during slow headless startup.
+	review.last_x_press=Time.get_ticks_msec()-review.DOUBLE_TAP_MS-1
+	key.pressed=true; Input.parse_input_event(key.duplicate()); Input.flush_buffered_events()
 	check(review.selected==2,"pressing X again continues backward through history")
 	await capture("history")
 	for i in review.history.size()-2: review.cycle_review()
 	check(review.displayed().serial==current,"history wraps back to the latest shot")
+	key.pressed=false; Input.parse_input_event(key.duplicate()); Input.flush_buffered_events()
+	review.last_x_press=Time.get_ticks_msec()
+	key.pressed=true; Input.parse_input_event(key.duplicate()); Input.flush_buffered_events()
+	check(review.dismissed and review.remaining==0,"a rapid second X tap dismisses the review without deleting history")
+	key.pressed=false; Input.parse_input_event(key.duplicate()); Input.flush_buffered_events()
 	var saved_damage: float=review.reports[0].damage
 	hit.damage=9999
 	check(review.reports[0].damage==saved_damage,"history owns a copy of its damage report")
@@ -170,7 +188,7 @@ func run() -> void:
 	game.free_play=true; game.reload_weapon()
 	check(game.ammo[20]==1 and game.reserve_ammo[20]==0,"free play R restocks one practice spear for continued testing")
 	for i in 40: review.begin_shot()
-	check(review.history.size()==32,"history retains a bounded 32 shots")
+	check(review.history.size()==3,"history retains the bounded three most recent shots")
 	review.remaining=0; review.selected=20; review.cycle_review()
 	check(review.selected==0 and review.remaining>0,"X reopens the latest shot after the panel expires")
 	review.reset_history()

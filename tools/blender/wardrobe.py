@@ -59,10 +59,13 @@ for side in [-1,1]:
     # Straps over the deltoids; twin seams and leather length adjusters.
     strand=[(.173,.095,-.122),(.178,.214,-.103),(.176,.32,-.127),(.175,.445,-.139),
             (.17,.552,-.122),(.164,.61,-.084),(.159,.638,-.015),(.158,.62,.086),(.144,.546,.185)]
-    for strip in range(-3,4):
-        dx=strip*.0085
-        bag.pipe([(side*(px+dx),h,z+dx*.55) for px,h,z in strand],
-                 .006 if abs(strip)<3 else .005,edge if abs(strip)==2 else hide,4,6)
+    strap_rows=[]
+    for px,h,z in strand:
+        x=side*px
+        strap_rows.append([bag.point(pt,tuple(int(hide[k:k+2],16)/255 for k in (0,2,4))+(1,),4) for pt in [(x-.027,h,z-.004),(x+.027,h,z-.004),(x+.027,h,z+.004),(x-.027,h,z+.004)]])
+    bag.skin(strap_rows)
+    for edge_side in [-1,1]:
+        bag.pipe([(side*px+edge_side*.022,h,z-.005) for px,h,z in strand],.0014,edge,4,4)
     for h,z in [(.255,-.125),(.457,-.147)]:
         bag.pipe([(side*.146,h,z-.022),(side*.207,h,z+.012),(side*.207,h+.035,z+.012),
             (side*.146,h+.035,z-.022),(side*.146,h,z-.022)],.005,'8a7a55',3,7)

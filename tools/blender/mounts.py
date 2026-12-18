@@ -19,6 +19,15 @@ def equine(reindeer=False):
     # Fine crest strands follow the neck; no floating spikes or emitter nodes.
     for i in range(24):
         t=i/24;s.pipe([(0,.09+t*.57,-.18+t*.28),(.015,.04+t*.57,-.26+t*.28),(.014,-.08+t*.57,-.25+t*.28)],[.019,.021,.002],'252124' if not reindeer else 'ad9c82',n=5)
+    if reindeer:
+        # A pale throat bib with long hanging guard hairs under the chin.
+        for i in range(240):
+            a=i*2.39996; t=(i%29)/29
+            x=.21*math.sin(a)*(1-.26*t)
+            z=.24*math.cos(a)*(1-.17*t)+.34*t
+            y=.14+.48*t
+            leaf(s,(x,y,z),(x*1.19,y-.13-.05*math.sin(i),z+.036),.016,
+                 ['e5dcc2','aea08a','cbbc9f'][i%3],.004,n=4,normal=(math.sin(a),0,math.cos(a)))
     finish(s,'CrestAndNeck',neck)
     head=empty('Head',(0,.63,.36),neck);s=Sculpt()
     hull(s,[(-.17,.06,.10,0),(-.08,.18,.26,0),(.11,.19,.24,-.035),(.36,.15,.16,-.15),(.56,.14,.10,-.23),(.66,.11,.075,-.24)],coat,28,250,.015)
@@ -26,6 +35,11 @@ def equine(reindeer=False):
     for side in [-1,1]:
         s.ball((side*.10,-.195,.68),(.033,.021,.018),'15191b',n=12,m=7)
         s.pipe([(side*.13,-.30,.61),(side*.11,-.33,.49),(side*.12,-.25,.22)],.005,'1a1c20',n=6)
+    for side in [-1,1]:
+        s.ball((side*.084,-.221,.717),(.032,.026,.015),'191917',n=12,m=6)
+        s.pipe([(side*.124,-.29,.652),(side*.145,-.28,.51),(side*.137,-.226,.37)],[.005,.008,.002],'2b231b',n=6)
+        for i in range(8):
+            s.pipe([(side*.142,-.231+i*.005,.52+i*.011),(side*.202,-.262+i*.007,.57+i*.011)],[.0016,.0002],'cfcabc',n=4)
     eyes(s,.167,.055,.15,.027,'9a311c' if not reindeer else '513722')
     if reindeer:
         for side in [-1,1]:
@@ -94,8 +108,8 @@ def crow():
     hull(s,[(.40,.056,.04,.425),(.49,.05,.028,.412),(.61,.012,.008,.385)],'313840',18)
     s.pipe([(-.035,.407,.46),(0,.388,.60),(.035,.407,.46)],.003,'090d10',n=5)
     for side in [-1,1]:
-        s.ball((side*.098,.50,.355),(.022,.022,.016),'a82e31',n=14,m=8)
-        s.ball((side*.107,.503,.366),(.008,.01,.005),'f8bc9c',n=10,m=6)
+        s.ball((side*.098,.50,.355),(.022,.022,.016),'111821',n=14,m=8)
+        s.ball((side*.107,.503,.366),(.008,.01,.005),'bed4da',n=10,m=6)
         s.pipe([(side*.064,.20,-.08),(side*.065,.085,.015)],[.014,.012],'363238',n=9)
         for toe in [-1,0,1]:s.pipe([(side*.065,.085,.015),(side*.065+toe*.033,.05,.085),(side*.065+toe*.038,.045,.125)],[.01,.008,.001],'494249',n=7)
     for i in range(9):feather(s,((i-4)*.027,.31,-.23),.36,.025,'26303d' if i%2 else '1b2530',(i-4)*.06)
@@ -103,6 +117,13 @@ def crow():
         for row in range(6):
             a=(row+1)*.18
             for i in range(6):feather(s,(side*.17*math.sin(a),.31+.17*math.cos(a),.16-i*.07),.08,.021,'26323e' if row%2 else '1b2733',side*.05,(side*math.sin(a),math.cos(a),0))
+    for side in [-1,1]:
+        # Raised orbital rim, nares, throat hackles and scapular coverts.
+        s.ball((side*.042,.429,.485),(.008,.005,.016),'090b0e',n=9,m=5)
+        for i in range(28):
+            a=i*.41
+            x=side*(.02+.078*abs(math.sin(a)))
+            leaf(s,(x,.42,.37-.025*math.cos(a)),(x*1.26,.29-.04*math.cos(a),.304),.014,'16212b',.003,n=5,normal=(0,0,1))
     finish(s,'CrowAnatomy',body)
     for side,letter in [(-1,'L'),(1,'R')]:
         wing=empty('Wing_'+letter,(side*.13,.36,-.035),body);s=Sculpt()
@@ -113,6 +134,13 @@ def crow():
         tip=empty('WingTip_'+letter,(side*.36,-.005,-.02),wing);s=Sculpt()
         for i in range(9):
             leaf(s,(side*i*.018,0,i*.015),(side*(.24+i*.026),-.012,-.27+i*.058),.034,'2b3846' if i%2 else '1c2836',.004,n=9,normal=(0,1,0))
+            start=(side*i*.018,0,i*.015)
+            end=(side*(.24+i*.026),-.012,-.27+i*.058)
+            s.pipe([Vector(start)+Vector((0,.004,0)),Vector(end)+Vector((0,.003,0))],[.0026,.0005],'44505b',n=4)
+        for j in range(2):
+            for i in range(12):
+                u=i/11
+                leaf(s,(side*.03,.011,.12*u),(side*(.145+.093*j+.14*u),.006+j*.006,-.16+.34*u),.024,'263547' if j else '344458',.003,n=5,normal=(0,1,0))
         finish(s,'PrimaryFeathers_'+letter,tip)
     write('crow_detailed')
 
@@ -134,7 +162,16 @@ def werewolf():
         s.pipe([(side*.11,.15,.28),(side*.22,.18,.16)],[.035,.029],'342d3c',n=9)
         for i in range(8):
             z=.12+i*.05;s.pipe([(side*.12,-.15,z),(side*.12,-.20-(.045 if i==5 else 0),z+.004)],[.014,.001],'e4d5bb',n=8)
-    eyes(s,.181,.105,.25,.044,'e44a54');finish(s,'BeastFace',head)
+        # Layered cheek ruff, tapered whiskers and an arched supraorbital ridge.
+        for i in range(92):
+            u=(i%13)/13; v=i//13/7
+            x=side*(.193+.036*math.sin(u*math.pi))
+            y=.144-u*.25;z=.165-v*.22
+            leaf(s,(x*.87,y,z),(x*1.29,y-.073-u*.047,z-.135),.021,['38343a','716866','50474a'][i%3],.008,n=5,normal=(side,.18,0))
+        for i in range(12):
+            s.pipe([(side*.117,-.082+i*.004,.35+i*.011),(side*.212,-.109+i*.004,.37+i*.012),(side*.244,-.142+i*.005,.40+i*.011)],[.002,.001,.0002],'c9c0ab',n=4)
+        s.pipe([(side*.085,.135,.265),(side*.158,.167,.215),(side*.207,.137,.146)],[.018,.043,.012],'635952',n=10)
+    eyes(s,.181,.105,.25,.035,'b18137');finish(s,'BeastFace',head)
     for side,letter in [(-1,'L'),(1,'R')]:ear(head,'Ear_'+letter,(side*.17,.19,-.02),.30,.095,coat,'765d68',side*.06)
     jaw=empty('Jaw',(0,-.18,.18),head);s=Sculpt()
     hull(s,[(-.03,.09,.035,-.01),(.10,.15,.055,-.03),(.26,.13,.04,-.025),(.42,.09,.025,-.02)],pale,24)
@@ -150,4 +187,4 @@ def werewolf():
     finish(s,'BeastTail',tail);write('werewolf_detailed')
 
 if __name__=='__main__':
-    equine();equine(True);crow();werewolf()
+    equine(True);crow();werewolf()

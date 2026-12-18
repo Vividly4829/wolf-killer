@@ -6,8 +6,14 @@ func run() -> void:
 	var rider=boss.model.get_child(0); rider.set_process(false)
 	check(rider.horse_legs.size()==4 and rider.horse.joints.has("LowerLeg_LF"),"horse has four complete articulated legs and separate lower joints")
 	check(rider.joints.head.get_child_count()==0,"mounted boss remains headless")
-	rider.horse.update_motion(7,0); rider.horse.update_motion(7,.1)
-	check(absf(rider.horse.joints.UpperLeg_LF.rotation.x)>.1 and absf(rider.horse.joints.LowerLeg_LF.rotation.x)>.1,"horse gallop bends upper and lower leg independently")
+	var horse_skins: Array=rider.horse.find_children("*","MeshInstance3D",true,false)
+	check(horse_skins.size()==1 and horse_skins[0].skin!=null and rider.horse.skeleton.get_bone_count()==25,"natural horse uses one compact GPU skin with twenty-five anatomy and hair bones")
+	rider.horse.update_motion(7,0); rider.horse.update_motion(7,.4)
+	check(rider.horse.skeleton.get_bone_pose_rotation(rider.horse.bones.UpperLeg_LF).get_angle()>.1 and rider.horse.skeleton.get_bone_pose_rotation(rider.horse.bones.LowerLeg_RF).get_angle()>.1,"horse gallop bends upper and lower leg independently")
+	var leg_pose: Quaternion=rider.horse.skeleton.get_bone_pose_rotation(rider.horse.bones.UpperLeg_LF)
+	boss.dead=true; rider.horse.update_motion(10,.9)
+	check(rider.horse.skeleton.get_bone_pose_rotation(rider.horse.bones.UpperLeg_LF).is_equal_approx(leg_pose),"dead mount freezes gait so ragdoll owns the skeleton")
+	boss.dead=false
 	var santa=preload("res://scripts/seasonal_enemy_model.gd").new(); santa.species="santa"; game.add_child(santa); santa.set_process(false)
 	check(santa.deer_models.size()==4 and santa.deer_legs.size()==16,"Santa keeps four reindeer and sixteen actual skeletal leg anchors")
 	var skin: Mesh

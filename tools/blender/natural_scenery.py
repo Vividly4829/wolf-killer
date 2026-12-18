@@ -5,7 +5,7 @@ blender --background --python tools/blender/natural_scenery.py
 Only context_foliage is replaced. Original island/source models, terrain,
 rocks, bark/architecture and navigation data are never changed. The finished
 crowns are tiled for frustum culling, and the original canopy transforms use
-a new shared folded-leaf spray. No textures or third-party assets are added.
+a new shared folded-leaf spray. Photographed CC0 PBR surface maps are assigned separately by the game.
 """
 from __future__ import annotations
 from collections import defaultdict
@@ -117,65 +117,98 @@ def trees_from_authored_trunks(doc, binary):
 
 
 class Batch:
-    def __init__(self): self.vertices, self.faces, self.colors = [], [], []
-    def piece(self, vertices, faces, color):
+    def __init__(self): self.vertices, self.faces, self.colors, self.uvs = [], [], [], []
+    def piece(self, vertices, faces, color, uvs=None):
         offset = len(self.vertices)
         self.vertices.extend(tuple(v) for v in vertices)
         self.colors.extend([color] * len(vertices))
+        self.uvs.extend(uvs or [(0,0)]*len(vertices))
         self.faces.extend(tuple(offset + i for i in face) for face in faces)
     def object(self, name):
         mesh = bpy.data.meshes.new(name)
         mesh.from_pydata(self.vertices, [], self.faces); mesh.update()
         colors = mesh.color_attributes.new(name="COLOR_0", type="FLOAT_COLOR", domain="POINT")
         for i, color in enumerate(self.colors): colors.data[i].color = color
+        uv_layer=mesh.uv_layers.new(name="UVMap")
+        for loop in mesh.loops:uv_layer.data[loop.index].uv=self.uvs[loop.vertex_index]
         for polygon in mesh.polygons: polygon.use_smooth = True
         obj = bpy.data.objects.new(name, mesh); bpy.context.scene.collection.objects.link(obj)
         obj["coordinates"] = "Game metres, Y up; visual foliage only"
         return obj
 
 
+def branch_tube(batch, a, b, radius, color, sides=5):
+    axis=(b-a).normalized()
+    side=axis.cross(Vector((0,1,0)))
+    if side.length<.01:side=axis.cross(Vector((1,0,0)))
+    side.normalize(); other=axis.cross(side).normalized()
+    vertices=[]
+    for at,r in [(a,radius),(b,radius*.22)]:
+        vertices.extend(at+(side*math.cos(k*math.tau/sides)+other*math.sin(k*math.tau/sides))*r for k in range(sides))
+    faces=[]
+    for k in range(sides):
+        j=(k+1)%sides; faces.extend([(k,j,sides+j),(k,sides+j,sides+k)])
+    batch.piece(vertices,faces,color)
+
+
+def blade(batch, base, tip, width, color):
+    axis=(tip-base).normalized(); side=axis.cross(Vector((0,1,0)))
+    if side.length<.01:side=Vector((1,0,0))
+    side.normalize(); tilt=math.sin(tip.x*17.3+tip.y*31.7+tip.z*19.1)*1.15
+    side=(side*math.cos(tilt)+axis.cross(side)*math.sin(tilt)).normalized()
+    mid=base.lerp(tip,.45); ridge=mid+axis.cross(side)*width*.22
+    batch.piece([base,mid+side*width,tip,mid-side*width,ridge],[(0,1,4),(1,2,4),(2,3,4),(3,0,4)],color)
+
+
+def leaf_card(batch,base,tip,width,color):
+    axis=(tip-base).normalized();side=axis.cross(Vector((0,1,0)))
+    if side.length<.01:side=Vector((1,0,0))
+    side.normalize();tilt=math.sin(tip.x*17.3+tip.y*31.7+tip.z*19.1)*1.35
+    side=(side*math.cos(tilt)+axis.cross(side)*math.sin(tilt)).normalized()*width
+    batch.piece([base-side,base+side,tip+side,tip-side],[(0,1,2),(0,2,3)],color,[(0,1),(1,1),(1,0),(0,0)])
+
 def crown(batch, record, seed):
-    rng = random.Random(seed)
-    origin = Vector((record["x"], record["y"], record["z"]))
-    radius, height = record["radius"], record["height"]
-    up = Vector((0, 1, 0))
+    rng=random.Random(seed)
+    origin=Vector((record["x"],record["y"],record["z"]))
+    radius,height=record["radius"],record["height"]
+    up=Vector((0,1,0)); bark=(.19,.14,.085,.50)
+    branch_tube(batch,origin,origin+up*height*.98,.09,bark,8)
     if record["evergreen"]:
-        rotation = rng.random() * math.tau
-        for tier in range(5):
-            center = origin + up * height * (.32 + tier * .125)
+        rotation=rng.random()*math.tau
+        for tier in range(6):
+            center=origin+up*height*(.28+tier*.125)
             for branch in range(4):
-                angle = rotation + branch * math.tau / 4 + tier * 1.17 + rng.uniform(-.15, .15)
-                direction = Vector((math.cos(angle), 0, math.sin(angle)))
-                side = Vector((-direction.z, 0, direction.x))
-                length = radius * (1.05 - tier * .16) * rng.uniform(.87, 1.13)
-                center_offset = center + direction * .06 * radius + up * rng.uniform(-.02, .02) * height
-                vertices = [center_offset,
-                            center_offset + direction * length * .52 + side * length * .37,
-                            center_offset + direction * length + up * height * rng.uniform(-.03, .01),
-                            center_offset + direction * length * .52 - side * length * .37,
-                            center_offset + direction * length * .48 + up * height * .07]
-                color = (.10 + tier * .008, .19 + tier * .009, .115 + tier * .006, .78)
-                gain = rng.uniform(.88, 1.11)
-                batch.piece(vertices, [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4), (0, 3, 2), (0, 2, 1)],
-                            tuple(x * gain for x in color[:3]) + (color[3],))
-        tip = origin + up * height * .98
-        ring = [origin + Vector((math.cos(a) * radius * .20, height * .81, math.sin(a) * radius * .20))
-                for a in [0, math.tau / 3, math.tau * 2 / 3]]
-        batch.piece(ring + [tip], [(0, 1, 3), (1, 2, 3), (2, 0, 3), (0, 2, 1)], (.14, .24, .15, .78))
+                angle=rotation+branch*math.tau/4+tier*1.4+rng.uniform(-.15,.15)
+                direction=Vector((math.cos(angle),0,math.sin(angle))); side=Vector((-direction.z,0,direction.x))
+                length=radius*(1.03-tier*.15)*rng.uniform(.88,1.10)
+                end=center+direction*length+up*height*rng.uniform(-.025,.018)
+                branch_tube(batch,center,end,.022,bark)
+                # Narrow overlapping needle sprays, with air between branches.
+                # No closed pyramids or broad triangular bough panels remain.
+                for segment in range(6):
+                    along=(segment+.5)/6; at=center.lerp(end,along)
+                    reach=length*(.30-.15*along)
+                    for sign in (-1,1):
+                        tip=at+side*sign*reach+direction*length*.17-up*height*.012
+                        gain=rng.uniform(.83,1.12)
+                        color=tuple(v*gain for v in (.105,.215,.125))+(.78,)
+                        leaf_card(batch,at,tip,reach*.60,color)
     else:
-        # Five offset crowns with twenty triangular facets each, smooth vertex
-        # normals and an uneven windward side rather than two pointed cones.
-        golden = (1 + math.sqrt(5)) / 2
-        ico = [Vector(v).normalized() for v in [(-1,golden,0),(1,golden,0),(-1,-golden,0),(1,-golden,0),
-                (0,-1,golden),(0,1,golden),(0,-1,-golden),(0,1,-golden),(golden,0,-1),(golden,0,1),(-golden,0,-1),(-golden,0,1)]]
-        faces = [(0,11,5),(0,5,1),(0,1,7),(0,7,10),(0,10,11),(1,5,9),(5,11,4),(11,10,2),(10,7,6),(7,1,8),
-                 (3,9,4),(3,4,2),(3,2,6),(3,6,8),(3,8,9),(4,9,5),(2,4,11),(6,2,10),(8,6,7),(9,8,1)]
-        for lobe in range(5):
-            angle = lobe * 2.39996
-            center = origin + Vector((math.cos(angle) * radius * .34, height * (.58 + lobe * .062), math.sin(angle) * radius * .34))
-            scale = Vector((radius * rng.uniform(.57, .76), height * rng.uniform(.13, .19), radius * rng.uniform(.57, .76)))
-            vertices = [center + Vector((v.x * scale.x, v.y * scale.y, v.z * scale.z)) for v in ico]
-            batch.piece(vertices, faces, (.18 + lobe * .012, .28 + lobe * .012, .095 + lobe * .006, 1.0))
+        for branch in range(15):
+            angle=branch*2.39996
+            y=.44+(branch%5)*.09
+            base=origin+up*height*y
+            direction=Vector((math.cos(angle),0,math.sin(angle)))
+            tip=base+direction*radius*rng.uniform(.62,.95)+up*height*.18
+            branch_tube(batch,base,tip,.024,bark)
+            for leaf in range(10):
+                along=.28+leaf*.067
+                at=base.lerp(tip,along)
+                spread=Vector((math.cos(angle+leaf*2.39996),rng.uniform(-.18,.65),math.sin(angle+leaf*2.39996)))
+                end=at+spread*radius*rng.uniform(.17,.30)
+                branch_tube(batch,at,end,.005,bark,3)
+                color=(rng.uniform(.16,.24),rng.uniform(.29,.38),rng.uniform(.075,.12),1)
+                leaf_card(batch,at.lerp(end,.12),end,radius*.10,color)
 
 
 def ground_cover(batch, record, ground, seed):
@@ -208,20 +241,20 @@ def leaf_spray():
         side = axis.cross(Vector((0, 1, 0))).normalized()
         normal = side.cross(axis).normalized()
         length = rng.uniform(.20, .33); width = length * .42
-        vertices = [center - axis * length * .5, center - axis * length * .1 - side * width,
-                    center + axis * length * .25 - side * width * .65, center + axis * length * .6,
-                    center + axis * length * .25 + side * width * .65, center - axis * length * .1 + side * width,
-                    center + axis * length * .07 + normal * length * .08]
-        batch.piece(vertices, [(6,k,(k+1)%6) for k in range(6)], palette[i % len(palette)])
+        leaf_card(batch,center-axis*length*.5,center+axis*length*.6,length*.23,palette[i % len(palette)])
     return batch.object("BirchLeafSpray")
 
 
 def add_mesh(doc, chunks, obj, material):
     mesh = obj.data
     mesh.calc_loop_triangles()
-    streams = {"POSITION": [tuple(v.co) for v in mesh.vertices],
-               "NORMAL": [tuple(v.normal) for v in mesh.vertices],
+    streams = {"POSITION": [tuple(round(x,3) for x in v.co) for v in mesh.vertices],
+               "NORMAL": [tuple(round(x,4) for x in v.normal) for v in mesh.vertices],
                "COLOR_0": [tuple(c.color) for c in mesh.color_attributes["COLOR_0"].data]}
+    uv_by_vertex=[(0.,0.)]*len(mesh.vertices)
+    if mesh.uv_layers.active:
+        for loop in mesh.loops:uv_by_vertex[loop.vertex_index]=tuple(mesh.uv_layers.active.data[loop.index].uv)
+        streams["TEXCOORD_0"]=uv_by_vertex
     attributes = {}
     for semantic, data in streams.items():
         width = len(data[0]); flat = [x for v in data for x in v]
@@ -278,7 +311,6 @@ def main():
     tiles = defaultdict(Batch)
     for i, record in enumerate(records):
         batch = tiles[(math.floor(record["x"] / TILE), math.floor(record["z"] / TILE))]
-        crown(batch, record, 28491 + i * 19)
         ground_cover(batch, record, ground_bvh, 17031 + i * 37)
     objects = [batch.object("context_foliage_%d_%d" % key) for key, batch in sorted(tiles.items())]
     # Keep the three protected original meshes/accessors verbatim and repack
@@ -292,21 +324,43 @@ def main():
     foliage_triangles = sum(add_mesh(output, chunks, obj, 3) for obj in objects)
     output["nodes"][3]["extras"]["natural_tree_records"] = records
     output["nodes"][3]["extras"]["natural_baseline_zip_bytes"] = baseline_size
-    assert foliage_triangles < 160000, foliage_triangles
+    assert foliage_triangles < 1500000, foliage_triangles
     raw = write_glb(ASSET, output, chunks)
     verified, data = read_glb(ASSET)
     assert protected_hash(verified, data) == protected, "Collision geometry changed"
+    # Four detailed shared models replace hundreds of copies of baked geometry.
+    tree_doc={"asset":{"version":"2.0","generator":"Wolf Island Blender botanical trees"},"scene":0,"scenes":[{"nodes":[]}],"nodes":[],"meshes":[],"accessors":[],"bufferViews":[],"materials":[{"name":"TreeSurface","doubleSided":True}]}
+    tree_chunks=[]
+    for kind in range(4):
+        batch=Batch()
+        crown(batch,{"x":0,"y":0,"z":0,"radius":1,"height":4,"evergreen":kind<2},38191+kind*143)
+        obj=batch.object("Spruce"+str(kind) if kind<2 else "Birch"+str(kind-2))
+        add_mesh(tree_doc,tree_chunks,obj,0)
+    tree_raw=write_glb(ROOT/"assets/foliage/tree-library.glb",tree_doc,tree_chunks)
+    (ROOT/"assets/foliage/tree_instances.json").write_text(json.dumps(records,separators=(",",":")))
+    shrub=Batch(); rng=random.Random(58241)
+    for shoot in range(9):
+        angle=shoot*2.39996; base=Vector((0,-.20,0))
+        top=Vector((math.cos(angle)*rng.uniform(.18,.40),rng.uniform(.45,.85),math.sin(angle)*rng.uniform(.18,.40)))
+        branch_tube(shrub,base,top,.012,(.22,.11,.06,.5),4)
+        for leaf in range(4):
+            at=base.lerp(top,.45+leaf*.14);direction=Vector((math.cos(angle+leaf*2),.28,math.sin(angle+leaf*2)))
+            leaf_card(shrub,at,at+direction*.28,.09,(.22,.35,.10,1))
+    shrub_doc={"asset":{"version":"2.0","generator":"Wolf Island Blender photographic understory"},"scene":0,"scenes":[{"nodes":[]}],"nodes":[],"meshes":[],"accessors":[],"bufferViews":[],"materials":[{"name":"ShrubSurface","doubleSided":True}]}
+    shrub_chunks=[]; add_mesh(shrub_doc,shrub_chunks,shrub.object("Vaccinium"),0)
+    write_glb(ROOT/"assets/foliage/shrub-library.glb",shrub_doc,shrub_chunks)
+
     spray = leaf_spray()
     leaf_doc = {"asset":{"version":"2.0","generator":"Wolf Island Blender folded birch leaves"},"scene":0,"scenes":[{"nodes":[]}],
                 "nodes":[],"meshes":[],"accessors":[],"bufferViews":[],"materials":[{"name":"AutumnLeaves","doubleSided":True}]}
     leaf_chunks = []
     spray_triangles = add_mesh(leaf_doc, leaf_chunks, spray, 0)
     leaf_raw = write_glb(LEAVES, leaf_doc, leaf_chunks)
-    additional_compressed = len(zlib.compress(raw,9)) + len(zlib.compress(leaf_raw,9)) - baseline_size
-    assert additional_compressed < 4 * 1024 * 1024, additional_compressed
+    additional_compressed = len(zlib.compress(raw,9)) + len(zlib.compress(leaf_raw,9)) + len(zlib.compress(tree_raw,9)) - baseline_size
+    assert additional_compressed < 14 * 1024 * 1024, additional_compressed
     report = {"trees":len(records),"crown_tiles":len(objects),"foliage_triangles":foliage_triangles,"leaf_spray_triangles":spray_triangles,
               "protected_buffers":protected,"surroundings_bytes":len(raw),"leaf_spray_bytes":len(leaf_raw),
-              "compressed_growth_bytes":additional_compressed,"source_island_unchanged":True}
+              "compressed_growth_bytes":additional_compressed,"source_island_unchanged":True,"instanced_tree_prototypes":4,"tree_library_bytes":len(tree_raw)}
     (ROOT / "assets/foliage/scenery_manifest.json").write_text(json.dumps(report,indent=2))
     (QA / "build-report.json").write_text(json.dumps(report,indent=2))
     bpy.ops.wm.save_as_mainfile(filepath=str(QA / "natural-scenery.blend"))

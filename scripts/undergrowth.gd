@@ -6,10 +6,10 @@ var material:=ShaderMaterial.new()
 func _ready() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 96021
-	var library:=preload("res://assets/models/brush.glb").instantiate()
+	var library: Node3D=(load("res://assets/foliage/shrub-library.glb") as PackedScene).instantiate()
 	var mesh: Mesh=library.get_node("Vaccinium").mesh
 	library.free()
-	material.shader=preload("res://assets/models/ground_brush.gdshader")
+	material=preload("res://scripts/natural_forest.gd").make_material()
 	var poses: Array[Transform3D] = []
 	var colors: Array[Color] = []
 	for attempt in 2400:

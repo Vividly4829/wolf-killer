@@ -103,8 +103,9 @@ func _process(delta: float) -> void:
 	character.airborne=jump_height>.06 and not is_climbing
 	character.climbing=is_climbing and health>0
 	character.set_motion(maxf(rendered_speed,_actual_speed) if health>0 else 0,is_crouching,true,mauling!=0)
-	character.position.x=lerpf(character.position.x,0,1-exp(-delta*16))
-	character.position.z=lerpf(character.position.z,0,1-exp(-delta*16))
+	character.rotation.y=lerp_angle(character.rotation.y,0,1-exp(-delta*24))
+	character.position.x=lerpf(character.position.x,0,1-exp(-delta*22))
+	character.position.z=lerpf(character.position.z,0,1-exp(-delta*22))
 	character.position.y=lerpf(character.position.y,0.0,1-exp(-delta*12))
 	area.position.y=0.0
 	area.scale.y=.75 if is_crouching else 1.0
@@ -151,6 +152,11 @@ func set_player_slot(slot: int) -> void:
 
 func set_network_pose(point: Vector3,heading: float) -> void:
 	# Root stays authoritative for hits; smooth only the visible model.
-	var old:=character.global_position
+	var old:=character.global_transform
 	position=point; rotation.y=heading
-	if health>0 and not fall and old.distance_to(character.global_position)<4: character.global_position=old
+	if health>0 and not fall:
+		if old.origin.distance_squared_to(point)<4.0:
+			character.global_transform=old
+		else:
+			character.position=Vector3.ZERO
+			character.rotation.y=0

@@ -30,6 +30,41 @@ var legs: Array[Node3D]=[]
 var limbs: Node
 var target: Node3D
 var cover_side := 1.0
+var flank_rank:=0
+var committed_swing:=0.0
+var swing_point:=Vector3.ZERO
+var swing_target: Node3D
+var swing_number:=0
+
+func intercept_goal(point: Vector3) -> Vector3:
+	var approach:=position-point
+	approach.y=0
+	if flank_rank==0 or approach.length_squared()<13 or approach.length_squared()>225:return point
+	var flank:=Vector3(-approach.z,0,approach.x).normalized()
+	return point+flank*flank_rank*minf(3.5,approach.length()*.38)
+
+func begin_swing() -> void:
+	swing_target=target
+	swing_point=target.position
+	committed_swing=.31 if species=="legionary" else (.59 if species=="armoured_polar_bear" else .43)
+	clear_ground_path()
+
+func finish_swing(delta: float) -> void:
+	committed_swing=maxf(0,committed_swing-delta)
+	if species=="legionary": model.get_child(0).set_motion(0,false,true,true)
+	elif model.has_meta("detailed_rig"): model.get_meta("detailed_rig").update_motion(0,phase,false,true)
+	if committed_swing>0:return
+	var shield:=species=="legionary"
+	var heavy:=species=="armoured_polar_bear"
+	var reach:=2.12 if shield else (2.75 if heavy else 2.45)
+	if combat_target_valid(swing_target) and position.distance_to(swing_target.position)<reach:
+		var direction: Vector3=swing_target.position-position
+		if direction.normalized().dot((swing_point-position).normalized())>(.72 if shield else .18):
+			strike(swing_target,26 if shield else (43 if heavy else 36))
+	swing_target=null
+	swing_number+=1
+	cooldown=(.47 if swing_number%2 else 1.65) if shield else (1.7 if heavy else (.53 if swing_number%2 else 1.9))
+
 var trail := 0.0
 var voice_left:=0.0
 var raider_weapon:=-1
@@ -218,7 +253,12 @@ func _physics_process(delta: float) -> void:
 		trail-=delta
 		if trail<=0: game.gore.blood_pool(position,.15); trail=.65
 		if bleeding_rate>0: damage(bleeding_rate*delta,paid)
-	if dead or reaction.down>0: return
+	if dead or reaction.down>0:
+		committed_swing=0; swing_target=null
+		return
+	if committed_swing>0:
+		finish_swing(delta)
+		return
 	if game.get("guardians") and game.guardians.defend_against(self,delta): return
 	if is_instance_valid(target) and not combat_target_valid(target):
 		target=null; memory_left=0; alerted=false; clear_ground_path(); think=0
@@ -230,6 +270,7 @@ func _physics_process(delta: float) -> void:
 		elif memory_left<=0: alerted=false
 		if memory.is_finite() and game.world.is_mob_excluded(memory): memory_left=0; alerted=false
 		goal=memory if alerted and memory.is_finite() else home+Vector3(sin(phase*.08)*8,0,cos(phase*.08)*8)
+		if species in BEARS and is_instance_valid(target): goal=intercept_goal(goal)
 		if species=="raider" and is_instance_valid(target):
 			var away: Vector3=(position-target.position).normalized()
 			if raider_weapon in [18,19,20]: goal=target.position
@@ -246,8 +287,8 @@ func _physics_process(delta: float) -> void:
 	if combat_target_valid(target) and warning<=0 and cooldown<=0 and visible_to(target.position):
 		var range_to:=position.distance_to(target.position)
 		if species in ["raider","musketeer","confederate","nazi"] and range_to<(65 if species=="musketeer" else 42): shoot()
-		elif species=="legionary" and range_to<1.9: strike(target,24.0); cooldown=1.25
-		elif species in BEARS and range_to<2.25: strike(target,36.0); cooldown=1.55
+		elif species=="legionary" and range_to<1.9: begin_swing(); return
+		elif species in BEARS and range_to<2.25: begin_swing(); return
 	var moving:=false
 	var holding_melee:=combat_target_valid(target) and species in ["bear","armoured_polar_bear","legionary"] and position.distance_to(target.position)<(1.55 if species in BEARS else 1.3) and visible_to(target.position)
 	if warning<=0 and not holding_melee:

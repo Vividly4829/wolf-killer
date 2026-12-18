@@ -1,6 +1,6 @@
 # Wolf Island Blender sources
 
-Godot 4.6.2 loads the checked-in GLBs and shaders. Building or playing the game does not require Blender, MCP or an internet connection. The art was made with Blender 5.2.1 LTS. Open the GLBs in Blender for direct editing, or run the generators from the repository root to recreate the editable source scenes.
+Godot 4.8 loads the checked-in GLBs and shaders. Building or playing the game does not require Blender, MCP or an internet connection. The art was made with Blender 5.2.1 LTS. Open the GLBs in Blender for direct editing, or run the generators from the repository root to recreate the editable source scenes.
 
 | Script | Artwork |
 | --- | --- |
@@ -10,7 +10,12 @@ Godot 4.6.2 loads the checked-in GLBs and shaders. Building or playing the game 
 | `interior.py` | Recovery bed, exterior timber details and root-legged woodland spirit |
 | `wildlife.py`, `skinned_wildlife.py`, `mounts.py` | Animal rigs, fur, feathers, mounts, werewolf and armor |
 | `armory_art.py`, `armory_hands.py`, `cabin_props.py` | Equipment, hands, table and cup |
-| `natural_scenery.py`, `brush.py` | Surrounding crowns, understory and folded foliage |
+| `natural_scenery.py`, `ocean_surface.py` | Coastal trees, shrub clusters, folded foliage and sea normals |
+| `character_costumes.py`, `character_finish.py` | Period equipment, seasonal outfits, fitted armor, cloth relief, snow crust and facial detail |
+| `unicorn.py` | Skinned rainbow patrol and dark combat mount with bridle and saddle |
+| `harbour.py` | Timber profiles, piers, lamps, travel towers, trim, mushrooms, ammunition and stove parts |
+
+Run `character_finish.py` after updating the underlying character generators. Run `unicorn.py` after `mounts.py` to keep the fitted mount. The scripts in [photographic nature](../../docs/photographic_nature.md) and `tools/prepare_lighthouse_textures.py` prepare the shared environment maps.
 
 Use the following command for a single asset group, replacing the script name as needed.
 

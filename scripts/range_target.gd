@@ -10,16 +10,14 @@ var best_score:=0
 func _ready() -> void:
 	for ring in 5:
 		var disc := MeshInstance3D.new()
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = .7-ring*.13
-		mesh.bottom_radius = mesh.top_radius
-		mesh.height = .02
-		mesh.radial_segments = 48
-		disc.mesh = mesh
+		disc.mesh=preload("res://scripts/harbour_art.gd").mesh("Card")
+		disc.scale=Vector3(.7-ring*.13,.02,.7-ring*.13)
 		disc.rotation.x = PI/2
 		disc.position = Vector3(0,1.5,-.025-ring*.012)
 		var material := StandardMaterial3D.new()
 		material.albedo_color = Color("9c3434") if ring==4 else (Color("ede3cc") if ring%2==0 else Color("283539"))
+		material.vertex_color_use_as_albedo=true
+		material.roughness=.95
 		disc.material_override = material
 		add_child(disc)
 		rings.append(disc)

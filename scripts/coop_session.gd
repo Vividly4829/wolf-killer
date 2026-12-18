@@ -498,7 +498,8 @@ func _process(delta: float) -> void:
 		local_area.position.y=0.0
 		local_area.scale.y=.75 if game.player.is_crouching else 1.0
 	clock += delta
-	if clock-last_snapshot<.08: return
+	# Small movement inputs travel independently of the full roster rate.
+	if clock-last_snapshot<(.032 if client() else .08): return
 	last_snapshot = clock
 	if client():
 		if not awaiting_spawn and (local_peer_id>0 or multiplayer.multiplayer_peer.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED):
@@ -558,6 +559,7 @@ func build_snapshot() -> Array:
 	for actor in game.nodes_in_group("campaign_threats"):
 		var record: Dictionary={"id":actor.get_instance_id(),"limbs":actor.limbs.snapshot() if actor.limbs else {},"p":actor.position,"yaw":actor.rotation.y,"health":actor.health,"max_health":actor.max_health,"appearance":actor.appearance_seed,"type":actor.species,"weapon":actor.raider_weapon,"dead":actor.dead,"mission":actor.get_meta("mission",false),"down":actor.reaction.down,"flinch":actor.reaction.flinch,"side":actor.reaction.side,"move":2.8 if not actor.route.is_empty() else 0.0,"alerted":actor.alerted,"reload":actor.cooldown>1.0,"attack":(actor.get("attack_windup")!=null and float(actor.get("attack_windup"))>0) or (actor.species=="legionary" and actor.cooldown>.85)}
 		if actor.get("ground_motion_speed")!=null: record.move=actor.ground_motion_speed
+		if actor.get("committed_swing")!=null and actor.committed_swing>0: record.attack=true
 		if actor.species=="snowman":
 			record.windup=actor.attack_windup
 			record.release=actor.release_left
@@ -570,9 +572,11 @@ func build_snapshot() -> Array:
 			record.move=actor.current_motion_speed
 			record.creeper_state=actor.creeper_state
 			record.fuse_progress=actor.fuse_progress
-		if actor.species in ["pumpkin_man","headless_horseman"]:
+		if actor.species in ["pumpkin_man","headless_horseman","unicorn"]:
 			record.move=actor.current_motion_speed
 			record.attack=actor.attack_windup>0 or actor.rush_left>0
+		if actor.species=="unicorn":
+			record.windup=actor.attack_windup; record.charge=actor.rush_left; record.recovery=actor.recovery_left
 		if actor.species=="crow":
 			record.crow_state=actor.flight_state
 			record.crow_phase=actor.flight_phase
@@ -612,7 +616,7 @@ func pose(p: Vector3,yaw: float,crouch: bool,noise: float,hp: float,weapon: int,
 	var aboard: bool = game.boats.occupied(id)>=0 or game.guardians.occupied(id)>=0
 	if aboard: p=avatar.position; offset=Vector3.ZERO
 	if offset.length()>3.0: send_to(id,"correct_position",[avatar.position,avatar.is_climbing,avatar.jump_height]); return
-	var elapsed:=clampf(clock-float(avatar.get_meta("last_pose_clock",clock-.08)),.04,.30)
+	var elapsed:=clampf(clock-float(avatar.get_meta("last_pose_clock",clock-.033)),.016,.30)
 	if not aboard and avatar.health>0:
 		if climbing or avatar.is_climbing:
 			var result: Dictionary=game.world.tower_access.validate_ladder_motion(avatar.position,p,avatar.is_climbing,climbing,elapsed)
@@ -626,7 +630,7 @@ func pose(p: Vector3,yaw: float,crouch: bool,noise: float,hp: float,weapon: int,
 			var resolved:=ground+Vector3.UP*next_jump
 			if absf(resolved.y-p.y)>.65:
 				send_to(id,"correct_position",[avatar.position,false,avatar.jump_height]); return
-			avatar.position=resolved; avatar.jump_height=next_jump
+			avatar.set_network_pose(resolved,yaw); avatar.jump_height=next_jump
 	else: avatar.is_climbing=false
 	avatar.set_meta("last_pose_clock",clock)
 	avatar.rotation.y = yaw
@@ -635,7 +639,7 @@ func pose(p: Vector3,yaw: float,crouch: bool,noise: float,hp: float,weapon: int,
 	avatar.is_crouching = crouch and not avatar.is_climbing
 	avatar.noise = clampf(noise,0,1)
 	avatar.visibility_factor = (.48 if crouch else 1.0)*game.world.weather.visibility_multiplier()
-	avatar._actual_speed = absf(offset.y)/elapsed if avatar.is_climbing else Vector2(offset.x,offset.z).length()/.08
+	avatar._actual_speed = absf(offset.y)/elapsed if avatar.is_climbing else Vector2(offset.x,offset.z).length()/elapsed
 	avatar.health = minf(avatar.health,clampf(hp,0,avatar_maximum(avatar)))
 	if avatar.health<=0:
 		avatar.mauling = 0
@@ -717,6 +721,8 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 				node=preload("res://scripts/creeper_enemy.gd").new(); node.game=game
 			elif animal.type=="crow":
 				node=preload("res://scripts/crow_enemy.gd").new(); node.game=game
+			elif animal.type=="unicorn":
+				node=preload("res://scripts/unicorn.gd").new(); node.game=game
 			elif animal.type=="snowman":
 				node=preload("res://scripts/snowman.gd").new(); node.game=game
 			elif animal.type in ["armoured_polar_bear","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"]:
@@ -744,7 +750,11 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			node.attack_windup=float(animal.get("windup",0))
 			node.release_left=float(animal.get("release",0))
 			node.update_motion()
-		if animal.type=="armoured_polar_bear": node.apply_network_motion(float(animal.get("move",0)))
+		if animal.type=="unicorn": node.apply_network_motion(float(animal.get("move",0)),float(animal.get("windup",0)),float(animal.get("charge",0)),float(animal.get("recovery",0)))
+		if animal.type in ["bear","armoured_polar_bear"] and not node.dead and node.reaction.down<=0:
+			node.phase+=.08
+			if node.model.has_meta("detailed_rig"):
+				node.model.get_meta("detailed_rig").update_motion(float(animal.get("move",0)),node.phase,false,animal.get("attack",false))
 		if animal.type=="creeper":
 			node.apply_network_fuse(str(animal.get("creeper_state","idle")),float(animal.get("fuse_progress",0)))
 			node.model.get_child(0).set_motion(float(animal.get("move",0)),false,false,false)
@@ -758,7 +768,7 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 			node.model.get_child(0).set_process(not node.dead)
 		if animal.type=="musketeer": node.model.get_child(0).reloading=animal.get("reload",false)
 		if animal.type=="wolf" and node.werewolf: node.model.set_process(not node.dead)
-		if animal.type not in ["creeper","crow","snowman","wolf","armoured_polar_bear","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"]:
+		if animal.type not in ["unicorn","creeper","crow","snowman","wolf","armoured_polar_bear","bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","headless_horseman"]:
 			node.aquatic = animal.get("aquatic",false)
 			if animal.get("bleed",0)>0 and not node.aquatic and clock-float(node.get_meta("last_trail",-10))>.55:
 				game.gore.blood_pool(node.position,.13)
@@ -792,14 +802,9 @@ func state(hunters: Array,animals: Array,wave: int,mode: String,waiting: bool,pe
 				var model: Dictionary = preload("res://scripts/weapon_model_builder.gd").new().build(field_id)
 				visual.add_child(model.root)
 			else:
-				var shaft := MeshInstance3D.new()
-				var shape := CylinderMesh.new()
-				shape.top_radius = .008
-				shape.bottom_radius = .008
-				shape.height = .48
-				shaft.mesh = shape
-				shaft.rotation.x = PI/2
-				visual.add_child(shaft)
+				var shape: String="MortarShell" if projectile.type=="grenade_mortar_1889" else "Bodkin"
+				var dart:=preload("res://scripts/harbour_art.gd").attach(visual,shape,Vector3.ZERO)
+				if projectile.type=="enemy_arrow": dart.scale.z=1.38
 			bolt_replicas[id] = visual
 		bolt_replicas[id].position = projectile.p
 		if float(projectile.get("fuse",-1))>=0 or projectile.get("armed",false):

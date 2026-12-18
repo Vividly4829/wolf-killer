@@ -58,8 +58,8 @@ def vertex_colors(obj):
 
 def coat(obj,species):
     if not obj.vertex_groups:return
-    count=1800 if species=='wolf' else 1200 if species=='deer' else 1000
-    length=max(obj.dimensions)*(.005 if species=='wolf' else .0025 if species=='deer' else .006)
+    count=4200 if species=='wolf' else 1200 if species=='deer' else 1000
+    length=max(obj.dimensions)*(.011 if species=='wolf' else .0025 if species=='deer' else .006)
     sample=vertex_colors(obj);verts=[];faces=[];colors=[];weights=[];normals=[]
     for i in range(count):
         v=R.choice(obj.data.vertices)
@@ -69,7 +69,11 @@ def coat(obj,species):
         normal=v.normal.normalized();flow=Vector((0,1,-.25));flow=(flow-normal*flow.dot(normal)).normalized()
         if flow.length<.1:flow=normal.orthogonal().normalized()
         side=normal.cross(flow).normalized();hair=length*R.uniform(.65,1.45);p=v.co+normal*length*.05
-        at=len(verts);verts.extend([p+side*hair*.17,p-side*hair*.17,p+flow*hair+normal*hair*.16])
+        if species=='wolf':
+            names=[obj.vertex_groups[g.group].name.lower() for g in v.groups if g.weight>.24]
+            hair*=1.75 if any("neck" in name or "tail" in name for name in names) else .43 if any("head" in name or "leg" in name for name in names) else 1
+            flow=(flow+side*R.uniform(-.18,.18)).normalized()
+        at=len(verts);verts.extend([p+side*hair*.17,p-side*hair*.17,p+flow*hair+normal*hair*(.34 if species=="wolf" else .16)])
         faces.append((at,at+1,at+2));normals.extend([normal]*3)
         for j in range(3):colors.append(tuple(min(1,c*(1.01 if j==2 else .99)) for c in color[:3])+(1,));weights.append([(g.group,g.weight) for g in v.groups])
     mesh=bpy.data.meshes.new(obj.name+'Coat');mesh.from_pydata(verts,[],faces);mesh.update()
@@ -91,6 +95,7 @@ def coat(obj,species):
     mesh.materials.append(material)
 
 for species,path in [('wolf','assets/wolf.glb'),('deer','assets/wildlife/deer.glb'),('mink','assets/wildlife/mink.glb')]:
+    if "--wolf" in __import__("sys").argv and species!="wolf":continue
     bpy.ops.object.select_all(action='SELECT');bpy.ops.object.delete(use_global=False)
     for action in list(bpy.data.actions):bpy.data.actions.remove(action)
     bpy.ops.import_scene.gltf(filepath=str(ROOT/path))

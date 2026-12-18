@@ -1,5 +1,12 @@
 # Wolf Island release notes
 
+## 0.4.0 — Rainbow patrol
+
+- Added a host-controlled rainbow unicorn with 680 HP, a 0.95-second warning and a charge at 12.5 m/s. It hits once for 34 damage and respects shelter.
+- Rebuilt the Horseman's mount and armor, polar bear plates, seasonal and military costumes, snow surfaces, mushrooms, field equipment, travel towers, piers and trim in Blender. Added photographic terrain, sky, foliage and building materials.
+- Spread distant AI work across ticks, reused shared movement samples and shortened split-screen shadow passes. A verified navigation layout loads with separate search data for each player.
+- Updated Windows builds and local development to Godot 4.8 stable. See [release checks](qa/realism/README.md) and [animation reel](docs/media/Wolf-Island-0.4.0-mobs.mp4).
+
 ## 0.3.0 — Winter field update
 
 - Added Blender hunters, movement cycles, detailed wildlife, equipment, fitted holiday costumes, layered foliage, furniture, cabin and lighthouse detail.

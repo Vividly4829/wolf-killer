@@ -53,7 +53,8 @@ func run() -> void:
 	var upper=guest.world.tower_access
 	for game in session.games:
 		var decor := game.world.get_node_or_null("ApprovedTowerHouse/ChristmasDecor") as Node3D
-		check(decor != null and decor.has_node("HouseInterior/Stars") and decor.has_node("TowerExterior/Lights"),
+		var sewing:=decor.get_node_or_null("HouseInterior/Embroidery") as MeshInstance3D if decor else null
+		check(sewing != null and sewing.mesh != null and sewing.get_meta("stars",0)>0 and decor.has_node("TowerExterior/Lights"),
 			"split player sees Christmas trim on the house and tower")
 	check(lower.enabled and upper.enabled,"both local worlds load the exported upper floor and ladder")
 	if not lower.enabled or not upper.enabled:

@@ -19,8 +19,19 @@ def reset():
     for mesh in list(bpy.data.meshes):
         if mesh.users==0:bpy.data.meshes.remove(mesh)
 
+def smooth_contours(rows,steps=3):
+    result=[]
+    for i in range(len(rows)-1):
+        a,b,c,d=rows[max(0,i-1)],rows[i],rows[i+1],rows[min(len(rows)-1,i+2)]
+        for j in range(steps):
+            t=j/steps
+            row=[.5*(2*b[k]+(-a[k]+c[k])*t+(2*a[k]-5*b[k]+4*c[k]-d[k])*t*t+(-a[k]+3*b[k]-3*c[k]+d[k])*t*t*t) for k in range(len(b))]
+            row[1]=max(.003,row[1]);row[2]=max(.003,row[2]);result.append(row)
+    return result+[rows[-1]]
+
 def hull(s, rows, color, n=24, fibres=0, hair=.025):
     """Continuous cross-sections along the spine; rows z, width, height, y."""
+    rows=smooth_contours(rows)
     rings=[]
     for j,(z,rx,ry,y) in enumerate(rows):
         ring=[]
@@ -90,10 +101,10 @@ def ear(parent,name,p,height,width,coat,inside,lean=0):
 
 def limb(root,code,hip,upper,lower,width,coat,paw_size,claws=False,hoof=False):
     joint=empty('UpperLeg_'+code,hip,root); s=Sculpt()
-    s.loft([(0,width*.9,width*.95),(-upper*.22,width,width),(-upper*.6,width*.72,width*.78),(-upper,width*.52,width*.56)],coat,n=18,ripple=.025)
+    s.loft(list(reversed([(0,width*.9,width*.95),(-upper*.22,width,width),(-upper*.6,width*.72,width*.78),(-upper,width*.52,width*.56)])),coat,n=18,ripple=.025)
     finish(s,'UpperMuscle_'+code,joint)
     lower_joint=empty('LowerLeg_'+code,(0,-upper,0),joint); s=Sculpt()
-    s.loft([(0,width*.54,width*.58),(-lower*.35,width*.47,width*.50),(-lower*.8,width*.32,width*.36),(-lower,width*.40,width*.45)],coat,n=14,ripple=.025)
+    s.loft(list(reversed([(0,width*.54,width*.58),(-lower*.35,width*.47,width*.50),(-lower*.8,width*.32,width*.36),(-lower,width*.40,width*.45)])),coat,n=14,ripple=.025)
     finish(s,'LowerTendon_'+code,lower_joint)
     foot=empty('Paw_'+code,(0,-lower,0),lower_joint); s=Sculpt()
     x,y,z=paw_size
@@ -203,48 +214,77 @@ def antlers(s,side):
 def polar_armor(parent):
     def mat(name,color,metal,rough):
         m=bpy.data.materials.get(name) or bpy.data.materials.new(name);m.use_nodes=True
-        bsdf=m.node_tree.nodes.get('Principled BSDF');bsdf.inputs['Base Color'].default_value=tint(color)
+        bsdf=m.node_tree.nodes.get('Principled BSDF')
+        # Hex swatches are display colours; Blender's Principled input is linear.
+        bsdf.inputs['Base Color'].default_value=tuple(c**2.2 for c in tint(color)[:3])+(1,)
         bsdf.inputs['Metallic'].default_value=metal;bsdf.inputs['Roughness'].default_value=rough
         return m
-    steel=mat('Tempered blue steel','637582',.82,.38)
-    edge=mat('Polished steel seams','9ba9ad',.88,.28)
-    leather=mat('Worn harness leather','45362a',0,.91)
-    bronze=mat('Harness brass','bda273',.72,.4)
+    steel=mat('Tempered blue steel','445767',.82,.46)
+    edge=mat('Polished steel seams','81929c',.88,.32)
+    leather=mat('Worn harness leather','36291f',0,.91)
+    bronze=mat('Harness brass','9c8053',.72,.43)
     parts=[]
-    def plate(p,size,material,bevel=.018):
-        bpy.ops.mesh.primitive_cube_add(size=1,location=axis(p));obj=bpy.context.object
-        obj.dimensions=(size[0],size[2],size[1]);bpy.ops.object.transform_apply(location=False,rotation=False,scale=True)
-        modifier=obj.modifiers.new('Rolled armor edge','BEVEL');modifier.width=bevel;modifier.segments=3
-        bpy.ops.object.modifier_apply(modifier=modifier.name)
-        obj.data.materials.append(material);parts.append(obj)
-    for side in [-1,1]:
-        for i in range(4):
-            z=-.72+i*.40;plate((side*.535,1.02,z),(.12,.65,.385),steel)
-            for y in [.74,1.30]:plate((side*.604,y,z),(.014,.024,.345),edge,.006)
-            for dz in [-.155,.155]:plate((side*.604,1.02,z+dz),(.014,.55,.021),edge,.006)
-            s=Sculpt()
-            for y in [.78,1.26]:
-                for dz in [-.135,.135]:s.ball((side*.62,y,z+dz),(.022,.021,.021),'b3bdbe',n=10,m=5)
-            obj=finish(s,'Rivets',None);obj.data.materials.clear();obj.data.materials.append(edge);parts.append(obj)
-        for z in [-.62,.48]:
-            s=Sculpt();pts=[(.545*sin(i*tau/32),.99+.51*cos(i*tau/32),z) for i in range(33)];s.pipe(pts,.025,'44372b',n=6)
-            obj=finish(s,'LeatherGirth',None);obj.data.materials.clear();obj.data.materials.append(leather);parts.append(obj)
-            plate((side*.62,.81,z),(.035,.12,.14),bronze,.012)
-            plate((side*.645,.81,z),(.015,.072,.090),leather,.007)
-    for i in range(4):
-        z=-.72+i*.40;plate((0,1.48,z),(.91,.13,.385),steel,.027)
-        plate((0,1.555,z),(.12,.025,.34),edge,.008)
-    plate((0,.76,1.01),(.72,.43,.15),steel,.045)
-    for side in [-1,1]:plate((side*.29,.76,1.095),(.028,.31,.025),edge,.009)
-    # Decorative stamped grooves follow the metal, away from exposed vital areas.
+    def piece(s,name,material):
+        obj=finish(s,name,None);obj.data.materials.clear();obj.data.materials.append(material);parts.append(obj)
+    def contour(theta,z,offset=0):
+        shoulder=max(0,min(1,(z+.8)/1.6))
+        return ((.53+offset)*sin(theta),.94+.13*shoulder+(.56+offset)*cos(theta),z)
+    # Each lamellar band is an actual curved shell around the ribs and spine.
+    # Four overlapping sections leave the shoulder joint and head exposed.
+    for band in range(4):
+        center=-.73+band*.40;s=Sculpt();layers=[]
+        for offset in [0,.029]:
+            grid=[]
+            for z in [center-.205,center+.205]:
+                grid.append([s.point(contour(-2.00+i*4.00/32,z,offset),tint('637582'),0) for i in range(33)])
+            layers.append(grid)
+        for layer,grid in enumerate(layers):
+            for i in range(32):
+                face=(grid[0][i],grid[0][i+1],grid[1][i+1],grid[1][i]);s.faces.append(face if layer else tuple(reversed(face)))
+        for edge_index in [0,1]:
+            for i in range(32):s.faces.append((layers[0][edge_index][i],layers[1][edge_index][i],layers[1][edge_index][i+1],layers[0][edge_index][i+1]))
+        for i in [0,32]:s.faces.append((layers[0][0][i],layers[0][1][i],layers[1][1][i],layers[1][0][i]))
+        piece(s,'CurvedLamellarBand',steel)
+        s=Sculpt()
+        for z in [center-.193,center+.193]:
+            s.pipe([contour(-2+i*4/40,z,.034) for i in range(41)],.008,'81929c',n=6)
+            for i in range(9):
+                q=contour(-1.86+i*3.72/8,z,.040);s.ball(q,(.013,.013,.013),'81929c',n=8,m=5)
+        for a in [-2,2]:s.pipe([contour(a,center-.20,.033),contour(a,center+.20,.033)],.009,'81929c',n=6)
+        piece(s,'RolledEdgesAndRivets',edge)
+        # Raised hammered ridge down each band, a fine crease rather than a cube.
+        s=Sculpt();s.pipe([contour(0,center-.18,.035),contour(0,center,.053),contour(0,center+.18,.035)],[.013,.016,.013],'81929c',n=8)
+        piece(s,'HammeredSpineRidge',steel)
+    for z in [-.57,.56]:
+        s=Sculpt()
+        # The lower girth follows the belly; separate little leather slots remain visible.
+        for dz in [-.018,0,.018]:s.pipe([contour(i*tau/48,z+dz,.018) for i in range(49)],.018,'36291f',n=6)
+        piece(s,'LeatherGirth',leather)
+        s=Sculpt()
+        for side in [-1,1]:
+            p=(side*.55,.77,z)
+            s.pipe([(p[0],p[1]-.047,p[2]-.042),(p[0],p[1]+.047,p[2]-.042),(p[0],p[1]+.047,p[2]+.042),(p[0],p[1]-.047,p[2]+.042),(p[0],p[1]-.047,p[2]-.042)],.009,'9c8053',n=6)
+            s.pipe([(p[0]+side*.003,p[1],p[2]-.042),(p[0]+side*.003,p[1],p[2]+.042)],.005,'9c8053',n=6)
+        piece(s,'BrassGirthBuckles',bronze)
     s=Sculpt()
-    for side in [-1,1]:
-        for z in [-.53,.27]:s.pipe([(side*.615,.96,z-.08),(side*.619,1.10,z),(side*.615,.96,z+.08)],.006,'b3bdbe',n=5)
-    obj=finish(s,'Stamping',None);obj.data.materials.clear();obj.data.materials.append(edge);parts.append(obj)
+    # Small arched breast guard, conforming to the chest instead of a front box.
+    rows=[]
+    for y,width,z in [(.54,.24,.91),(.64,.35,.98),(.88,.36,1.02),(1.02,.25,1.04)]:
+        row=[]
+        for i in range(17):
+            x=(i/16-.5)*2*width;row.append(s.point((x,y,z-.15*(x/width)**2),tint('637582'),0))
+        rows.append(row)
+    for a,b in zip(rows,rows[1:]):
+        for i in range(16):s.faces.append((a[i],a[i+1],b[i+1],b[i]))
+    piece(s,'ArchedBreastGuard',steel)
     bpy.ops.object.select_all(action='DESELECT')
     for obj in parts:obj.select_set(True)
     bpy.context.view_layer.objects.active=parts[0];bpy.ops.object.join()
     obj=bpy.context.object;obj.name='ArticulatedSteelBarding';obj.parent=parent
+    # Consistent outward normals on both curved shells and stitched edges.
+    import bmesh
+    bm=bmesh.new();bm.from_mesh(obj.data);bmesh.ops.recalc_face_normals(bm,faces=bm.faces);bm.to_mesh(obj.data);bm.free()
+
 
 def mammal(kind):
     reset();root=empty('Creature');body=empty('Spine',(0,0,0),root)
@@ -255,7 +295,7 @@ def mammal(kind):
     elif cat:rows=[(-1.22,.06,.08,1.24),(-.95,.42,.52,1.27),(-.35,.53,.55,1.28),(.20,.54,.60,1.35),(.61,.46,.58,1.43),(.85,.28,.36,1.50)]
     else:rows=[(-1.06,.06,.08,.91),(-.86,.43,.45,.89),(-.43,.53,.53,.92),(.15,.51,.57,1.0),(.49,.43,.50,1.12),(.79,.30,.31,1.12)]
     s=Sculpt();hull(s,rows,coat,32,1700 if not moose else 1400,.045 if cat else .036)
-    if moose:s.loft([(1.4,.12,.16,0,.95),(1.2,.10,.11,0,1.03),(.99,.02,.035,0,1.04)],dark,n=16,ripple=.06)
+    if moose:s.loft(list(reversed([(1.4,.12,.16,0,.95),(1.2,.10,.11,0,1.03),(.99,.02,.035,0,1.04)])),dark,n=16,ripple=.06)
     if cat:
         # Tabby flank stripes follow the rib cage and remain baked in the mesh.
         for side in [-1,1]:

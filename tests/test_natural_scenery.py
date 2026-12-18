@@ -50,10 +50,23 @@ def run():
     assert len(records) == manifest["trees"] == 850
     assert len({(r["x"], r["z"]) for r in records}) == len(records)
     print("PASS all 850 authored trunk positions have one reproducible crown")
+    placements=json.loads((ROOT/'assets/foliage/tree_instances.json').read_text())
+    assert placements==records
+    library,tree_data=read(ROOT/'assets/foliage/tree-library.glb')
+    assert len(library['meshes'])==manifest['instanced_tree_prototypes']==4
+    for mesh in library['meshes']:
+        p=mesh['primitives'][0]
+        a,points=accessor(library,tree_data,p['attributes']['POSITION'])
+        assert all(math.isfinite(v[0]) for v in struct.iter_unpack('<f',points))
+        ia,indices=accessor(library,tree_data,p['indices'])
+        assert 600<ia['count']//3<1800
+        assert max(i[0] for i in struct.iter_unpack('<I',indices))<a['count']
+    assert manifest['tree_library_bytes']<500000
+    print('PASS detailed tree prototypes share small meshes across exact authored placements')
     leaf, leaf_data = read(ROOT / "assets/foliage/leaf-spray.glb")
     p = leaf["meshes"][0]["primitives"][0]
     a, _ = accessor(leaf, leaf_data, p["indices"])
-    assert a["count"] // 3 == manifest["leaf_spray_triangles"] == 384
+    assert a["count"] // 3 == manifest["leaf_spray_triangles"] == 128
     assert manifest["compressed_growth_bytes"] < 4 * 1024 * 1024
     print("PASS shared folded-leaf resource and compressed growth are bounded")
     for filename, expected in {

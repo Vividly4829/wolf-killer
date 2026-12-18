@@ -2,9 +2,9 @@ param([switch]$Editor, [switch]$CheckOnly)
 
 $ErrorActionPreference = 'Stop'
 $gameRoot = $PSScriptRoot
-$engineName = 'Godot_v4.6.2-stable_win64.exe'
+$engineName = 'Godot_v4.8-stable_win64.exe'
 $enginePath = Join-Path $gameRoot ('tools\' + $engineName)
-$consolePath = Join-Path $gameRoot 'tools\Godot_v4.6.2-stable_win64_console.exe'
+$consolePath = Join-Path $gameRoot 'tools\Godot_v4.8-stable_win64_console.exe'
 $projectPath = Join-Path $gameRoot 'project.godot'
 
 try {
@@ -18,7 +18,7 @@ try {
         } else {
             $installedGodot = Get-Command godot, godot4 -ErrorAction SilentlyContinue | Select-Object -First 1
             if (-not $installedGodot) {
-                throw 'Install Godot 4.6.2, then import project.godot in Godot. For this launcher, add Godot to PATH or set GODOT_BIN to its executable path.'
+                throw 'Install Godot 4.8, then import project.godot in Godot. For this launcher, add Godot to PATH or set GODOT_BIN to its executable path.'
             }
             $enginePath = $installedGodot.Source
         }

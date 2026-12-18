@@ -1421,19 +1421,22 @@ func _animate(velocity: float, attacking: bool) -> void:
 	for side: String in ["L", "R"]:
 		var offset: float = 0.0 if side == "L" else PI
 		var fore: float = sin(phase + offset) * activity
-		var rear: float = sin(phase + offset + PI) * activity
+		var run:=smoothstep(3.1,5.6,velocity)
+		var lead:=phase+offset*(1.0-run*.87)
+		fore=sin(lead)*activity
+		var rear: float = sin(lead + PI + run*.38) * activity
 		var front_zone: String = "front_left" if side == "L" else "front_right"
 		var rear_zone: String = "rear_left" if side == "L" else "rear_right"
 		fore *= 1.0 - float(leg_injuries.get(front_zone, 0.0)) * 0.8
 		rear *= 1.0 - float(leg_injuries.get(rear_zone, 0.0)) * 0.8
 		_pose("FrontLeg1_" + side, fore * 0.36)
-		_pose("FrontLeg2_" + side, maxf(0.0, -fore) * 0.45)
+		_pose("FrontLeg2_" + side, maxf(0.0, -cos(lead)) * absf(activity) * (0.45+.23*run))
 		_pose("FrontLeg3_" + side, -fore * 0.13)
 		_pose("BackLeg1_" + side, rear * 0.38)
 		_pose("BackLeg2_" + side, -maxf(0.0, -rear) * 0.42)
 		_pose("BackLeg3_" + side, rear * 0.18)
 	_pose("Neck1", sin(phase * 2.0) * 0.035 * activity + (-0.32 if behavior == "maul" else (0.10 if attacking else 0.0)))
-	_pose("Head", (-0.18 if behavior == "maul" else -0.10) + sin(_time * 16.0) * 0.07 if attacking else sin(_time * 1.2 + _phase) * 0.025)
+	_pose("Head", (-0.18 if behavior == "maul" else -0.10) + sin(_time * 16.0) * 0.07 if attacking else sin(_time * 1.2 + _phase) * 0.025 + sin(phase*2-.48)*.036*activity)
 	_pose("Jaw1", (0.40 + sin(_time * 16.0) * 0.16) if behavior == "maul" else (0.15 + sin(_time * 16.0) * 0.10 if attacking else 0.015))
 	for i: int in range(1, 5):
 		_pose("Tail%d" % i, sin(phase * 0.5 - float(i) * 0.5) * 0.06)

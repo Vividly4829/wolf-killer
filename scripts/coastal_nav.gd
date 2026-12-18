@@ -118,7 +118,7 @@ func pump_field() -> void:
 		working[start] = 0
 		work_head = 0
 		work_tail = 1
-	var deadline := Time.get_ticks_usec()+2500
+	var deadline := Time.get_ticks_usec()+1400
 	while work_head < work_tail:
 		var i := work_queue[work_head]
 		work_head += 1
@@ -127,7 +127,7 @@ func pump_field() -> void:
 				working[j] = working[i]+1
 				work_queue[work_tail] = j
 				work_tail += 1
-		if work_head % 128 == 0 and Time.get_ticks_usec() >= deadline: return
+		if work_head % 64 == 0 and Time.get_ticks_usec() >= deadline: return
 	distances = working
 	reachable = work_queue.slice(0,work_tail)
 	working = PackedInt32Array()
@@ -197,13 +197,18 @@ func height_at(x: float,z: float) -> float:
 
 func nearest(x: float,z: float,radius: float = 8.0) -> int:
 	if radius<0 or not is_finite(x) or not is_finite(z):return -1
-	var best := super.nearest(x,z,radius)
-	var score := INF if best<0 else Vector2(point(best).x-x,point(best).z-z).length_squared()
 	var closest:=Vector2i(roundi(x),roundi(z))
 	var center:=int(lookup.get(closest,-1))
+	# An overlapping coastal sample bounds the entire fine-grid search.
+	# This matters when a pack converges on a goal just outside the island.
+	var limit:=radius
 	if valid(center):
 		var p:=point(center)
-		var distance:=Vector2(p.x-x,p.z-z).length_squared()
+		limit=minf(limit,Vector2(p.x-x,p.z-z).length()+.00001)
+	var best := super.nearest(x,z,limit)
+	var score := INF if best<0 else Vector2(point(best).x-x,point(best).z-z).length_squared()
+	if valid(center):
+		var distance:=Vector2(point(center).x-x,point(center).z-z).length_squared()
 		if distance<=radius*radius and distance<score:return center
 	for ring in range(1,ceili(radius)+1):
 		if score<pow(ring-.5,2): break
@@ -233,20 +238,34 @@ func recover_position(p: Vector3) -> Vector3:
 
 func can_move(ax: float,az: float,bx: float,bz: float) -> bool:
 	if not region_clear(Vector3(ax,0,az),Vector3(bx,0,bz)): return false
-	# region_clear has just verified both endpoints. Avoid repeating the
-	# exclusion polygon tests for every half-cell of a route or sight ray.
-	var from_deck:=_deck_at(ax,az); var to_deck:=_deck_at(bx,bz)
+	return _linked(ax,az,bx,bz,_deck_at(ax,az),_deck_at(bx,bz),at(ax,az),at(bx,bz))
+
+func line_clear(ax: float,az: float,bx: float,bz: float) -> bool:
+	# Each half-cell is shorter than the exclusion sampling interval. Reuse
+	# the shared endpoints, preserving the exact samples and deck transitions.
+	var steps:=maxi(1,ceili(Vector2(bx-ax,bz-az).length()/(cell_size*.5)))
+	var check_zone:=excluded_region.is_valid()
+	if check_zone and excluded_region.call(Vector3(ax,0,az)):return false
+	var x:=ax; var z:=az
+	var deck:=_deck_at(x,z); var cell:=at(x,z)
+	for step in range(1,steps+1):
+		var nx:=lerpf(ax,bx,float(step)/steps); var nz:=lerpf(az,bz,float(step)/steps)
+		if check_zone and excluded_region.call(Vector3(nx,0,nz)):return false
+		var next_deck:=_deck_at(nx,nz); var next_cell:=at(nx,nz)
+		if not _linked(x,z,nx,nz,deck,next_deck,cell,next_cell):return false
+		x=nx; z=nz; deck=next_deck; cell=next_cell
+	return true
+
+func _linked(ax: float,az: float,bx: float,bz: float,from_deck: int,to_deck: int,a: int,b: int) -> bool:
 	if from_deck>=0 and to_deck>=0:
 		return absf(deck_height(from_deck,ax,az)-deck_height(to_deck,bx,bz))<=STEP_HEIGHT
 	# Keep feet on a raised deck rather than accepting a water/ground sample
 	# beside its handrail. Only level landings allow stepping off.
 	if from_deck>=0 or to_deck>=0:
-		var terrain:=at(bx,bz) if from_deck>=0 else at(ax,az)
+		var terrain:=b if from_deck>=0 else a
 		var deck_y:=deck_height(from_deck,ax,az) if from_deck>=0 else deck_height(to_deck,bx,bz)
 		if not valid(terrain) or absf(point(terrain).y-deck_y)>STEP_HEIGHT: return false
 		return true
-	var a := at(ax,az)
-	var b := at(bx,bz)
 	if not valid(a) or not valid(b): return false
 	if a == b: return true
 	if neighbors.has(a) and neighbors[a].has(b): return absf(point(a).y-point(b).y)<=STEP_HEIGHT

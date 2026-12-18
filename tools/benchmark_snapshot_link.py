@@ -12,7 +12,7 @@ import socket
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-ENGINE = ROOT.parent / "godot/tools/Godot_v4.6.2-stable_win64_console.exe"
+ENGINE = Path(os.environ.get("GODOT_BIN",ROOT / "tools/Godot_v4.8-stable_win64_console.exe"))
 OUTPUT = ROOT / "qa/network-performance"
 RATE, LATENCY = 65536, .125
 

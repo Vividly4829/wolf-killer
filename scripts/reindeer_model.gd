@@ -21,9 +21,10 @@ func pose(joint: String,angle: float) -> void:
 	if bones.has(joint): skeleton.set_bone_pose_rotation(bones[joint],rests[joint]*Quaternion(Vector3.RIGHT,angle))
 func update_motion(phase: float) -> void:
 	for code in ["LF","LR","RF","RR"]:
-		var cycle:=sin(phase+(0.0 if code in ["LF","RR"] else PI))
+		var beat: float=phase+{"LF":.21,"RF":0.0,"LR":3.56,"RR":3.14}[code]
+		var cycle:=sin(beat)
 		pose("UpperLeg_"+code,cycle*.55)
-		pose("LowerLeg_"+code,maxf(0,-cycle)*.58)
+		pose("LowerLeg_"+code,(.21+.79*maxf(0,-cos(beat)))*(.65 if code.ends_with("F") else -.59))
 		pose("Paw_"+code,-cycle*.18)
 	pose("Neck",sin(phase*2)*.025)
-	pose("Head",sin(phase*2+.3)*.035)
+	pose("Head",sin(phase*2-.38)*.048+sin(phase*.31)*.028)

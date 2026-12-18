@@ -3,9 +3,9 @@ with socket.socket(socket.AF_INET,socket.SOCK_DGRAM) as probe:
  probe.bind(("127.0.0.1",0)); port=probe.getsockname()[1]
 failed=False
 root=pathlib.Path(__file__).resolve().parents[1]
-bundled=root/'tools/Godot_v4.6.2-stable_win64_console.exe'
+bundled=root/'tools/Godot_v4.8-stable_win64_console.exe'
 exe=str(bundled) if bundled.exists() else os.environ.get('GODOT_BIN') or shutil.which('godot') or shutil.which('godot4')
-if not exe: raise SystemExit('Install Godot 4.6.2 and set GODOT_BIN or add godot to PATH.')
+if not exe: raise SystemExit('Install Godot 4.8 and set GODOT_BIN or add godot to PATH.')
 logs=[]; processes=[]
 for label in ['host','a','b']:
  log=open(root/'qa'/('campaign-net-'+label+'.log'),'w',encoding='utf-8');logs.append(log)

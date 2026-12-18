@@ -21,6 +21,9 @@ var attacking:=false
 var climbing:=false
 var phase:=0.0
 var torso: Node3D
+var _portrait: MeshInstance3D
+var _blink_wait:=3.0
+var _blink_age:=-1.0
 func mat(key: String,color: Color) -> StandardMaterial3D:
 	if materials.has(key): return materials[key]
 	var m:=StandardMaterial3D.new(); m.albedo_color=color; m.roughness=.94
@@ -68,6 +71,7 @@ func _ready() -> void:
 		_beast_details(head,wool,shadow,skin,trim,dark)
 	# Finish tinting after subclasses have assigned their costume and skin.
 	_fit_material()
+	_blink_wait=2.7+float(get_instance_id()%41)*.05
 	if not beast and costume=="ranger": ranger_details(head,leather,dark,trim)
 	if player_slot>0:
 		var hat=preload("res://scripts/christmas_hat.gd").new(); hat.player_slot=player_slot
@@ -79,6 +83,7 @@ func _fit_material() -> void:
 	var color: Color = materials.coat.albedo_color
 	var complexion := Color.WHITE
 	if costume=="devil": complexion = Color("f8494a")
+	elif costume=="horseman": complexion = Color("08090d")
 	elif get("species")=="zombie": complexion = Color("aacf8d")
 	elif get("species")=="troll": complexion = Color("99bd78")
 	var face_id := maxi(player_slot-1,0)%FACES.size()
@@ -99,9 +104,11 @@ func _fit_material() -> void:
 		surface.shader = SURFACE
 		surface.set_shader_parameter("coat",color)
 		surface.set_shader_parameter("complexion",complexion)
+		preload("res://scripts/festival_art.gd").finish_material(surface)
 		_looks[key] = surface
 	for mesh: MeshInstance3D in torso.find_children("*","MeshInstance3D",true,false):
 		if mesh.name=="Portrait":
+			_portrait=mesh
 			mesh.set_surface_override_material(0,_portraits[variant])
 			mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		elif mesh.mesh is ArrayMesh and mesh.material_override==null:
@@ -138,6 +145,7 @@ func set_motion(speed: float,crouch: bool=false,aim: bool=false,attack: bool=fal
 	motion=speed; crouched=crouch; aiming=aim; attacking=attack
 func _process(delta: float) -> void:
 	if not is_instance_valid(torso): return
+	_tick_blink(delta)
 	phase+=delta*(absf(motion)*5.0 if climbing else (3+minf(motion,10)*2.2))
 	_activity=lerpf(_activity,clampf(motion/2.0,0,1),1-exp(-delta*12))
 	var activity:=0.0 if airborne or seated else _activity
@@ -176,6 +184,17 @@ func _process(delta: float) -> void:
 			joints["knee"+suffix].rotation.x=-.8+reach*.35
 	if climbing: torso.rotation.x=.12
 
+func _tick_blink(delta: float) -> void:
+	if not is_instance_valid(_portrait) or not _portrait.mesh is ArrayMesh or _portrait.mesh.get_blend_shape_count()==0: return
+	if _blink_age<0:
+		_blink_wait-=delta
+		if _blink_wait>0: return
+		_blink_age=0.0
+	_blink_age+=delta
+	_portrait.set_blend_shape_value(0,sin(clampf(_blink_age/.18,0,1)*PI))
+	if _blink_age>=.18:
+		_blink_age=-1.0; _blink_wait=3.1+float(get_instance_id()%31)*.07
+
 func panel(parent: Node3D,p: Vector3,dimensions: Vector3,material: Material) -> void:
 	var mesh:=MeshInstance3D.new(); var box:=BoxMesh.new(); box.size=dimensions
 	mesh.mesh=box; mesh.position=p; mesh.material_override=material; parent.add_child(mesh)
@@ -185,9 +204,7 @@ func ranger_details(head: Node3D,leather: Material,dark: Material,trim: Material
 	pack.set_surface_override_material(0,torso.get_node("Jacket").get_surface_override_material(0))
 	torso.add_child(pack)
 	var lens:=mat("goggle",Color("af8d50"))
-	if player_slot<=0:
-		oval(head,Vector3(0,.12,.005),Vector3(.245,.014,.215),leather)
-		oval(head,Vector3(0,.18,.018),Vector3(.14,.085,.133),duster)
+	if player_slot<=0: preload("res://scripts/festival_art.gd").attach(head,"RangerHat")
 	for side in [-1,1]:
 		if player_slot<=0:
 			oval(head,Vector3(side*.052,.035,-.128),Vector3(.047,.033,.023),dark)

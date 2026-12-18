@@ -13,11 +13,8 @@ func _ready() -> void:
 	if field_id>=0:
 		add_child(preload("res://scripts/weapon_model_builder.gd").new().build(18+field_id).root)
 		return
-	var shaft:=MeshInstance3D.new(); var shape:=CylinderMesh.new()
-	shape.top_radius=.008; shape.bottom_radius=.008; shape.height=.55
-	shaft.mesh=shape; shaft.rotation.x=PI/2
-	var material:=StandardMaterial3D.new(); material.albedo_color=Color("936544")
-	shaft.material_override=material; add_child(shaft)
+	var shaft:=preload("res://scripts/harbour_art.gd").attach(self,"Bodkin",Vector3.ZERO)
+	shaft.scale.z=1.38
 func _physics_process(delta: float) -> void:
 	if game.coop.client(): return
 	if not is_instance_valid(attacker) or life>5: queue_free(); return

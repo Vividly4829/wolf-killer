@@ -3,6 +3,9 @@ extends "res://tests/test_flying_ai.gd"
 ## Run without --headless for GPU/frame measurements, -- --baseline before edits.
 func run() -> void:
 	OS.low_processor_usage_mode=false
+	root.mode=Window.MODE_WINDOWED
+	await process_frame
+	await process_frame
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.max_fps=0
 	root.size=Vector2i(1280,720)

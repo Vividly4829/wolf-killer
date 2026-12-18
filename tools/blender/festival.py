@@ -17,6 +17,27 @@ root=empty('Wardrobe')
 def ring(s,y,x,z,rx,rz,t,col,tag=0,n=30):
     s.pipe([(x+rx*sin(i*tau/n),y,z+rz*cos(i*tau/n)) for i in range(n+1)],t,col,tag,5)
 def rough(s,x,y,z,w,h,d,col,amt=.02,n=24,m=13):
+    if col==snow:
+        # Packed handfuls leave a gently irregular silhouette, shallow scoops
+        # and granular crust. Bake it once; mobs share the resulting mesh.
+        n=max(n,32 if w>.2 else 14);m=max(m,18 if w>.2 else 8)
+        def packed(p,a,j):
+            u=(p[0]-x)/w;v=(p[1]-y)/h;q=(p[2]-z)/d
+            broad=sin(5*u+2*v)*cos(6*q-v)+.48*sin(10*v+4*q)*cos(8*u-q)
+            crust=sin(31*u+9*q)*sin(29*v-13*q)+.45*cos(51*u-37*v+23*q)
+            amount=.034*broad+.007*crust
+            return (x+(p[0]-x)*(1+amount),y+(p[1]-y)*(1+amount),z+(p[2]-z)*(1+amount)),.95+.035*broad+.008*crust
+        s.loft([(y+h*sin(t),w*cos(t),d*cos(t),x,z) for t in [(i/m-.5)*(pi-.05) for i in range(m+1)]],col,5,n,edit=packed)
+        # Tiny embedded broken ice grains: low facets catch oblique light,
+        # never floating above the body or creating extra draw calls.
+        for i in range(22 if w>.2 else 6):
+            a=i*2.399963;v=r(-.82,.91);radius=math.sqrt(1-v*v)
+            u=sin(a)*radius;q=cos(a)*radius
+            base=(x+w*u,y+h*v,z+d*q)
+            p,_=packed(base,a,0);size=r(.0028,.0075)*(1 if w>.2 else .6)
+            ids=[s.point((p[0]+dx*size,p[1]+dy*size,p[2]+dz*size),tint('d9e7e8'),5) for dx,dy,dz in [(-1,0,-.6),(1,0,-.6),(0,0,1),(0,.9,0)]]
+            s.faces.extend(tuple(ids[j] for j in f) for f in [(0,2,1),(0,1,3),(1,2,3),(2,0,3)])
+        return
     def shift(p,a,j):
         v=(.4*sin(9*a+j*.3)+.22*cos(13*a+j*2.1)+.35*sin(4*a-j*.6)+r(-.36,.36))*amt
         return (p[0]+w*v*sin(a),p[1]+h*r(-amt,amt)*.36,p[2]-d*v*cos(a)),1.0+v*.8

@@ -1546,4 +1546,4 @@ func start_split(count: int = 2, resume: bool = false, host_online: bool = false
 	session.launch.call_deferred(self,count,resume,host_online)
 
 func radar_dangerous(animal: Node3D) -> bool:
-	return animal is IslandWolf or str(animal.get("species")) in ["moose","bear","armoured_polar_bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","snowman","headless_horseman","creeper","crow"] or animal.get("alerted")==true
+	return animal is IslandWolf or str(animal.get("species")) in ["unicorn","moose","bear","armoured_polar_bear","raider","legionary","musketeer","confederate","nazi","angel","devil","sinterklaas","piet","santa","zombie","troll","pumpkin_man","gringe","snowman","headless_horseman","creeper","crow"] or animal.get("alerted")==true

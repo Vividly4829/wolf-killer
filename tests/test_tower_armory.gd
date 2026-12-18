@@ -75,9 +75,9 @@ func run() -> void:
 	if not home.is_empty():
 		var shelf: MeshInstance3D=world.shop.get_node("SupplyShelf")
 		var cup: Vector3=world.shop.to_local(home.cup)
-		var size: Vector3=shelf.mesh.size
+		var size: Vector3=shelf.mesh.get_aabb().size
 		var supported: bool=absf(cup.x-shelf.position.x)<size.x*.5-.066 and absf(cup.z-shelf.position.z)<size.z*.5-.066
-		var shelf_top: float=shelf.position.y+size.y*.5
+		var shelf_top: float=shelf.position.y+shelf.mesh.get_aabb().end.y
 		check(supported and cup.y-.055>=shelf_top-.01 and cup.y-.055<=shelf_top+.03,"Coffee cup rests on the tower supply shelf")
 		check(world.get_node("CabinComfort").find_children("CoffeeCup*","MeshInstance3D",true,false).any(func(node): return node.global_position.distance_to(home.cup)<.01),"Visible cup matches the tower coffee interaction")
 	game.player.reset_at(world.spawn_position)

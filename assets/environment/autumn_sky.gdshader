@@ -6,6 +6,7 @@ uniform float aurora_strength : hint_range(0.0,1.0) = 0.0;
 // Host-synchronized phase rather than TIME keeps online and split views aligned.
 uniform float aurora_phase = 0.0;
 uniform vec3 sun_direction = vec3(-.50,.40,-.77);
+uniform sampler2D photographed_sky : source_color,filter_linear_mipmap,repeat_enable;
 float cloud_brush(vec2 p) {
 	vec2 cell = floor(p);
 	vec2 f = fract(p);
@@ -53,6 +54,10 @@ vec3 atmosphere(vec3 direction, float clouds) {
 	vec3 day = mix(vec3(.37,.49,.59),vec3(.055,.19,.36),gradient);
 	vec3 night = mix(vec3(.042,.058,.087),vec3(.009,.019,.043),gradient);
 	vec3 sky_color = mix(night,day,daylight);
+	vec2 panorama_uv=vec2(atan(direction.x,-direction.z)/6.2831853+.5,acos(clamp(direction.y,-1.0,1.0))/3.14159265);
+	vec3 photograph=texture(photographed_sky,panorama_uv).rgb;
+	photograph=photograph/(vec3(1.0)+photograph);
+	sky_color=mix(sky_color,photograph,daylight*(.87-cloud_cover*.38));
 	float sun_facing = max(dot(direction,normalize(sun_direction)),0.0);
 	float haze = pow(sun_facing,8.0) * pow(1.0-height,2.0) * daylight;
 	sky_color += vec3(.12,.095,.056) * haze * (1.0-cloud_cover*.65);

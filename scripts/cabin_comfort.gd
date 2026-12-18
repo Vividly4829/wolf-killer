@@ -13,9 +13,8 @@ func _ready() -> void:
 	window.position = Vector3(.392,4.38,.983)
 	window.rotation.y = .2
 	var flame := ShaderMaterial.new()
-	var shader := Shader.new()
-	shader.code = "shader_type spatial; render_mode unshaded,cull_disabled; void fragment(){vec2 p=UV;float tips=.42+.16*sin(p.x*23.+TIME*5.)+.08*sin(p.x*43.-TIME*8.);float fire=smoothstep(tips-.13,tips+.08,p.y);float logline=step(.85,p.y);vec3 coal=mix(vec3(.03,.012,.005),vec3(1.,.23,.018),fire);ALBEDO=mix(coal,vec3(.10,.033,.008),logline);EMISSION=coal*(1.2+.2*sin(TIME*7.));}"
-	flame.shader = shader
+	flame.shader = preload("res://assets/environment/harbour/hearth.gdshader")
+	preload("res://scripts/harbour_art.gd").attach(window,"Stove",Vector3.ZERO)
 	window.material_override = flame
 	add_child(window)
 	fire = OmniLight3D.new()
@@ -47,12 +46,14 @@ func add_coffee(tea: Vector3) -> void:
 	process.scale_min = .012
 	process.scale_max = .03
 	steam.process_material = process
-	var puff := SphereMesh.new()
-	puff.radius = 1
-	puff.height = 2
-	var mist: StandardMaterial3D = world._solid_material(Color(.9,.9,.88,.16))
-	mist.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	puff.material = mist
+	var puff:=QuadMesh.new()
+	puff.size=Vector2(2.5,3.5)
+	var mist:=ShaderMaterial.new()
+	mist.shader=preload("res://assets/environment/harbour/hearth.gdshader")
+	mist.set_shader_parameter("vapour",true)
+	puff.material=mist
+	steam.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	steam.visibility_range_end=12
 	steam.draw_pass_1 = puff
 	add_child(steam)
 func _process(delta: float) -> void:

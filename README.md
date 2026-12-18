@@ -2,6 +2,16 @@
 
 **[Download the Windows game](https://github.com/Vividly4829/wolf-killer/raw/refs/heads/main/releases/windows/WolfIsland-Windows-x64.zip)** — extract the ZIP and run **WolfIsland.exe**. No Godot installation is needed for this build. [Build details and checksums](releases/windows/README.md).
 
+## Rainbow patrol — version 0.4.0
+
+**Install 0.4.0 on every PC before joining.** A rainbow unicorn can appear on levels 8–29. When it lowers its horn, move sideways. You have just under a second before it commits to an 18-metre charge. Groups of three or four hunters can encounter a pair from level 20 onward.
+
+[Watch the mobs in motion](docs/media/Wolf-Island-0.4.0-mobs.mp4) · [Blender sources](tools/blender/README.md) · [Performance and multiplayer checks](qa/realism/README.md)
+
+**Read the attacks.** Sidestep the legionary’s first thrust and watch for a second. The brown bear swipes twice. An armored bear takes longer to wind up, reaches farther and leaves a longer opening afterward. Zombies speed up near you, while the smaller helpers attack in threes. Keep an escape lane when the group spreads out.
+
+The island now uses photographed ground, trees and sky, fitted period gear, sculpted snow, new mounts and layered steel armor. Look for the riveted plates on the polar bears, the open neck of the Horseman's armor, and the handrails and lights around the tower. Split-screen cameras keep native pixels, with a shorter shadow range for busy fights.
+
 ## Winter field update — version 0.3.0
 
 **Install the same version on every PC.** The host now compresses snapshots, skips stale updates on slow connections and keeps local split-screen play independent of the internet queue. [Network measurements](docs/network_performance.md) describe the simulated link.
@@ -119,9 +129,9 @@ Every fired shot opens a nonblocking, four-second X-ray review with an adjacent 
 
 
 
-Install **Godot 4.6.2 Standard** from [the official Godot download page](https://godotengine.org/download/archive/4.6.2-stable/), import `project.godot`, and press **F5**. The repository contains the game source and required assets; Godot creates its import cache on first opening. Click **Wake in the cabin** to capture the mouse.
+Install **Godot 4.8 Standard** from [the official Godot download page](https://godotengine.org/download/archive/4.8-stable/), import `project.godot`, and press **F5**. The repository contains the game source and required assets; Godot creates its import cache on first opening. Click **Wake in the cabin** to capture the mouse.
 
-On Windows, **[Play Wolf Island.cmd](Play%20Wolf%20Island.cmd)** imports changed assets and launches the game. It uses a portable Godot 4.6.2 engine in `tools/` when present, otherwise `GODOT_BIN` or `godot`/`godot4` on PATH. Engine executables are excluded from Git. **Open in Godot.cmd** uses the same engine discovery to open the editor. No .NET runtime is needed.
+On Windows, **[Play Wolf Island.cmd](Play%20Wolf%20Island.cmd)** imports changed assets and launches the game. It uses a portable Godot 4.8 engine in `tools/` when present, otherwise `GODOT_BIN` or `godot`/`godot4` on PATH. Engine executables are excluded from Git. **Open in Godot.cmd** uses the same engine discovery to open the editor. No .NET runtime is needed.
 
 The main menu has **Starting Level (1–30)** and **Starting Credits** fields. Type a number or use the arrows before waking, hosting, or starting local split screen. The displayed starting credits replace the wallet for both local hunters. Joining online follows the host's level and starting-credit setting, applied once when joining. Typed values are committed when Start is pressed, even without Enter. These settings apply to a new expedition; wipe retries start at level 1 with 0 credits and no powers for every hunter. Free Play remains its separate all-weapons mode.
 
@@ -129,7 +139,7 @@ The game opens fullscreen at your monitor's native resolution, with 100% 3D rend
 
 
 
-To edit the game, double-click **[Open in Godot.cmd](Open%20in%20Godot.cmd)**, or import **[project.godot](project.godot)** in Godot 4.6.2. Press F6/F5 to run the main scene/project. This is a separate native game; the earlier browser game and original Blender model remain available.
+To edit the game, double-click **[Open in Godot.cmd](Open%20in%20Godot.cmd)**, or import **[project.godot](project.godot)** in Godot 4.8. Press F6/F5 to run the main scene/project. This is a separate native game; the earlier browser game and original Blender model remain available.
 
 
 
@@ -382,7 +392,7 @@ The [user-provided gameplay video](https://www.youtube.com/watch?v=0NhAwtDiPCQ) 
 From this folder in PowerShell, set the engine executable once. For example:
 
 ```powershell
-$godotExecutable = if ($env:GODOT_BIN) { $env:GODOT_BIN } elseif (Test-Path './tools/Godot_v4.6.2-stable_win64_console.exe') { './tools/Godot_v4.6.2-stable_win64_console.exe' } else { 'godot' }
+$godotExecutable = if ($env:GODOT_BIN) { $env:GODOT_BIN } elseif (Test-Path './tools/Godot_v4.8-stable_win64_console.exe') { './tools/Godot_v4.8-stable_win64_console.exe' } else { 'godot' }
 ```
 
 The commands below use that value. Generated captures and test logs are local outputs and are not committed.

@@ -403,7 +403,10 @@ func _physics_process(delta: float) -> void:
 		if riding: game.guardians.place_riders()
 		else: game.boats.place_riders(game.coop.client())
 	else:
-		_velocity = Vector2.ZERO if movement_locked else _velocity.move_toward(Vector2(desired.x, desired.z), delta * 8.5 * (1.0 - leg_injury * 0.35))
+		var wish:=Vector2(desired.x,desired.z)
+		var acceleration:=44.0 if wish.is_zero_approx() else (52.0 if _velocity.dot(wish)<0 else 34.0)
+		if _jump_height>0: acceleration=13.0 if not wish.is_zero_approx() else 3.0
+		_velocity = Vector2.ZERO if movement_locked else _velocity.move_toward(wish,delta*acceleration*(1.0-leg_injury*.35))
 		var moved: Vector3 = move_ground(position-Vector3.UP*_jump_height, _velocity.x * delta, _velocity.y * delta)
 		_actual_speed = Vector2(moved.x - position.x, moved.z - position.z).length() / maxf(delta, 0.0001)
 		var previous_ground := position.y-_jump_height

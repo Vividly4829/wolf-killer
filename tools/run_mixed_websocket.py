@@ -22,11 +22,11 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--transport", choices=("websocket", "enet", "public", "backup", "auto"), default="websocket")
 parser.add_argument("--smoke", action="store_true", help="Only connect one remote guest to the split host.")
 args = parser.parse_args()
-engine_candidates = (ROOT / "tools/Godot_v4.6.2-stable_win64_console.exe",
-                     ROOT.parent / "godot/tools/Godot_v4.6.2-stable_win64_console.exe")
+engine_candidates = (ROOT / "tools/Godot_v4.8-stable_win64_console.exe",
+                     ROOT.parent / "godot/tools/Godot_v4.8-stable_win64_console.exe")
 ENGINE = os.environ.get("GODOT_BIN") or next((str(p) for p in engine_candidates if p.exists()), None) or shutil.which("godot") or shutil.which("godot4")
 if not ENGINE:
-    raise SystemExit("Set GODOT_BIN to a Godot 4.6.2 executable.")
+    raise SystemExit("Set GODOT_BIN to a Godot 4.8 executable.")
 with socket.socket(socket.AF_INET, socket.SOCK_DGRAM if args.transport == "enet" else socket.SOCK_STREAM) as listener:
     listener.bind(("127.0.0.1", 0))
     port = listener.getsockname()[1]

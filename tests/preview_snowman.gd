@@ -36,7 +36,9 @@ func run() -> void:
 		var indices: PackedInt32Array=part.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX]
 		triangles+=indices.size()/3
 	print("SNOWMAN_TRIANGLES=",triangles)
-	check(triangles<8000,"Detailed army model stays below eight thousand triangles")
+	# Sculpted packed snow replaces the smooth primitive bodies. Keep the
+	# authored detail bounded and the twelve existing shared draw meshes.
+	check(triangles<14000,"Sculpted army model stays below fourteen thousand triangles")
 	check(models[0].head.mesh.get_aabb().end.z>.50,"Carrot faces local +Z without a PI correction")
 	var clone:=Model.new(); clone.appearance_seed=6; stage.add_child(clone); clone.visible=false
 	check(clone.head.mesh==models[0].head.mesh,"Repeated appearance variants reuse baked meshes")

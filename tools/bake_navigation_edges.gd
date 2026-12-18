@@ -28,8 +28,18 @@ func run() -> void:
 		var matches: bool=FileAccess.file_exists(cache.PATH) and FileAccess.get_file_as_string(cache.PATH)==encoded
 		if not matches:push_error("Stale or corrupt navigation cache. Run: godot --headless --path . --script res://tools/bake_navigation_edges.gd")
 		else:print("VERIFIED deterministic navigation cache; no files changed")
-		world.free();quit(0 if matches else 1);return
+		world.free(); finish_layout(matches,true); return
 	var file:=FileAccess.open(cache.PATH,FileAccess.WRITE)
 	if file==null:push_error("Cannot write navigation edge cache");quit(1);return
 	file.store_string(encoded);file.close()
-	world.free();quit()
+	world.free();finish_layout(true,false)
+
+func finish_layout(success: bool,verify: bool) -> void:
+	if not success: quit(1);return
+	var world:=IslandWorld.new()
+	world._navigation_layout(false)
+	var ok:=preload("res://scripts/navigation_layout_cache.gd").bake(world,verify)
+	if ok: print("VERIFIED navigation layout" if verify else "BAKED navigation layout")
+	else: push_error("Navigation layout mismatch. Run tools/bake_navigation_edges.gd to refresh.")
+	world.free()
+	quit(0 if ok else 1)

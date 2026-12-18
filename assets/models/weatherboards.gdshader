@@ -1,35 +1,64 @@
 shader_type spatial;
 render_mode cull_disabled;
-
-varying vec3 timber;
-varying vec3 direction;
+// Projection follows the surveyed cabin axes and roof gradient so one scan
+// can tile across the original individual boards and roof faces.
+uniform sampler2D chalk : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D chalk_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D chalk_r : repeat_enable, filter_linear_mipmap;
+uniform sampler2D deck : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D deck_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D deck_r : repeat_enable, filter_linear_mipmap;
+uniform sampler2D slate : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D slate_n : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D slate_r : repeat_enable, filter_linear_mipmap;
+uniform mat4 cabin_inverse;
+varying vec3 p;
+varying vec3 n;
 
 void vertex(){
-	timber=(MODEL_MATRIX * vec4(VERTEX,1.)).xyz;
-	direction = MODEL_NORMAL_MATRIX * NORMAL;
+	p=(cabin_inverse*MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+	n=normalize(mat3(cabin_inverse)*MODEL_NORMAL_MATRIX*NORMAL);
 }
-
 void fragment(){
-	vec3 normal = abs(direction);
-	vec2 p = normal.y>.68 ? timber.xz : vec2((normal.x>normal.z? timber.z: timber.x),timber.y);
-	vec3 base = COLOR.rgb;
-	float wood = step(.145,base.r);
-	float siding = step(.62,base.r) * (1.-step(.5,normal.y));
-	vec2 uv = mix(p,p.yx,step(.60,normal.y));
-	float near_detail = 1.-smoothstep(.006,.035,length(fwidth(uv)));
-	float knot = sin(uv.x*2.9+sin(uv.y*17.17))+sin(uv.x*3.16-uv.y*12.);
-	float line = uv.y*297.+knot*1.98+sin(uv.x*2.46+uv.y*68.)*.7;
-	float grain = sin(line)*.45+sin(line*.751)*.40+sin(line*2.65)*.15;
-	float weather = sin(p.x*1.69+p.y*3.7)*sin(p.x*2.21-p.y*2.79);
-	float plank=fract(timber.y*7.2);
-	float seam=1.-smoothstep(.0,.055,plank);
-	float lap=(1.-.22*seam*siding*near_detail);
-	vec3 timber_color=base*(.815+.045*weather+.087*grain*near_detail)*lap;
-	float fleck = sin(dot(p,vec2(335.,112.)))*cos(dot(p,vec2(196.,445.)));
-	vec3 slate=base*(.87+.086*weather+.12*fleck*near_detail);
-	vec3 painted = mix(slate,timber_color,wood);
-	ALBEDO = OUTPUT_IS_SRGB ? pow(max(painted,vec3(.001)),vec3(.53)) : painted;
-	ROUGHNESS = mix(.51,.79,wood)+.06*grain*near_detail;
-	SPECULAR = .33;
-	if (!FRONT_FACING) NORMAL = -NORMAL;
+	vec3 normal=normalize(n);
+	vec3 axis=abs(normal);
+	vec3 base=COLOR.rgb;
+	bool horizontal=axis.y>.54;
+	bool roof=horizontal && base.r<.099 && p.y>1.92;
+	bool white=base.r>.6 && base.g>.55;
+	vec3 u=horizontal?vec3(1.,0.,0.):(axis.x>axis.z?vec3(0.,0.,1.):vec3(1.,0.,0.));
+	vec3 v=horizontal?vec3(0.,0.,1.):vec3(0.,1.,0.);
+	if(roof && axis.y<.98){
+		u=normalize(cross(vec3(0.,1.,0.),normal));
+		v=normalize(cross(normal,u));
+	}
+	vec2 uv=vec2(dot(p,u),dot(p,v));
+	vec3 albedo;
+	vec3 bump;
+	float rough;
+	if(roof) {
+		uv/=3.0;
+		albedo=texture(slate,uv).rgb*.84;
+		bump=texture(slate_n,uv).rgb;
+		rough=texture(slate_r,uv).r;
+	} else if(white) {
+		uv=uv.yx*vec2(.31,.34);
+		albedo=texture(chalk,uv).rgb*vec3(1.,1.04,1.089)*(.78+.22*base);
+		bump=texture(chalk_n,uv).grb;
+		rough=texture(chalk_r,uv).r;
+	} else {
+		uv*=vec2(.69,.66);
+		vec3 wood=texture(deck,uv).rgb;
+		vec3 paint=OUTPUT_IS_SRGB?pow(max(base,vec3(.002)),vec3(.52)):base;
+		albedo=mix(paint,paint*wood*2.17,.8);
+		bump=texture(deck_n,uv).rgb;
+		rough=texture(deck_r,uv).r;
+	}
+	float damp=1.-smoothstep(-.13,.285,p.y);
+	vec2 relief=(bump.rg*2.-1.)*(roof?.68:.46);
+	vec3 detail_normal=normalize(normal+u*relief.x+v*relief.y);
+	NORMAL=normalize(mat3(VIEW_MATRIX)*transpose(mat3(cabin_inverse))*detail_normal)*(FRONT_FACING?1.:-1.);
+	ALBEDO=albedo*(1.-damp*.19);
+	ROUGHNESS=clamp(rough-.14*damp,.3,.9);
+	SPECULAR=.34;
 }
